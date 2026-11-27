@@ -650,6 +650,8 @@ export default function ConventionDetail() {
                         <FormControl><Input type="date" {...field} value={field.value || ""} /></FormControl>
                       </FormItem>
                     )} />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={form.control} name="competence" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Compétence</FormLabel>
@@ -670,8 +672,6 @@ export default function ConventionDetail() {
                         </Select>
                       </FormItem>
                     )} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={form.control} name="nature" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Objet</FormLabel>
@@ -693,6 +693,8 @@ export default function ConventionDetail() {
                         </Select>
                       </FormItem>
                     )} />
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FormField control={form.control} name="initiateur" render={({ field }) => (
                       <FormItem>
                         <FormLabel>Initiateur</FormLabel>
