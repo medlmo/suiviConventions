@@ -44,7 +44,14 @@ function montant(value?: number | null): string {
 function pourcentageContributionRegion(contribution?: number | null, enveloppe?: number | null): string {
   if (contribution == null || enveloppe == null || enveloppe <= 0) return "—";
   const pourcentage = (contribution / enveloppe) * 100;
-  return `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(pourcentage)} %`;
+  const dixiemes = pourcentage * 10;
+  const arrondiSuperieur = Math.ceil(
+    dixiemes - Number.EPSILON * Math.max(1, Math.abs(dixiemes)),
+  ) / 10;
+  return `${new Intl.NumberFormat("fr-FR", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(arrondiSuperieur)} %`;
 }
 
 function montantCentimes(value: number): bigint {
