@@ -28,3 +28,17 @@ mtime_ms = 1795435093799
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/c0f0fb20-6c0f-4c32-8138-c05548d0a563/faf14c2a-d0b1-402e-a928-f6174b7293dc"
 storage_version_token = "1795435104306967"
 content_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+[[outputs]]
+id = "j9daE_BckYK64uz3DGuuE"
+uri = "file://generated-artifacts/rapport-audit-securite-qualite.md"
+type = "text"
+title = "Rapport d’audit — sécurité et qualité"
+description = "Synthèse de l’audit partiel, avec limites, scénarios à valider et risques de fiabilité. Aucun défaut de sécurité n’a été confirmé."
+logical_id = "56923fd5-1bfe-457a-ad51-df19068232a5"
+content_hash = "sha256:55c8e4d0ae45f5b85819caedbeff988cb98ff8780b4eda2afd121ac0421853f5"
+size = 12260
+mtime_ms = 1795805006341
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/56923fd5-1bfe-457a-ad51-df19068232a5/ad662a53-57f0-4316-94d7-35d4aa32121d"
+storage_version_token = "1795805025997829"
+content_type = "text/markdown"
