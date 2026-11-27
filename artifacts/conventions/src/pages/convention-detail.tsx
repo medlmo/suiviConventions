@@ -53,7 +53,7 @@ import {
 } from "@/components/maitrise-ouvrage-select";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { calculerEcheance } from "@/lib/echeances";
-import { INITIATEUR_OPTIONS } from "@/lib/convention-options";
+import { INITIATEUR_OPTIONS, STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
 import { AlerteBadge } from "@/components/alerte-badge";
 import { ArrowLeft, AlertTriangle, Save, Trash2, CalendarIcon, FileText, Info, Building, Wallet, RefreshCw, WifiOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -571,13 +571,23 @@ export default function ConventionDetail() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {field.value && !["En cours", "Arrivée à terme", "Résiliée"].includes(field.value) && (
-                              <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                            )}
+                            {STATUT_CONVENTION_INITIAL_OPTIONS.map((statut) => (
+                              <SelectItem key={statut} value={statut}>{statut}</SelectItem>
+                            ))}
                             <SelectItem value="non-renseigne">Non renseigné</SelectItem>
                             <SelectItem value="En cours">En cours d’exécution</SelectItem>
                             <SelectItem value="Arrivée à terme">Arrivée à terme</SelectItem>
                             <SelectItem value="Résiliée">Résiliée</SelectItem>
+                            {field.value &&
+                              ![
+                                ...STATUT_CONVENTION_INITIAL_OPTIONS,
+                                "non-renseigne",
+                                "En cours",
+                                "Arrivée à terme",
+                                "Résiliée",
+                              ].includes(field.value) && (
+                                <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
+                              )}
                           </SelectContent>
                         </Select>
                       </FormItem>

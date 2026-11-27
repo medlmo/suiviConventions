@@ -39,7 +39,7 @@ import {
 } from "@/components/maitrise-ouvrage-select";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { calculerEcheance } from "@/lib/echeances";
-import { INITIATEUR_OPTIONS } from "@/lib/convention-options";
+import { INITIATEUR_OPTIONS, STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
 import { ArrowLeft, Save, CalendarIcon, FileText, Info, Wallet } from "lucide-react";
 
 // Un champ montant vidé doit repartir à NULL, pas à 0 : z.coerce.number()
@@ -298,6 +298,9 @@ export default function ConventionCreate() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
+                        {STATUT_CONVENTION_INITIAL_OPTIONS.map((statut) => (
+                          <SelectItem key={statut} value={statut}>{statut}</SelectItem>
+                        ))}
                         <SelectItem value="non-renseigne">Non renseigné</SelectItem>
                         <SelectItem value="En cours">En cours d’exécution</SelectItem>
                         <SelectItem value="Arrivée à terme">Arrivée à terme</SelectItem>

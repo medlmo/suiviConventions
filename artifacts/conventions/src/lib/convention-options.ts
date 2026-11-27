@@ -7,3 +7,9 @@ export const INITIATEUR_OPTIONS = [
   "Collectivités territoriales",
   "Associations",
 ] as const;
+
+export const STATUT_CONVENTION_INITIAL_OPTIONS = [
+  "Approuvée par le conseil",
+  "En cours de signature",
+  "En cours de visa",
+] as const;

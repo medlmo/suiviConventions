@@ -18,6 +18,7 @@ import { FicheTechniqueButton } from "@/components/fiche-technique-button";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMontantMAD } from "@/lib/utils";
+import { STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
 import { useAuth, errorMessage } from "@/hooks/use-auth";
 import { PartenaireMultiSelect } from "@/components/partenaire-multi-select";
 
@@ -67,6 +68,10 @@ export default function ConventionsList() {
   });
 
   const { data: options } = useGetOptionsFiltres();
+  const statutsDisponibles = [...new Set([
+    ...STATUT_CONVENTION_INITIAL_OPTIONS,
+    ...(options?.statuts ?? []),
+  ])];
 
   const handleSort = (field: ListConventionsTri) => {
     if (tri === field) {
@@ -129,24 +134,21 @@ export default function ConventionsList() {
             </div>
             
             <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-3 [&_button[role=combobox]]:w-full lg:[&_button[role=combobox]]:w-auto">
-              {/* Les colonnes « statut » et « rattachement » sont vides dans le
-                  fichier Excel importé : afficher un filtre sans option laisserait
-                  croire à un bug. Il n'apparaît qu'une fois des valeurs saisies. */}
-              {(options?.statuts.length ?? 0) > 0 && (
+              {/* Les statuts de pré-visa restent filtrables même avant la première
+                  convention enregistrée avec ces valeurs. */}
               <Select value={statutConvention || "all"} onValueChange={(v) => { setStatutConvention(v); setPage(1); }}>
                 <SelectTrigger className="w-[160px] h-10">
                   <SelectValue placeholder="Statut" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">Tous les statuts</SelectItem>
-                  {options?.statuts.map(s => (
+                  {statutsDisponibles.map(s => (
                     <SelectItem key={s} value={s}>
                       {s === "En cours" ? "En cours d’exécution" : s}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              )}
 
               {user?.role === "chef_division" && (options?.responsables.length ?? 0) > 0 && (
                 <Select value={service || "all"} onValueChange={(v) => { setService(v === "all" ? undefined : v); setPage(1); }}>
