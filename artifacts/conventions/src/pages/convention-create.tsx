@@ -298,10 +298,10 @@ export default function ConventionCreate() {
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
+                        <SelectItem value="non-renseigne">Non renseigné</SelectItem>
                         {STATUT_CONVENTION_INITIAL_OPTIONS.map((statut) => (
                           <SelectItem key={statut} value={statut}>{statut}</SelectItem>
                         ))}
-                        <SelectItem value="non-renseigne">Non renseigné</SelectItem>
                         <SelectItem value="En cours">En cours d’exécution</SelectItem>
                         <SelectItem value="Arrivée à terme">Arrivée à terme</SelectItem>
                         <SelectItem value="Résiliée">Résiliée</SelectItem>
