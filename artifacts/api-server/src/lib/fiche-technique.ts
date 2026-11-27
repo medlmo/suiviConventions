@@ -513,8 +513,8 @@ export async function generateTechnicalSheet(convention: ConventionApi): Promise
           children: [new TextRun({
             text: `Fiche générée le ${dateGenerationFr(dateGeneration)}`,
             font: FONT,
-            size: FONT_SIZE,
-            color: BLACK,
+            size: 17,
+            color: "64748B",
           })],
         }),
         new Table({
