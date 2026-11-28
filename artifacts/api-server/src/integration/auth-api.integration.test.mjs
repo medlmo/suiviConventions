@@ -448,6 +448,91 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     assert.equal(listedUsers.status, 200);
     const initialAdmin = (await listedUsers.json()).find(user => user.username === "admin");
     assert.ok(initialAdmin, "l'administrateur initial doit être présent");
+
+    await t.test("une révocation de session échouée annule la réinitialisation du mot de passe", async () => {
+      const username = "password-reset-rollback-fixture";
+      const createAccount = await apiRequest(baseUrl, "/admin/users", {
+        cookie,
+        origin,
+        method: "POST",
+        body: {
+          username,
+          password: fixturePassword,
+          role: "directeur_general_services",
+        },
+      });
+      assert.equal(createAccount.status, 201, "le compte fictif doit être créé");
+      const target = await createAccount.json();
+      const existingSession = await loginAs(baseUrl, origin, username);
+      const sql = query => run("psql", [
+        "--no-psqlrc", "-qAt", databaseUrl, "-v", "ON_ERROR_STOP=1", "-c", query,
+      ]).trim();
+      const passwordHashBefore = sql(
+        `SELECT password_hash FROM app_users WHERE id = ${target.id}`,
+      );
+      assert.ok(passwordHashBefore, "le hash initial doit être présent");
+      assert.equal(sql(
+        `SELECT count(*) FROM app_sessions WHERE user_id = ${target.id}`,
+      ), "1", "une session existante doit être révoquée par la réinitialisation");
+
+      sql(`
+        CREATE FUNCTION reject_fixture_session_revocation() RETURNS trigger AS $$
+        BEGIN
+          IF OLD.user_id = ${target.id} THEN
+            RAISE EXCEPTION 'Injected session revocation failure';
+          END IF;
+          RETURN OLD;
+        END;
+        $$ LANGUAGE plpgsql;
+        CREATE TRIGGER reject_fixture_session_revocation
+          BEFORE DELETE ON app_sessions
+          FOR EACH ROW EXECUTE FUNCTION reject_fixture_session_revocation();
+      `);
+
+      try {
+        const reset = await apiRequest(baseUrl, `/admin/users/${target.id}/password`, {
+          cookie,
+          origin,
+          method: "POST",
+          body: { password: "New-reset-password-77!" },
+        });
+        assert.equal(reset.status, 500, "l'échec SQL de révocation doit faire échouer la réinitialisation");
+        assert.equal(
+          sql(`SELECT password_hash FROM app_users WHERE id = ${target.id}`),
+          passwordHashBefore,
+          "le hash du mot de passe doit rester inchangé après l'annulation de la transaction",
+        );
+        assert.equal(
+          sql(`SELECT count(*) FROM app_sessions WHERE user_id = ${target.id}`),
+          "1",
+          "la session existante doit rester en base après le rollback",
+        );
+        assert.equal(
+          (await apiRequest(baseUrl, "/auth/me", { cookie: existingSession })).status,
+          200,
+          "la session existante doit rester utilisable après l'échec",
+        );
+
+        const oldPasswordLogin = await apiRequest(baseUrl, "/auth/login", {
+          origin,
+          method: "POST",
+          body: { username, password: fixturePassword },
+        });
+        assert.equal(oldPasswordLogin.status, 200, "l'ancien mot de passe doit encore fonctionner");
+        const newPasswordLogin = await apiRequest(baseUrl, "/auth/login", {
+          origin,
+          method: "POST",
+          body: { username, password: "New-reset-password-77!" },
+        });
+        assert.equal(newPasswordLogin.status, 401, "le nouveau mot de passe ne doit pas être enregistré");
+      } finally {
+        sql(`
+          DROP TRIGGER reject_fixture_session_revocation ON app_sessions;
+          DROP FUNCTION reject_fixture_session_revocation();
+        `);
+      }
+    });
+
     const downgradeLastAdmin = await apiRequest(baseUrl, `/admin/users/${initialAdmin.id}`, {
       cookie,
       origin,
