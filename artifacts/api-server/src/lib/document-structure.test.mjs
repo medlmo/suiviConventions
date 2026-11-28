@@ -53,6 +53,27 @@ function buildDocx(parts, omitted = []) {
   }
 }
 
+function buildMinimalPdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index++) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) {
+    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
+
 async function rejectsAsInvalid(path, extension, bytes) {
   await assert.rejects(
     validateDocumentStructure(path, extension, bytes),
@@ -66,6 +87,18 @@ test("accepte un DOCX minimal dont les parties et espaces de noms sont cohérent
     await validateDocumentStructure(fixture.archive, ".docx", fixture.bytes);
   } finally {
     rmSync(fixture.directory, { recursive: true, force: true });
+  }
+});
+
+test("accepte un PDF minimal avec une table de références valide", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "document-structure-pdf-test-"));
+  const path = join(directory, "fixture.pdf");
+  const bytes = buildMinimalPdf();
+  try {
+    writeFileSync(path, bytes);
+    await validateDocumentStructure(path, ".pdf", bytes);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
   }
 });
 
@@ -115,4 +148,23 @@ test("refuse les signatures PDF ou DOC invalides et les extensions inconnues", a
   await rejectsAsInvalid("/unused/invalid.pdf", ".pdf", Buffer.from("not a PDF"));
   await rejectsAsInvalid("/unused/invalid.doc", ".doc", Buffer.from("not a Word file"));
   await rejectsAsInvalid("/unused/invalid.txt", ".txt", Buffer.from("text"));
+});
+
+test("refuse un PDF signé mais corrompu et un ancien DOC avec une signature OLE seule", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "document-structure-corrupt-test-"));
+  const pdfPath = join(directory, "corrupt.pdf");
+  const docPath = join(directory, "corrupt.doc");
+  const pdfBytes = Buffer.from("%PDF-1.7\nnot a valid PDF structure");
+  const docBytes = Buffer.concat([
+    Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+    Buffer.from("not a compound Word document"),
+  ]);
+  try {
+    writeFileSync(pdfPath, pdfBytes);
+    writeFileSync(docPath, docBytes);
+    await rejectsAsInvalid(pdfPath, ".pdf", pdfBytes);
+    await rejectsAsInvalid(docPath, ".doc", docBytes);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

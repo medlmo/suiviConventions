@@ -365,14 +365,30 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     const notificationsUnauthenticated = await apiRequest(baseUrl, "/notifications");
     assert.equal(notificationsUnauthenticated.status, 401);
 
+    const origin = `http://127.0.0.1:${port}`;
     const forbiddenOrigin = await fetch(`${baseUrl}/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ username: "admin", password: fixturePassword }),
     });
     assert.equal(forbiddenOrigin.status, 403);
+    const mismatchedOrigin = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: {
+        origin: "https://attacker.example",
+        "x-forwarded-host": "attacker.example",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ username: "admin", password: fixturePassword }),
+    });
+    assert.equal(mismatchedOrigin.status, 403, "une origine étrangère reste refusée même avec un X-Forwarded-Host forgé");
+    const malformedOrigin = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: { origin: `${origin}/path`, "content-type": "application/json" },
+      body: JSON.stringify({ username: "admin", password: fixturePassword }),
+    });
+    assert.equal(malformedOrigin.status, 403, "une origine avec chemin est refusée");
 
-    const origin = `http://127.0.0.1:${port}`;
     await assertAccountAdminRequired(baseUrl, origin, undefined, 401);
 
     const invalidPassword = await fetch(`${baseUrl}/auth/login`, {
@@ -594,6 +610,47 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.equal(creation.status, 201, `le compte ${account.username} doit être créé`);
       cookies[account.key] = await loginAs(baseUrl, origin, account.username);
     }
+
+    await t.test("des connexions concurrentes conservent cinq sessions et révoquent la plus ancienne", async () => {
+      const accountResponse = await apiRequest(baseUrl, "/admin/users", {
+        cookie,
+        origin,
+        method: "POST",
+        body: {
+          username: "session-cap-fixture",
+          password: fixturePassword,
+          role: "chef_service",
+          direction,
+          division,
+          service,
+        },
+      });
+      assert.equal(accountResponse.status, 201);
+      const account = await accountResponse.json();
+      const sessionCookies = [];
+
+      for (let index = 0; index < 3; index++) {
+        sessionCookies.push(await loginAs(baseUrl, origin, account.username));
+      }
+      const beforeLimit = await Promise.all(sessionCookies.map(sessionCookie =>
+        apiRequest(baseUrl, "/auth/me", { cookie: sessionCookie }),
+      ));
+      assert.ok(beforeLimit.every(response => response.status === 200), "les premières sessions restent valides");
+
+      const concurrentLogins = await Promise.all(Array.from(
+        { length: 3 },
+        () => loginAs(baseUrl, origin, account.username),
+      ));
+      sessionCookies.push(...concurrentLogins);
+      const afterLimit = await Promise.all(sessionCookies.map(sessionCookie =>
+        apiRequest(baseUrl, "/auth/me", { cookie: sessionCookie }),
+      ));
+      assert.deepEqual(
+        afterLimit.map(response => response.status),
+        [401, 200, 200, 200, 200, 200],
+        "la sixième connexion révoque la plus ancienne sans toucher aux cinq plus récentes",
+      );
+    });
 
     await t.test("le référentiel est administrable et ses erreurs sont validées", async () => {
       const readableReference = await apiRequest(baseUrl, "/reference-data", { cookie: cookies.chef_service });
@@ -1206,6 +1263,13 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       unattachedHistoricalConvention.nomConvention,
       conventionFiche.nomConvention,
     ];
+    const adminList = await apiRequest(baseUrl, "/conventions", { cookie });
+    assert.equal(adminList.status, 200);
+    assertConventionNames(
+      await adminList.json(),
+      expectedAll,
+      "l’administrateur conserve la lecture globale des conventions",
+    );
     const chefServiceList = await apiRequest(baseUrl, "/conventions", {
       cookie: cookies.chef_service,
     });
@@ -1281,6 +1345,22 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       body: { version: ownService.version, nomConvention: "Test périmètre — service modifié" },
     });
     assert.equal(chefServiceUpdate.status, 200, "le chef de service peut modifier une convention de son service");
+    const serviceReadAfterUpdate = await apiRequest(baseUrl, `/conventions/${ownService.id}`, {
+      cookie: cookies.chef_service,
+    });
+    assert.equal(serviceReadAfterUpdate.status, 200);
+    assert.equal(
+      (await serviceReadAfterUpdate.json()).nomConvention,
+      "Test périmètre — service modifié",
+      "la modification est persistée et visible à la relecture",
+    );
+    const staleServiceUpdate = await apiRequest(baseUrl, `/conventions/${ownService.id}`, {
+      cookie: cookies.chef_service,
+      origin,
+      method: "PATCH",
+      body: { version: ownService.version, nomConvention: "Modification avec version périmée" },
+    });
+    assert.equal(staleServiceUpdate.status, 409, "une version périmée ne doit pas écraser une modification");
     const chefServiceEscalation = await apiRequest(baseUrl, `/conventions/${ownService.id}`, {
       cookie: cookies.chef_service,
       origin,
@@ -1306,6 +1386,10 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     });
     assert.equal(chefServiceCreate.rattachement, division);
     assert.equal(chefServiceCreate.responsableProjet, service);
+    const serviceOwnedDetail = await apiRequest(baseUrl, `/conventions/${chefServiceCreate.id}`, {
+      cookie: cookies.chef_service,
+    });
+    assert.equal(serviceOwnedDetail.status, 200, "le chef de service peut relire sa convention créée");
     assert.equal(
       (await notificationsFor(baseUrl, cookies.chef_division, chefServiceCreate.id))[0]?.kind,
       "creation",
@@ -1315,6 +1399,20 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       (await notificationsFor(baseUrl, cookies.chef_service, chefServiceCreate.id)).length,
       0,
       "l'auteur ne reçoit pas de notification sur sa propre création",
+    );
+    const serviceDeleteFixture = await createConvention(baseUrl, cookies.chef_service, origin, {
+      nomConvention: "Test périmètre — suppression du service",
+    });
+    const serviceDelete = await apiRequest(
+      baseUrl,
+      `/conventions/${serviceDeleteFixture.id}?version=${serviceDeleteFixture.version}`,
+      { cookie: cookies.chef_service, origin, method: "DELETE" },
+    );
+    assert.equal(serviceDelete.status, 204, "le chef de service peut supprimer une convention de son service");
+    assert.equal(
+      (await apiRequest(baseUrl, `/conventions/${serviceDeleteFixture.id}`, { cookie: cookies.chef_service })).status,
+      404,
+      "la convention supprimée n’est plus accessible au chef de service",
     );
 
     let revision = chefServiceCreate.version;
@@ -1502,6 +1600,25 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       responsableProjet: service,
     });
     assert.equal(chefDivisionCreate.rattachement, division);
+    const divisionOwnedDetail = await apiRequest(baseUrl, `/conventions/${chefDivisionCreate.id}`, {
+      cookie: cookies.chef_division,
+    });
+    assert.equal(divisionOwnedDetail.status, 200, "le chef de division peut relire sa convention créée");
+    const divisionDeleteFixture = await createConvention(baseUrl, cookies.chef_division, origin, {
+      nomConvention: "Test périmètre — suppression de division",
+      responsableProjet: service,
+    });
+    const divisionDelete = await apiRequest(
+      baseUrl,
+      `/conventions/${divisionDeleteFixture.id}?version=${divisionDeleteFixture.version}`,
+      { cookie: cookies.chef_division, origin, method: "DELETE" },
+    );
+    assert.equal(divisionDelete.status, 204, "le chef de division peut supprimer une convention de sa division");
+    assert.equal(
+      (await apiRequest(baseUrl, `/conventions/${divisionDeleteFixture.id}`, { cookie: cookies.chef_division })).status,
+      404,
+      "la convention supprimée n’est plus accessible au chef de division",
+    );
     const notificationService = (await notificationsFor(baseUrl, cookies.chef_service, chefDivisionCreate.id))[0];
     assert.equal(notificationService?.kind, "creation", "la création d'un chef de division avertit le chef de service concerné");
     assert.equal(notificationService?.actorUsername, "chef-division-fixture");
@@ -1542,12 +1659,23 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       "la réaffectation retire aussi l'accès des autres anciens destinataires",
     );
     const reaffectee = await reaffectation.json();
+    const suppressionAvecVersionPerimee = await apiRequest(
+      baseUrl,
+      `/conventions/${chefServiceCreate.id}?version=${chefServiceCreate.version}`,
+      { cookie, origin, method: "DELETE" },
+    );
+    assert.equal(suppressionAvecVersionPerimee.status, 409, "la suppression refuse une version devenue périmée");
     const suppression = await apiRequest(
       baseUrl,
       `/conventions/${chefServiceCreate.id}?version=${reaffectee.version}`,
       { cookie, origin, method: "DELETE" },
     );
     assert.equal(suppression.status, 204);
+    assert.equal(
+      (await apiRequest(baseUrl, `/conventions/${chefServiceCreate.id}`, { cookie })).status,
+      404,
+      "une convention supprimée ne peut plus être relue",
+    );
     assert.equal(
       (await notificationsFor(baseUrl, cookie, chefServiceCreate.id)).length,
       0,
