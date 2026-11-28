@@ -42,3 +42,17 @@ mtime_ms = 1795805006341
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/56923fd5-1bfe-457a-ad51-df19068232a5/ad662a53-57f0-4316-94d7-35d4aa32121d"
 storage_version_token = "1795805025997829"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "YvGx_KGB7ngpFE5OlA7MJ"
+uri = "file://generated-artifacts/rapport-audit-securite-qualite-actualise.md"
+type = "text"
+title = "Audit sécurité et qualité — résultats actualisés"
+description = "Rapport actualisé avec les 45 tests isolés, les constats reproduits, les risques qualité et les vérifications finales encore requises."
+logical_id = "77a645b4-1af5-4ea7-9434-efb232930974"
+content_hash = "sha256:80807ae69454825606fd5df1735d916681bde6256a3c3523a6b997263526e015"
+size = 16657
+mtime_ms = 1795861811185
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/77a645b4-1af5-4ea7-9434-efb232930974/2a5482fa-90c3-4d72-b225-e576eb105c70"
+storage_version_token = "1795861815790466"
+content_type = "text/markdown"
