@@ -305,15 +305,39 @@ router.post("/admin/users/:id/password", adminRequired, async (req, res): Promis
     res.status(400).json({ error: passwordError });
     return;
   }
-  const [user] = await db.update(usersTable).set({
-    passwordHash: await hashPassword(password),
-    updatedAt: new Date(),
-  }).where(eq(usersTable.id, id)).returning({ id: usersTable.id });
-  if (!user) {
+  const passwordHash = await hashPassword(password);
+  const outcome = await db.transaction(async (tx) => {
+    const [current] = await tx.select({ username: usersTable.username }).from(usersTable)
+      .where(eq(usersTable.id, id))
+      .for("update");
+    if (!current) return { kind: "missing" as const };
+
+    // The username may have changed while the password hash was being derived.
+    const currentPasswordError = validateNewPassword(password, current.username);
+    if (currentPasswordError) {
+      return { kind: "invalid-password" as const, error: currentPasswordError };
+    }
+
+    const [updated] = await tx.update(usersTable).set({
+      passwordHash,
+      updatedAt: new Date(),
+    }).where(eq(usersTable.id, id)).returning({ id: usersTable.id });
+    if (!updated) return { kind: "missing" as const };
+
+    // Keep the password change and revocation in one commit. If deletion fails,
+    // the transaction rolls back the new password hash as well.
+    await tx.delete(sessionsTable).where(eq(sessionsTable.userId, id));
+    return { kind: "updated" as const };
+  });
+
+  if (outcome.kind === "missing") {
     res.status(404).json({ error: "Compte introuvable." });
     return;
   }
-  await db.delete(sessionsTable).where(eq(sessionsTable.userId, id));
+  if (outcome.kind === "invalid-password") {
+    res.status(400).json({ error: outcome.error });
+    return;
+  }
   res.sendStatus(204);
 });
 
