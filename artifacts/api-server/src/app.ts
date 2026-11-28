@@ -7,6 +7,15 @@ import { httpLogging, recordRequestFailure } from "./lib/http-logging";
 const app: Express = express();
 app.set("trust proxy", 1);
 
+app.use((_req, res, next) => {
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  if (process.env.NODE_ENV === "production" && _req.secure) {
+    res.setHeader("Strict-Transport-Security", "max-age=31536000");
+  }
+  next();
+});
+
 const API_CONTENT_SECURITY_POLICY = [
   "default-src 'none'",
   "base-uri 'none'",
