@@ -48,6 +48,16 @@ export function getStagedUpload(objectPath: string, ownerId: number): StagedUplo
   return upload;
 }
 
+export function hasCompletedUploadForOwner(objectPath: string, ownerId: number): boolean {
+  const now = Date.now();
+  return [...uploads.values()].some(upload =>
+    upload.ownerId === ownerId &&
+    upload.expiresAt > now &&
+    upload.state === "completed" &&
+    upload.document?.objectPath === objectPath,
+  );
+}
+
 export function discardUpload(objectPath: string): void {
   uploads.delete(objectPath);
 }

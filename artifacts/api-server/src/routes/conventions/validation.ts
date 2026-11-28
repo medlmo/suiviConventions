@@ -14,7 +14,7 @@ const CHAMPS_DATE_CORPS = [
 
 const CHAMPS_MONTANT_CORPS = ["enveloppeBudgetaire", "contributionRegion"] as const;
 export const ERREUR_CONTRIBUTION = "La contribution de la Région (MAD) ne peut pas dépasser l'enveloppe budgétaire (MAD).";
-export const ERREUR_DOCUMENT = "Les champs Convention et PV doivent contenir un PDF ou un document Word de 10 Mo maximum.";
+export const ERREUR_DOCUMENT = "Les documents ajoutés doivent avoir été téléversés par votre compte et être des PDF ou des documents Word de 10 Mo maximum.";
 
 export function doesContributionExceedBudget(
   enveloppe: number | string | null | undefined,

@@ -7,6 +7,7 @@ import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { calculateDeadline } from "../../lib/echeances";
 import { prepareDocumentHistory } from "../../lib/document-history";
+import { hasCompletedUploadForOwner } from "../../lib/upload-staging";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData, loadReferenceDataFrom, getServiceScope } from "../../lib/reference-data";
 import { verifyStoredDocument, createConventionSnapshot, assertValidApiResponse } from "./commun";
@@ -45,13 +46,18 @@ router.post("/conventions", async (req, res): Promise<void> => {
     res.status(400).json({ error: ERREUR_CONTRIBUTION });
     return;
   }
-  const documents = await prepareDocumentHistory(null, parsed.data, verifyStoredDocument);
+  const user = req.user!;
+  const documents = await prepareDocumentHistory(
+    null,
+    parsed.data,
+    verifyStoredDocument,
+    objectPath => hasCompletedUploadForOwner(objectPath, user.id),
+  );
   if (!documents) {
     res.status(400).json({ error: ERREUR_DOCUMENT });
     return;
   }
 
-  const user = req.user!;
   await loadReferenceData();
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);

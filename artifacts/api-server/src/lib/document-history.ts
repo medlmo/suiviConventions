@@ -16,6 +16,7 @@ export async function prepareDocumentHistory(
   current: Ligne | null,
   corps: Corps,
   verifyDocument: (path: string) => Promise<VerifiedDocument | null>,
+  isAuthorizedAddition: (path: string) => boolean | Promise<boolean>,
 ): Promise<HistoriqueDocument[] | null> {
   const existingDocuments = current ? getConventionDocuments(current) : [];
   const removedPaths = new Set(corps.documentsRetires ?? []);
@@ -37,6 +38,7 @@ export async function prepareDocumentHistory(
       if (existingDocument.type !== addition.type) return null;
       continue;
     }
+    if (!await isAuthorizedAddition(addition.objectPath)) return null;
     const document = await verifyDocument(addition.objectPath);
     if (!document) return null;
     documents.push({

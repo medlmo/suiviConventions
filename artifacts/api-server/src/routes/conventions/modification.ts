@@ -7,6 +7,7 @@ import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { applyAddedDocumentColumns, applyDeadlineOnUpdate } from "../../lib/convention-write-helpers";
 import { prepareDocumentHistory } from "../../lib/document-history";
+import { hasCompletedUploadForOwner } from "../../lib/upload-staging";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
 import { recordRequestFailure } from "../../lib/http-logging";
@@ -101,8 +102,13 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       return { status: 400 as const, error: "Le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
 
-    const documents = await prepareDocumentHistory(current, parsed.data, verifyStoredDocument);
-    if (!documents) return { status: 400 as const, error: "Ajout ou retrait de document invalide. Seuls les documents de cette fiche peuvent être retirés et les nouveaux fichiers doivent être vérifiés." };
+    const documents = await prepareDocumentHistory(
+      current,
+      parsed.data,
+      verifyStoredDocument,
+      objectPath => hasCompletedUploadForOwner(objectPath, user.id),
+    );
+    if (!documents) return { status: 400 as const, error: "Ajout ou retrait de document invalide. Seuls les documents de cette fiche peuvent être retirés et les nouveaux fichiers doivent avoir été téléversés par votre compte et vérifiés." };
     valeurs.documents = documents;
     // Garder les anciens champs compatibles avec les exports et anciens clients.
     applyAddedDocumentColumns(valeurs, parsed.data.documentsAjoutes);
