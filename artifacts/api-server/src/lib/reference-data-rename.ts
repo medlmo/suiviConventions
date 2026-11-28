@@ -119,6 +119,7 @@ export async function renameReferenceDataEntry(
         OR ${conventionsTable.maitrisesOuvrage} @> ARRAY[${current.nom}]::text[]
         OR ${conventionsTable.maitrisesOuvrageDeleguees} @> ARRAY[${current.nom}]::text[]
         OR ${conventionsTable.partenaires} @> ARRAY[${current.nom}]::text[]
+        OR ${conventionsTable.suiviFinancier} @> ${JSON.stringify({ lignes: [{ partenaire: current.nom }] })}::jsonb
         OR ${conventionsTable.situationVersements} @> ${JSON.stringify([{ partenaire: current.nom }])}::jsonb
         OR ${conventionsTable.provincesPrefectures} @> ARRAY[${current.nom}]::text[]
         OR ${conventionsTable.communes} @> ARRAY[${current.nom}]::text[]
