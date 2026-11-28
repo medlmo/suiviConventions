@@ -1,12 +1,13 @@
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import type { NextFunction, Request, Response } from "express";
-import { and, eq, gt, lte } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, lte } from "drizzle-orm";
 import { db, sessionsTable, usersTable, type AppUser } from "@workspace/db";
 
 const scrypt = promisify(scryptCallback);
 export const COOKIE_NAME = "region_session";
 const SESSION_HOURS = 24;
+const MAX_ACTIVE_SESSIONS_PER_USER = 5;
 // These are not credentials: a missing/malformed verifier must always fail,
 // but still do the same fixed-size scrypt work as an existing account.
 const DUMMY_PASSWORD_SALT = Buffer.alloc(16);
@@ -96,11 +97,33 @@ export async function createSession(userId: number, req: Request, res: Response)
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000);
   await db.transaction(async (tx) => {
+    // Serialize logins for this account, including across API instances, so
+    // concurrent requests cannot leave more than the session limit active.
+    await tx.select({ id: usersTable.id })
+      .from(usersTable)
+      .where(eq(usersTable.id, userId))
+      .for("update");
+
     await tx.insert(sessionsTable).values({
       userId,
       tokenHash: hashToken(token),
       expiresAt,
     });
+
+    const activeSessions = await tx.select({ id: sessionsTable.id })
+      .from(sessionsTable)
+      .where(and(
+        eq(sessionsTable.userId, userId),
+        gt(sessionsTable.expiresAt, new Date()),
+      ))
+      .orderBy(asc(sessionsTable.createdAt), asc(sessionsTable.id));
+    const oldestSessionsToRevoke = activeSessions
+      .slice(0, Math.max(0, activeSessions.length - MAX_ACTIVE_SESSIONS_PER_USER))
+      .map(({ id }) => id);
+    if (oldestSessionsToRevoke.length > 0) {
+      await tx.delete(sessionsTable).where(inArray(sessionsTable.id, oldestSessionsToRevoke));
+    }
+
     await tx.update(usersTable)
       .set({ lastLoginAt: new Date() })
       .where(eq(usersTable.id, userId));
