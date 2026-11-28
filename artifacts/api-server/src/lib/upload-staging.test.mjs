@@ -4,6 +4,7 @@ import {
   discardUpload,
   finalizeStagedUpload,
   getStagedUpload,
+  hasCompletedUploadForOwner,
   reserveUpload,
   UPLOAD_TTL_MS,
 } from "./upload-staging.ts";
@@ -100,6 +101,9 @@ test("la finalisation conserve le document validé et libère les octets proviso
     assert.deepEqual(upload.document, document);
     assert.equal(upload.bytes, undefined);
     assert.ok(upload.expiresAt > Date.now());
+    assert.equal(hasCompletedUploadForOwner(document.objectPath, 530), true);
+    assert.equal(hasCompletedUploadForOwner(document.objectPath, 531), false);
+    assert.equal(hasCompletedUploadForOwner(ticket.objectPath, 530), false);
   } finally {
     discardUpload(ticket.objectPath);
   }

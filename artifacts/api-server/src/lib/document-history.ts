@@ -1,7 +1,7 @@
 import type { conventionsTable, HistoriqueDocument } from "@workspace/db";
-import { assignAmendmentNumbers, getConventionDocuments } from "./document-history-mapper";
+import { assignAmendmentNumbers, getConventionDocuments } from "./document-history-mapper.ts";
 import type { VerifiedDocument } from "./objectStorage";
-import { normalizeCommitteeMinutesDate } from "./pv-date";
+import { normalizeCommitteeMinutesDate } from "./pv-date.ts";
 
 type Ligne = typeof conventionsTable.$inferSelect;
 type Ajout = {
