@@ -611,7 +611,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       cookies[account.key] = await loginAs(baseUrl, origin, account.username);
     }
 
-    await t.test("des connexions concurrentes conservent cinq sessions et révoquent la plus ancienne", async () => {
+    await t.test("des connexions concurrentes conservent trois sessions et révoquent la plus ancienne", async () => {
       const accountResponse = await apiRequest(baseUrl, "/admin/users", {
         cookie,
         origin,
@@ -629,7 +629,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       const account = await accountResponse.json();
       const sessionCookies = [];
 
-      for (let index = 0; index < 3; index++) {
+      for (let index = 0; index < 2; index++) {
         sessionCookies.push(await loginAs(baseUrl, origin, account.username));
       }
       const beforeLimit = await Promise.all(sessionCookies.map(sessionCookie =>
@@ -638,7 +638,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.ok(beforeLimit.every(response => response.status === 200), "les premières sessions restent valides");
 
       const concurrentLogins = await Promise.all(Array.from(
-        { length: 3 },
+        { length: 2 },
         () => loginAs(baseUrl, origin, account.username),
       ));
       sessionCookies.push(...concurrentLogins);
@@ -647,8 +647,8 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       ));
       assert.deepEqual(
         afterLimit.map(response => response.status),
-        [401, 200, 200, 200, 200, 200],
-        "la sixième connexion révoque la plus ancienne sans toucher aux cinq plus récentes",
+        [401, 200, 200, 200],
+        "la quatrième connexion révoque la plus ancienne sans toucher aux trois plus récentes",
       );
     });
 

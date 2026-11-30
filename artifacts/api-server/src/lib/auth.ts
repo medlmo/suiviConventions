@@ -7,7 +7,7 @@ import { db, sessionsTable, usersTable, type AppUser } from "@workspace/db";
 const scrypt = promisify(scryptCallback);
 export const COOKIE_NAME = "region_session";
 const SESSION_HOURS = 24;
-const MAX_ACTIVE_SESSIONS_PER_USER = 5;
+const MAX_ACTIVE_SESSIONS_PER_USER = 3;
 // These are not credentials: a missing/malformed verifier must always fail,
 // but still do the same fixed-size scrypt work as an existing account.
 const DUMMY_PASSWORD_SALT = Buffer.alloc(16);
