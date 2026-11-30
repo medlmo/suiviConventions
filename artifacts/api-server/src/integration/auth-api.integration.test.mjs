@@ -62,6 +62,23 @@ function insertDivisionConventionWithoutResponsable(name, rattachement) {
   return { id: Number(output.trim()), nomConvention: name };
 }
 
+function insertConventionWithDocument(name, rattachement, responsableProjet, documentPath) {
+  const literal = value => `'${value.replaceAll("'", "''")}'`;
+  const query = `
+    INSERT INTO conventions (
+      nom_convention, rattachement, responsable_projet, document_convention
+    )
+    VALUES (
+      ${literal(name)}, ${literal(rattachement)}, ${literal(responsableProjet)}, ${literal(documentPath)}
+    )
+    RETURNING id
+  `;
+  const output = run("psql", [
+    "--no-psqlrc", "-qAt", databaseUrl, "-v", "ON_ERROR_STOP=1", "-c", query,
+  ]);
+  return { id: Number(output.trim()), nomConvention: name };
+}
+
 function insertUnattachedConvention(name) {
   const literal = value => `'${value.replaceAll("'", "''")}'`;
   const query = `INSERT INTO conventions (nom_convention, rattachement, responsable_projet) VALUES (${literal(name)}, NULL, NULL) RETURNING id`;
@@ -1221,6 +1238,24 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       rattachement: division,
       responsableProjet: peerService,
     });
+    const conventionAvecDocumentVoisin = insertConventionWithDocument(
+      "Test périmètre — document d'un service voisin",
+      division,
+      peerService,
+      "/objects/documents/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    );
+    await t.test("une pièce jointe hors périmètre ne peut pas être téléchargée", async () => {
+      const download = await apiRequest(
+        baseUrl,
+        `/conventions/${conventionAvecDocumentVoisin.id}/documents/documentConvention`,
+        { cookie: cookies.chef_service },
+      );
+      assert.equal(
+        download.status,
+        404,
+        "le chef de service ne peut pas télécharger la pièce jointe d'une convention d'un autre service",
+      );
+    });
     const divisionWithoutService = insertDivisionConventionWithoutResponsable(
       "Test périmètre — service non renseigné",
       division,
@@ -1255,6 +1290,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     const expectedAll = [
       ownService.nomConvention,
       peerServiceConvention.nomConvention,
+      conventionAvecDocumentVoisin.nomConvention,
       divisionWithoutService.nomConvention,
       otherDivisionConvention.nomConvention,
       otherDirectionConvention.nomConvention,
@@ -1307,7 +1343,12 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     const chefDivisionData = await chefDivisionList.json();
     assertConventionNames(
       chefDivisionData,
-      [ownService.nomConvention, peerServiceConvention.nomConvention, divisionWithoutService.nomConvention],
+      [
+        ownService.nomConvention,
+        peerServiceConvention.nomConvention,
+        conventionAvecDocumentVoisin.nomConvention,
+        divisionWithoutService.nomConvention,
+      ],
       "le chef de division voit les services de sa division, pas les autres rattachements",
     );
     const chefDivisionFilter = await apiRequest(
