@@ -53,7 +53,11 @@ import {
 } from "@/components/maitrise-ouvrage-select";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { calculerEcheance } from "@/lib/echeances";
-import { INITIATEUR_OPTIONS, STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
+import {
+  INITIATEUR_OPTIONS,
+  STATUT_CONVENTION_INITIAL_OPTIONS,
+  STATUT_CONVENTION_RETIREE,
+} from "@/lib/convention-options";
 import { AlerteBadge } from "@/components/alerte-badge";
 import { ArrowLeft, AlertTriangle, Save, Trash2, CalendarIcon, FileText, Info, Building, Wallet, RefreshCw, WifiOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -586,7 +590,12 @@ export default function ConventionDetail() {
                                 "Arrivée à terme",
                                 "Résiliée",
                               ].includes(field.value) && (
-                                <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
+                                <SelectItem
+                                  value={field.value}
+                                  disabled={field.value === STATUT_CONVENTION_RETIREE}
+                                >
+                                  {field.value} (historique)
+                                </SelectItem>
                               )}
                           </SelectContent>
                         </Select>

@@ -18,7 +18,10 @@ import { FicheTechniqueButton } from "@/components/fiche-technique-button";
 import { format } from "date-fns";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMontantMAD } from "@/lib/utils";
-import { STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
+import {
+  STATUT_CONVENTION_INITIAL_OPTIONS,
+  STATUT_CONVENTION_RETIREE,
+} from "@/lib/convention-options";
 import { useAuth, errorMessage } from "@/hooks/use-auth";
 import { PartenaireMultiSelect } from "@/components/partenaire-multi-select";
 
@@ -27,10 +30,19 @@ export default function ConventionsList() {
   const [searchParams, setSearchParams] = useSearchParams();
   const alerteParam = searchParams.get("alerte");
   const alerte = Object.values(NiveauAlerte).find((niveau) => niveau === alerteParam);
-  const statutConvention = searchParams.get("statutConvention") || undefined;
+  const statutRetireFiltre = searchParams.get("statutConvention") === STATUT_CONVENTION_RETIREE;
+  const statutConvention = statutRetireFiltre ? undefined : searchParams.get("statutConvention") || undefined;
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   useEffect(() => { setPage(1); }, [alerte, statutConvention]);
+  useEffect(() => {
+    if (!statutRetireFiltre) return;
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete("statutConvention");
+      return next;
+    });
+  }, [statutRetireFiltre, setSearchParams]);
   const setStatutConvention = (statut: string | undefined) => {
     setSearchParams((previous) => {
       const next = new URLSearchParams(previous);
@@ -71,7 +83,7 @@ export default function ConventionsList() {
   const statutsDisponibles = [...new Set([
     ...STATUT_CONVENTION_INITIAL_OPTIONS,
     ...(options?.statuts ?? []),
-  ])];
+  ])].filter((statut) => statut !== STATUT_CONVENTION_RETIREE);
 
   const handleSort = (field: ListConventionsTri) => {
     if (tri === field) {
