@@ -93,16 +93,33 @@ export async function bootstrapAdmin(): Promise<void> {
   }).onConflictDoNothing();
 }
 
-export async function createSession(userId: number, req: Request, res: Response): Promise<void> {
+export async function createSession(
+  userId: number,
+  verifiedPasswordHash: string,
+  req: Request,
+  res: Response,
+): Promise<boolean> {
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_HOURS * 60 * 60 * 1000);
-  await db.transaction(async (tx) => {
+  const created = await db.transaction(async (tx) => {
     // Serialize logins for this account, including across API instances, so
     // concurrent requests cannot leave more than the session limit active.
-    await tx.select({ id: usersTable.id })
+    // Also revalidate the exact password verifier checked before this
+    // transaction: a reset that won the lock must prevent a stale login.
+    const [currentUser] = await tx.select({
+      passwordHash: usersTable.passwordHash,
+      active: usersTable.active,
+    })
       .from(usersTable)
       .where(eq(usersTable.id, userId))
       .for("update");
+    if (
+      !currentUser ||
+      !currentUser.active ||
+      currentUser.passwordHash !== verifiedPasswordHash
+    ) {
+      return false;
+    }
 
     await tx.insert(sessionsTable).values({
       userId,
@@ -127,7 +144,10 @@ export async function createSession(userId: number, req: Request, res: Response)
     await tx.update(usersTable)
       .set({ lastLoginAt: new Date() })
       .where(eq(usersTable.id, userId));
+    return true;
   });
+  if (!created) return false;
+
   const secure = req.secure || req.get("x-forwarded-proto")?.split(",")[0]?.trim() === "https";
   res.cookie(COOKIE_NAME, token, {
     httpOnly: true,
@@ -136,6 +156,7 @@ export async function createSession(userId: number, req: Request, res: Response)
     path: "/api",
     expires: expiresAt,
   });
+  return true;
 }
 
 export async function cleanExpiredSessions(): Promise<number> {

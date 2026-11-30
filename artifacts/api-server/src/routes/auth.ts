@@ -45,7 +45,11 @@ router.post("/auth/login", async (req, res): Promise<void> => {
       res.status(401).json({ error: "Identifiant ou mot de passe invalide." });
       return;
     }
-    await createSession(user.id, req, res);
+    const sessionCreated = await createSession(user.id, user.passwordHash, req, res);
+    if (!sessionCreated) {
+      res.status(401).json({ error: "Identifiant ou mot de passe invalide." });
+      return;
+    }
     resetLoginAttempts(username, ip);
     res.json(toSessionUser(user));
   } finally {
