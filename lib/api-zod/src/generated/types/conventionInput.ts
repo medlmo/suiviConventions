@@ -30,9 +30,17 @@ export interface ConventionInput {
   membresComite?: string | null;
   /** @nullable */
   frequenceReunions?: string | null;
-  /** @nullable */
+  /**
+     * @minimum 0
+     * @maximum 9999999999999.99
+     * @nullable
+     */
   enveloppeBudgetaire?: number | null;
-  /** @nullable */
+  /**
+     * @minimum 0
+     * @maximum 9999999999999.99
+     * @nullable
+     */
   contributionRegion?: number | null;
   /** @nullable */
   porteurProjet?: string | null;

@@ -729,6 +729,14 @@ export const createConventionBodyDocumentsAjoutesItemObjectPathMax = 512;
 
 export const createConventionBodyDocumentsAjoutesMax = 50;
 
+export const createConventionBodyEnveloppeBudgetaireMin = 0;
+export const createConventionBodyEnveloppeBudgetaireMax = 9999999999999.99;
+export const createConventionBodyEnveloppeBudgetaireMultipleOf = 0.01;
+
+export const createConventionBodyContributionRegionMin = 0;
+export const createConventionBodyContributionRegionMax = 9999999999999.99;
+export const createConventionBodyContributionRegionMultipleOf = 0.01;
+
 
 
 export const CreateConventionBody = zod.object({
@@ -747,8 +755,8 @@ export const CreateConventionBody = zod.object({
   "presidenceComite": zod.string().nullish(),
   "membresComite": zod.string().nullish(),
   "frequenceReunions": zod.string().nullish(),
-  "enveloppeBudgetaire": zod.number().nullish(),
-  "contributionRegion": zod.number().nullish(),
+  "enveloppeBudgetaire": zod.number().min(createConventionBodyEnveloppeBudgetaireMin).max(createConventionBodyEnveloppeBudgetaireMax).multipleOf(createConventionBodyEnveloppeBudgetaireMultipleOf).nullish(),
+  "contributionRegion": zod.number().min(createConventionBodyContributionRegionMin).max(createConventionBodyContributionRegionMax).multipleOf(createConventionBodyContributionRegionMultipleOf).nullish(),
   "porteurProjet": zod.string().nullish(),
   "maitriseOuvrage": zod.array(zod.string()).nullish(),
   "maitriseOuvrageDeleguee": zod.array(zod.string()).nullish(),
@@ -1409,6 +1417,7 @@ export const updateConventionBodySituationVersementsItemAnneeMax = 2200;
 
 export const updateConventionBodySituationVersementsItemMontantVerseMin = 0;
 export const updateConventionBodySituationVersementsItemMontantVerseMax = 9999999999999.99;
+export const updateConventionBodySituationVersementsItemMontantVerseMultipleOf = 0.01;
 
 export const updateConventionBodySituationVersementsItemTranchesItemMontantExclusiveMin = 0;
 export const updateConventionBodySituationVersementsItemTranchesItemMontantMax = 9999999999999.99;
@@ -1431,6 +1440,14 @@ export const updateConventionBodyDocumentsAjoutesMax = 50;
 export const updateConventionBodyDocumentsRetiresMax = 500;
 
 
+export const updateConventionBodyEnveloppeBudgetaireMin = 0;
+export const updateConventionBodyEnveloppeBudgetaireMax = 9999999999999.99;
+export const updateConventionBodyEnveloppeBudgetaireMultipleOf = 0.01;
+
+export const updateConventionBodyContributionRegionMin = 0;
+export const updateConventionBodyContributionRegionMax = 9999999999999.99;
+export const updateConventionBodyContributionRegionMultipleOf = 0.01;
+
 
 
 export const UpdateConventionBody = zod.object({
@@ -1447,7 +1464,7 @@ export const UpdateConventionBody = zod.object({
   "situationVersements": zod.array(zod.object({
   "annee": zod.int().min(updateConventionBodySituationVersementsItemAnneeMin).max(updateConventionBodySituationVersementsItemAnneeMax),
   "partenaire": zod.string().min(1).describe('Partenaire ayant effectué les versements'),
-  "montantVerse": zod.number().min(updateConventionBodySituationVersementsItemMontantVerseMin).max(updateConventionBodySituationVersementsItemMontantVerseMax).describe('Total annuel des tranches'),
+  "montantVerse": zod.number().min(updateConventionBodySituationVersementsItemMontantVerseMin).max(updateConventionBodySituationVersementsItemMontantVerseMax).multipleOf(updateConventionBodySituationVersementsItemMontantVerseMultipleOf).describe('Total annuel des tranches'),
   "tranches": zod.array(zod.object({
   "montant": zod.number().gt(updateConventionBodySituationVersementsItemTranchesItemMontantExclusiveMin).max(updateConventionBodySituationVersementsItemTranchesItemMontantMax).describe('Montant de cette tranche en MAD'),
   "dateVersement": zod.coerce.date().optional().describe('Date facultative de versement de cette tranche')
@@ -1475,8 +1492,8 @@ export const UpdateConventionBody = zod.object({
   "presidenceComite": zod.string().nullish(),
   "membresComite": zod.string().nullish(),
   "frequenceReunions": zod.string().nullish(),
-  "enveloppeBudgetaire": zod.number().nullish(),
-  "contributionRegion": zod.number().nullish(),
+  "enveloppeBudgetaire": zod.number().min(updateConventionBodyEnveloppeBudgetaireMin).max(updateConventionBodyEnveloppeBudgetaireMax).multipleOf(updateConventionBodyEnveloppeBudgetaireMultipleOf).nullish(),
+  "contributionRegion": zod.number().min(updateConventionBodyContributionRegionMin).max(updateConventionBodyContributionRegionMax).multipleOf(updateConventionBodyContributionRegionMultipleOf).nullish(),
   "porteurProjet": zod.string().nullish(),
   "maitriseOuvrage": zod.array(zod.string()).nullish(),
   "maitriseOuvrageDeleguee": zod.array(zod.string()).nullish(),

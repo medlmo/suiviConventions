@@ -13,8 +13,37 @@ const CHAMPS_DATE_CORPS = [
 ] as const;
 
 const CHAMPS_MONTANT_CORPS = ["enveloppeBudgetaire", "contributionRegion"] as const;
+const MONTANT_MAXIMUM = 9999999999999.99;
 export const ERREUR_CONTRIBUTION = "La contribution de la Région (MAD) ne peut pas dépasser l'enveloppe budgétaire (MAD).";
 export const ERREUR_DOCUMENT = "Les documents ajoutés doivent avoir été téléversés par votre compte et être des PDF ou des documents Word de 10 Mo maximum.";
+
+function normaliserMontantOptionnel(
+  valeur: unknown,
+): { ok: true; montant: number | null } | { ok: false } {
+  if (valeur === null || valeur === undefined || valeur === "") {
+    return { ok: true, montant: null };
+  }
+
+  let montant: number;
+  if (typeof valeur === "number") {
+    montant = valeur;
+  } else if (typeof valeur === "string" && /^\d+(?:[.,]\d{1,2})?$/.test(valeur)) {
+    montant = Number(valeur.replace(",", "."));
+  } else {
+    return { ok: false };
+  }
+
+  if (
+    !Number.isFinite(montant) ||
+    montant < 0 ||
+    montant > MONTANT_MAXIMUM ||
+    Number(montant.toFixed(2)) !== montant
+  ) {
+    return { ok: false };
+  }
+
+  return { ok: true, montant };
+}
 
 export function doesContributionExceedBudget(
   enveloppe: number | string | null | undefined,
@@ -30,10 +59,10 @@ const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/;
  *
  * Les schémas générés utilisent `z.coerce.date()` et `z.coerce.number()`, qui
  * acceptent beaucoup trop : « 2025-02-30 » deviendrait le 2 mars, un
- * horodatage avec fuseau pourrait basculer d'un jour, et un champ montant vidé
- * par l'utilisateur serait enregistré comme 0 au lieu d'être effacé. Sur des
- * dates de comité qui pilotent toutes les alertes, une correction silencieuse
- * est pire qu'un refus.
+ * horodatage avec fuseau pourrait basculer d'un jour, et des valeurs financières
+ * comme `true`, une chaîne blanche ou trois décimales pourraient être converties
+ * ou arrondies silencieusement. Sur des dates qui pilotent les alertes et des
+ * montants financiers, une correction silencieuse est pire qu'un refus.
  */
 export function normalizeConventionPayload(
   payload: unknown,
@@ -101,16 +130,14 @@ export function normalizeConventionPayload(
 
   for (const field of CHAMPS_MONTANT_CORPS) {
     if (!(field in value)) continue;
-    const rawValue = value[field];
-    if (rawValue === null || rawValue === undefined || rawValue === "") {
-      value[field] = null;
-      continue;
+    const resultat = normaliserMontantOptionnel(value[field]);
+    if (!resultat.ok) {
+      return {
+        ok: false,
+        error: `Le champ « ${field} » doit être un montant positif ou nul, avec deux décimales maximum et sans dépasser 9 999 999 999 999,99 MAD.`,
+      };
     }
-    const amount = typeof rawValue === "number" ? rawValue : Number(rawValue);
-    if (!Number.isFinite(amount) || amount < 0) {
-      return { ok: false, error: `Le champ « ${field} » doit être un montant positif.` };
-    }
-    value[field] = amount;
+    value[field] = resultat.montant;
   }
 
   return { ok: true, value };
