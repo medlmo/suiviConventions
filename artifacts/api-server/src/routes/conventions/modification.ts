@@ -7,7 +7,7 @@ import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { applyAddedDocumentColumns, applyDeadlineOnUpdate } from "../../lib/convention-write-helpers";
 import { prepareDocumentHistory } from "../../lib/document-history";
-import { hasCompletedUploadForOwner } from "../../lib/upload-staging";
+import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
 import { recordRequestFailure } from "../../lib/http-logging";
@@ -106,7 +106,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       current,
       parsed.data,
       verifyStoredDocument,
-      objectPath => hasCompletedUploadForOwner(objectPath, user.id),
+      objectPath => isPendingUploadOwnedBy(tx, objectPath, user.id),
     );
     if (!documents) return { status: 400 as const, error: "Ajout ou retrait de document invalide. Seuls les documents de cette fiche peuvent être retirés et les nouveaux fichiers doivent avoir été téléversés par votre compte et vérifiés." };
     valeurs.documents = documents;
@@ -159,6 +159,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       after: createConventionSnapshot(updated),
     });
     await notifyConventionChange(tx, user, current, updated, reference);
+    await attachPendingDocuments(tx, documents);
     const [line] = await tx.select(conventionColumns).from(conventionsTable)
       .where(eq(conventionsTable.id, updated.id));
     return line ? { status: 200 as const, line } : { status: 404 as const };

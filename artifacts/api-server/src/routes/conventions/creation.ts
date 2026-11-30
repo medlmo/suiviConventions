@@ -7,7 +7,7 @@ import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { calculateDeadline } from "../../lib/echeances";
 import { prepareDocumentHistory } from "../../lib/document-history";
-import { hasCompletedUploadForOwner } from "../../lib/upload-staging";
+import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData, loadReferenceDataFrom, getServiceScope } from "../../lib/reference-data";
 import { verifyStoredDocument, createConventionSnapshot, assertValidApiResponse } from "./commun";
@@ -47,20 +47,16 @@ router.post("/conventions", async (req, res): Promise<void> => {
     return;
   }
   const user = req.user!;
-  const documents = await prepareDocumentHistory(
-    null,
-    parsed.data,
-    verifyStoredDocument,
-    objectPath => hasCompletedUploadForOwner(objectPath, user.id),
-  );
-  if (!documents) {
-    res.status(400).json({ error: ERREUR_DOCUMENT });
-    return;
-  }
-
   await loadReferenceData();
   const result = await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
+    const documents = await prepareDocumentHistory(
+      null,
+      parsed.data,
+      verifyStoredDocument,
+      objectPath => isPendingUploadOwnedBy(tx, objectPath, user.id),
+    );
+    if (!documents) return { status: 400 as const, error: ERREUR_DOCUMENT };
     const reference = await loadReferenceDataFrom(tx);
     const valeurs = toConventionColumns(parsed.data);
     valeurs.documents = documents;
@@ -119,6 +115,7 @@ router.post("/conventions", async (req, res): Promise<void> => {
       after: createConventionSnapshot(created),
     });
     await notifyConventionChange(tx, user, null, created, reference);
+    await attachPendingDocuments(tx, documents);
     const [line] = await tx.select(conventionColumns)
       .from(conventionsTable)
       .where(eq(conventionsTable.id, created.id));

@@ -4,6 +4,7 @@ import { bootstrapAdmin, cleanExpiredSessions } from "./lib/auth";
 import { safeErrorFields } from "./lib/error-logging";
 import { purgeDeletedConventions } from "./lib/convention-purge";
 import { startQuarantinedUploadWorker } from "./lib/document-quarantine";
+import { startPendingUploadCleanup } from "./lib/pending-document-uploads";
 
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CONVENTION_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -28,6 +29,7 @@ async function start(): Promise<void> {
     logger.info({ event: "server.started", operation: "server.listen", port }, "Server listening");
     // Continue any uploads that were in the old quarantine flow across deployment.
     startQuarantinedUploadWorker();
+    startPendingUploadCleanup();
 
     const cleanupSessions = async (): Promise<void> => {
       try {

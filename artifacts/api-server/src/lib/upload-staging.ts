@@ -13,6 +13,7 @@ export interface StagedUpload {
   state: "waiting" | "receiving" | "ready" | "finalizing" | "completed";
   bytes?: Buffer;
   document?: VerifiedDocument;
+  documentId?: string;
   quarantineUploadId?: string;
 }
 const uploads = new Map<string, StagedUpload>();
@@ -48,6 +49,7 @@ export function getStagedUpload(objectPath: string, ownerId: number): StagedUplo
   return upload;
 }
 
+/** Cache-only receipt; convention attachment authorization must use the DB ledger. */
 export function hasCompletedUploadForOwner(objectPath: string, ownerId: number): boolean {
   const now = Date.now();
   return [...uploads.values()].some(upload =>

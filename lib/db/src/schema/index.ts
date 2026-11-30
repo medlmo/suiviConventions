@@ -22,4 +22,5 @@ export * from "./auth";
 export * from "./reference-data";
 export * from "./notifications";
 export * from "./quarantined-uploads";
+export * from "./pending-document-uploads";
 export * from "./mail-reminders";

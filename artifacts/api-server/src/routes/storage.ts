@@ -11,23 +11,21 @@ import {
   DOCUMENT_MAX_SIZE_BYTES,
   InvalidDocumentError,
   ObjectNotFoundError,
-  ObjectStorageService,
   normalizeDocumentName,
   getDocumentContentTypeFromName,
   validateUploadBytes,
 } from "../lib/objectStorage";
 import {
   discardUpload,
-  finalizeStagedUpload,
   getStagedUpload,
   reserveUpload,
 } from "../lib/upload-staging";
 import { DocumentSecurityError } from "../lib/document-security-errors";
 import { getQuarantineStatus } from "../lib/document-quarantine";
 import { recordRequestFailure } from "../lib/http-logging";
+import { finalizeTrackedUpload } from "../lib/pending-document-uploads";
 
 const router: IRouter = Router();
-const objectStorageService = new ObjectStorageService();
 const ERREUR_FORMAT = "Choisissez un fichier PDF ou Word (.doc, .docx) de 10 Mo maximum.";
 
 function canUploadDocuments(role: string): boolean {
@@ -206,10 +204,7 @@ router.post("/storage/uploads/complete", async (req, res): Promise<void> => {
     return;
   }
   try {
-    const document = await finalizeStagedUpload(
-      upload,
-      (bytes, name) => objectStorageService.finalizeUploadedDocument(bytes, name),
-    );
+    const document = await finalizeTrackedUpload(upload);
     res.json(CompleteUploadResponse.parse(document));
   } catch (error) {
     if (error instanceof DocumentSecurityError) {
