@@ -1,5 +1,5 @@
 import { and, eq, isNotNull, lt, ne, sql } from "drizzle-orm";
-import { db, conventionsTable } from "@workspace/db";
+import { db, conventionsTable, conventionPurgeQueueTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { getConventionDocuments } from "./document-history-mapper";
 import { logger } from "./logger";
@@ -22,6 +22,8 @@ let purgeInProgress = false;
 
 /**
  * Purge les conventions supprimées depuis au moins cinq jours.
+ * Les fichiers sont placés dans une file SQL durable, puis supprimés après
+ * validation de la suppression de la convention.
  * Les instantanés d'audit sont conservés; les notifications sont supprimées
  * par la contrainte ON DELETE CASCADE.
  */
@@ -61,7 +63,6 @@ export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> 
 
           const allPaths = [...new Set(getConventionDocuments(current).map(document => document.objectPath))];
           const managedPaths = allPaths.filter(path => DOCUMENT_OBJECT_PATH.test(path));
-          let objectsProcessed = 0;
           let sharedRetained = 0;
 
           for (const objectPath of managedPaths) {
@@ -92,10 +93,11 @@ export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> 
               sharedRetained++;
               continue;
             }
-            // Idempotent: a previous attempt may have removed the object before
-            // its database transaction failed.
-            await storage.deleteDocumentObject(objectPath);
-            objectsProcessed++;
+            // Commit a durable delete intent with the convention row. Storage
+            // is never touched before this SQL transaction commits.
+            await tx.insert(conventionPurgeQueueTable)
+              .values({ objectPath })
+              .onConflictDoNothing();
           }
 
           const [deleted] = await tx.delete(conventionsTable)
@@ -109,16 +111,14 @@ export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> 
           return deleted
             ? {
                 kind: "deleted" as const,
-                objectsProcessed,
                 sharedRetained,
                 unmanaged: allPaths.length - managedPaths.length,
               }
-            : { kind: "skipped" as const, objectsProcessed: 0, sharedRetained: 0, unmanaged: 0 };
+            : { kind: "skipped" as const, sharedRetained: 0, unmanaged: 0 };
         });
 
         if (outcome.kind === "deleted") {
           result.conventionsDeleted++;
-          result.documentObjectsProcessed += outcome.objectsProcessed;
           result.sharedObjectsRetained += outcome.sharedRetained;
           result.unmanagedDocumentPaths += outcome.unmanaged;
         }
@@ -133,8 +133,88 @@ export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> 
         }, "Failed to purge a soft-deleted convention");
       }
     }
+
+    const queuedResult = await processQueuedDocumentPurges();
+    result.documentObjectsProcessed += queuedResult.processed;
+    result.sharedObjectsRetained += queuedResult.sharedRetained;
+    result.failures += queuedResult.failures;
     return result;
   } finally {
     purgeInProgress = false;
   }
+}
+
+/**
+ * Remove objects only after the convention deletion has committed. The same
+ * advisory lock serializes this check with convention edits and attachments.
+ * A storage or SQL failure leaves the queue row for a later retry.
+ */
+async function processQueuedDocumentPurges(): Promise<{
+  processed: number;
+  sharedRetained: number;
+  failures: number;
+}> {
+  const result = { processed: 0, sharedRetained: 0, failures: 0 };
+  const queuedObjects = await db.select({ objectPath: conventionPurgeQueueTable.objectPath })
+    .from(conventionPurgeQueueTable)
+    .orderBy(conventionPurgeQueueTable.queuedAt, conventionPurgeQueueTable.objectPath)
+    .limit(BATCH_SIZE);
+
+  for (const queued of queuedObjects) {
+    try {
+      const outcome = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
+        const [current] = await tx.select()
+          .from(conventionPurgeQueueTable)
+          .where(eq(conventionPurgeQueueTable.objectPath, queued.objectPath))
+          .for("update");
+        if (!current) return "skipped" as const;
+
+        // A path may have become referenced since it entered the queue. Keep
+        // the shared object and discard only the now-obsolete purge request.
+        const [reference] = await tx.select({ id: conventionsTable.id })
+          .from(conventionsTable)
+          .where(sql`
+            ${conventionsTable.documentConvention} = ${current.objectPath}
+            OR ${conventionsTable.pv} = ${current.objectPath}
+            OR EXISTS (
+              SELECT 1
+              FROM jsonb_array_elements(
+                CASE
+                  WHEN jsonb_typeof(${conventionsTable.documents}) = 'array'
+                    THEN ${conventionsTable.documents}
+                  ELSE '[]'::jsonb
+                END
+              ) AS document
+              WHERE document->>'objectPath' = ${current.objectPath}
+            )
+          `)
+          .limit(1);
+        if (reference) {
+          await tx.delete(conventionPurgeQueueTable)
+            .where(eq(conventionPurgeQueueTable.objectPath, current.objectPath));
+          return "shared" as const;
+        }
+
+        // Storage deletion is idempotent (ignoreNotFound). If the SQL commit
+        // fails after deletion, the queue row remains and a retry is safe.
+        await storage.deleteDocumentObject(current.objectPath);
+        await tx.delete(conventionPurgeQueueTable)
+          .where(eq(conventionPurgeQueueTable.objectPath, current.objectPath));
+        return "processed" as const;
+      });
+      if (outcome === "processed") result.processed++;
+      if (outcome === "shared") result.sharedRetained++;
+    } catch (error) {
+      result.failures++;
+      logger.error({
+        event: "conventions.purge.object_failed",
+        operation: "conventions.purge",
+        errorCode: "CONVENTION_PURGE_FAILED",
+        ...safeErrorFields(error),
+      }, "Queued document object purge will be retried");
+    }
+  }
+
+  return result;
 }
