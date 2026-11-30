@@ -22,6 +22,7 @@ Application interne de suivi des conventions de partenariat de la Région Souss-
 
 ## Where things live
 
+- Documentation technique détaillée : `docs/README.md` (architecture, développement et vérification).
 - Contrat d'API : `lib/api-spec/openapi.yaml` (source de vérité — toute modif d'endpoint passe par lui puis `codegen`)
 - Schéma base : `lib/db/src/schema/` (`conventions.ts`, `auth.ts`)
 - Pool PostgreSQL et fuseau horaire des connexions : `lib/db/src/index.ts`
