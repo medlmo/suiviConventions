@@ -1,6 +1,7 @@
-import { date, index, integer, jsonb, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { check, date, index, integer, jsonb, numeric, pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { sql } from "drizzle-orm";
 
 /**
  * Conventions de partenariat de la Région Souss-Massa.
@@ -136,6 +137,8 @@ export const conventionsTable = pgTable(
     version: integer("version").notNull().default(1),
   },
   (table) => [
+    check("conventions_enveloppe_budgetaire_non_negative", sql`${table.enveloppeBudgetaire} IS NULL OR ${table.enveloppeBudgetaire} >= 0`),
+    check("conventions_contribution_region_non_negative", sql`${table.contributionRegion} IS NULL OR ${table.contributionRegion} >= 0`),
     index("conventions_prochaine_echeance_idx").on(table.prochaineEcheance),
     index("conventions_statut_idx").on(table.statutConvention),
     index("conventions_responsable_idx").on(table.responsableProjet),
