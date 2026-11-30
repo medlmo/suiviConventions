@@ -11,17 +11,13 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import * as z from "zod";
 import { useEffect, useRef, useState } from "react";
 import { api, canEditConvention, errorMessage, useAuth, type ApiError } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { DocumentHistoryField } from "@/components/document-history-field";
-import { SearchableOptionSelect } from "@/components/searchable-option-select";
 import { SuiviFinancierEditor, parseMontant, versApi, versBrouillon } from "@/components/suivi-financier-editor";
-import { MontantInput } from "@/components/montant-input";
 import type { FieldErrors } from "react-hook-form";
-import { AvancementPhysiqueVolet, COMMENTAIRE_MAX, dateCalendaireValide, natureAvancementEligible, parseTaux } from "@/components/avancement-physique-volet";
-import { SituationVersementsVolet, erreursVersements, versApiVersements, versBrouillonVersements } from "@/components/situation-versements-volet";
+import { AvancementPhysiqueVolet, dateCalendaireValide, natureAvancementEligible, parseTaux } from "@/components/avancement-physique-volet";
+import { SituationVersementsVolet, versApiVersements, versBrouillonVersements } from "@/components/situation-versements-volet";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -45,129 +41,15 @@ import {
   FormMessage 
 } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { RattachementSelect, ServiceSelect } from "@/components/organisation-selects";
-import {
-  estCommune,
-  estProvincePrefecture,
-  MaitriseOuvrageSelect,
-} from "@/components/maitrise-ouvrage-select";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { calculerEcheance } from "@/lib/echeances";
-import {
-  INITIATEUR_OPTIONS,
-  STATUT_CONVENTION_INITIAL_OPTIONS,
-  STATUT_CONVENTION_RETIREE,
-} from "@/lib/convention-options";
 import { AlerteBadge } from "@/components/alerte-badge";
-import { ArrowLeft, AlertTriangle, Save, Trash2, CalendarIcon, FileText, Info, Building, Wallet, RefreshCw, WifiOff } from "lucide-react";
+import { ArrowLeft, AlertTriangle, Save, Trash2, Info, Wallet, RefreshCw, WifiOff } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
-import { format } from "date-fns";
-
-// Un champ montant vidé doit repartir à NULL, pas à 0 : z.coerce.number()
-// convertit "" en 0, ce qui enregistrerait un budget nul au lieu d'effacer
-// l'information.
-const montantOptionnel = z.union([z.string(), z.number(), z.null()])
-  .transform((valeur) => (valeur === "" || valeur === null ? null : valeur))
-  .pipe(z.coerce.number<string | number | null>().nonnegative().nullable())
-  .optional();
-
-const conventionSchema = z.object({
-  nomConvention: z.string().min(1, "Le nom est requis"),
-  objetConventionFr: z.string().nullable().optional(),
-  rattachement: z.string().nullable().optional(),
-  responsableProjet: z.string().nullable().optional(),
-  typeSession: z.enum(["Ordinaire", "Extraordinaire"]).nullable().optional(),
-  session: z.string().min(1, "La date de session est obligatoire"),
-  dateVisa: z.string().nullable().optional(),
-  statutConvention: z.string().nullable().optional(),
-  decision: z.string().nullable().optional(),
-  competence: z.string().nullable().optional(),
-  nature: z.string().nullable().optional(),
-  initiateur: z.string().nullable().optional(),
-  secteur: z.string().nullable().optional(),
-  presidenceComite: z.string().nullable().optional(),
-  membresComite: z.string().nullable().optional(),
-  frequenceReunions: z.string().nullable().optional(),
-  dernierComite: z.string().nullable().optional(),
-  dernierComiteNote: z.string().nullable().optional(),
-  prochaineEcheance: z.string().nullable().optional(),
-  prochaineEcheanceNote: z.string().nullable().optional(),
-  pv: z.string().nullable().optional(),
-  enveloppeBudgetaire: montantOptionnel,
-  contributionRegion: montantOptionnel,
-  natureFonds: z.string().nullable().optional(),
-  porteurProjet: z.string().nullable().optional(),
-  maitriseOuvrage: z.array(z.string()).nullable().optional(),
-  maitriseOuvrageDeleguee: z.array(z.string()).nullable().optional(),
-  partenaires: z.array(z.string()).nullable().optional(),
-  provincesPrefectures: z.array(z.string()).nullable().optional(),
-  communes: z.array(z.string()).nullable().optional(),
-  documentConvention: z.string().nullable().optional(),
-  documentsAjoutes: z.array(z.object({
-    objectPath: z.string(),
-    name: z.string(),
-    type: z.enum(["convention", "avenant", "pv"]),
-    datePvComite: z.string().nullable().optional(),
-  })).max(50).default([]),
-  documentsRetires: z.array(z.string()).max(500).default([]),
-  commentaires: z.string().nullable().optional(),
-  suiviFinancier: z.object({
-    annees: z.array(z.number()).max(301),
-    lignes: z.array(z.object({ partenaire: z.string(), montants: z.record(z.string(), z.string()) })).max(500),
-  }).default({ annees: [], lignes: [] }),
-  situationVersements: z.array(z.object({
-    annee: z.number(),
-    partenaire: z.string(),
-    tranches: z.array(z.object({
-      montant: z.string(),
-      dateVersement: z.string(),
-    })).max(100),
-  })).max(301).default([]),
-  avancementPhysiqueAjoute: z.object({
-    dateConstat: z.string(),
-    taux: z.string(),
-    commentaire: z.string(),
-  }).nullable().default(null),
-}).superRefine((valeurs, contexte) => {
-  for (const message of erreursVersements(valeurs.situationVersements)) {
-    contexte.addIssue({ code: "custom", path: ["situationVersements"], message });
-  }
-  const av = valeurs.avancementPhysiqueAjoute;
-  if (av) {
-    if (!natureAvancementEligible(valeurs.nature)) contexte.addIssue({ code: "custom", path: ["avancementPhysiqueAjoute", "racine"], message: "Un constat d'avancement physique est en attente alors que la nature du projet ne le permet plus : annulez-le ou rétablissez la nature." });
-    if (!dateCalendaireValide(av.dateConstat)) contexte.addIssue({ code: "custom", path: ["avancementPhysiqueAjoute", "dateConstat"], message: "Saisissez une date de constat valide." });
-    if (!av.taux.trim()) contexte.addIssue({ code: "custom", path: ["avancementPhysiqueAjoute", "taux"], message: "Le taux est requis." });
-    else if (parseTaux(av.taux) === null) contexte.addIssue({ code: "custom", path: ["avancementPhysiqueAjoute", "taux"], message: "Taux entre 0 et 100, 2 décimales maximum." });
-    if (av.commentaire.length > COMMENTAIRE_MAX) contexte.addIssue({ code: "custom", path: ["avancementPhysiqueAjoute", "commentaire"], message: `Commentaire limité à ${COMMENTAIRE_MAX} caractères.` });
-  }
-  const suivi = valeurs.suiviFinancier;
-  const erreur = (message: string) => contexte.addIssue({ code: "custom", path: ["suiviFinancier"], message });
-  if (suivi.annees.some((a) => !Number.isInteger(a) || a < 1900 || a > 2200)) erreur("Les années doivent être des entiers entre 1900 et 2200.");
-  if (new Set(suivi.annees).size !== suivi.annees.length) erreur("Une année est présente plusieurs fois.");
-  const eligibles = valeurs.partenaires ?? [];
-  const vus = new Set<string>();
-  suivi.lignes.forEach((ligne) => {
-    if (!ligne.partenaire) erreur("Une ligne n'a pas de partenaire.");
-    else if (!eligibles.includes(ligne.partenaire)) erreur(`« ${ligne.partenaire} » ne figure plus parmi les partenaires de la fiche : réaffectez ou retirez la ligne.`);
-    if (ligne.partenaire && vus.has(ligne.partenaire)) erreur(`« ${ligne.partenaire} » apparaît sur plusieurs lignes.`);
-    vus.add(ligne.partenaire);
-    for (const annee of suivi.annees) {
-      const brut = (ligne.montants[String(annee)] ?? "").trim();
-      if (brut && parseMontant(brut) === null) erreur(`Montant invalide pour « ${ligne.partenaire || "ligne sans partenaire"} » en ${annee} (positif ou nul, 2 décimales, 9 999 999 999 999,99 maximum).`);
-    }
-  });
-  if (valeurs.enveloppeBudgetaire != null && valeurs.contributionRegion != null &&
-      valeurs.contributionRegion > valeurs.enveloppeBudgetaire) {
-    contexte.addIssue({
-      code: "custom",
-      path: ["contributionRegion"],
-      message: "La contribution de la Région ne peut pas dépasser l'enveloppe budgétaire.",
-    });
-  }
-});
-
-type FormInput = z.input<typeof conventionSchema>;
-type FormValues = z.output<typeof conventionSchema>;
+import { conventionDetailSchema, type ConventionDetailInput, type ConventionDetailValues } from "@/lib/convention-detail-schema";
+import { ConventionDetailFinancialFields } from "@/components/convention-detail-financial-fields";
+import { ConventionDetailIdentification } from "@/components/convention-detail-identification";
+import { ConventionDetailMonitoringFields } from "@/components/convention-detail-monitoring-fields";
 
 // Les anciennes réponses peuvent encore contenir une chaîne libre. Ne jamais la
 // découper : elle doit rester une valeur historique unique jusqu'à retrait explicite.
@@ -207,8 +89,8 @@ export default function ConventionDetail() {
 
   const canEdit = !!user && !!convention && canEditConvention(user, convention);
 
-  const form = useForm<FormInput, unknown, FormValues>({
-    resolver: zodResolver(conventionSchema),
+  const form = useForm<ConventionDetailInput, unknown, ConventionDetailValues>({
+    resolver: zodResolver(conventionDetailSchema),
     defaultValues: {
       nomConvention: "",
       natureFonds: null,
@@ -326,7 +208,7 @@ export default function ConventionDetail() {
     }
   }, [canEdit, convention?.id, dateEnregistree, dateHistoriqueManuelle, echeanceCalculee?.date, form, formRecordId, id]);
 
-  const onSubmit = async (data: FormValues) => {
+  const onSubmit = async (data: ConventionDetailValues) => {
     if (!canEdit || !convention) return;
     if (isFetching || uploadsEnCours > 0) return; // attendre la version et les fichiers
     if (!reference.data) {
@@ -382,7 +264,7 @@ export default function ConventionDetail() {
       } finally { setSaving(false); }
   };
 
-  const onInvalid = (erreurs: FieldErrors<FormInput>) => {
+  const onInvalid = (erreurs: FieldErrors<ConventionDetailInput>) => {
     if (Object.keys(erreurs).every((cle) => cle === "situationVersements")) {
       document.getElementById("situation-versements")?.scrollIntoView({ behavior: "smooth", block: "start" });
     } else if (Object.keys(erreurs).every((cle) => cle === "suiviFinancier")) {
@@ -552,472 +434,27 @@ export default function ConventionDetail() {
             
             {/* Colonne Gauche */}
             <div className="space-y-6">
-              
-              <Card className="shadow-sm">
-                <CardHeader className="bg-muted/30 pb-4">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <Info className="w-5 h-5 text-secondary" />
-                    Identification
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="statutConvention" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Statut</FormLabel>
-                        <Select
-                          value={field.value || "non-renseigne"}
-                          onValueChange={(value) => field.onChange(value === "non-renseigne" ? null : value)}
-                        >
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choisir un statut" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            <SelectItem value="non-renseigne">Non renseigné</SelectItem>
-                            {STATUT_CONVENTION_INITIAL_OPTIONS.map((statut) => (
-                              <SelectItem key={statut} value={statut}>{statut}</SelectItem>
-                            ))}
-                            <SelectItem value="En cours">En cours d’exécution</SelectItem>
-                            <SelectItem value="Arrivée à terme">Arrivée à terme</SelectItem>
-                            <SelectItem value="Résiliée">Résiliée</SelectItem>
-                            {field.value &&
-                              ![
-                                ...STATUT_CONVENTION_INITIAL_OPTIONS,
-                                "non-renseigne",
-                                "En cours",
-                                "Arrivée à terme",
-                                "Résiliée",
-                              ].includes(field.value) && (
-                                <SelectItem
-                                  value={field.value}
-                                  disabled={field.value === STATUT_CONVENTION_RETIREE}
-                                >
-                                  {field.value} (historique)
-                                </SelectItem>
-                              )}
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="rattachement" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Rattachement</FormLabel>
-                        <RattachementSelect
-                          value={field.value}
-                          onValueChange={(valeur) => {
-                            field.onChange(valeur);
-                            form.setValue("responsableProjet", null, { shouldDirty: true });
-                          }}
-                        />
-                      </FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="responsableProjet" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Responsable Projet</FormLabel>
-                        <ServiceSelect
-                          rattachement={rattachementChoisi}
-                          value={field.value}
-                          onValueChange={field.onChange}
-                        />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="typeSession" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Type de la session</FormLabel>
-                        <Select value={field.value || ""} onValueChange={field.onChange}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choisir un type de session" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {field.value && !["Ordinaire", "Extraordinaire"].includes(field.value) && (
-                              <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                            )}
-                            <SelectItem value="Ordinaire">Ordinaire</SelectItem>
-                            <SelectItem value="Extraordinaire">Extraordinaire</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="session" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Session *</FormLabel>
-                        <FormControl><Input type="date" {...field} value={field.value || ""} /></FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="dateVisa" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Date de Visa</FormLabel>
-                        <FormControl><Input type="date" {...field} value={field.value || ""} /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="competence" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Compétence</FormLabel>
-                        <Select value={field.value || ""} onValueChange={field.onChange}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choisir une compétence" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {field.value && !["Propre", "Partagée", "Transférée"].includes(field.value) && (
-                              <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                            )}
-                            <SelectItem value="Propre">Propre</SelectItem>
-                            <SelectItem value="Partagée">Partagée</SelectItem>
-                            <SelectItem value="Transférée">Transférée</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="nature" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Objet</FormLabel>
-                        <Select value={field.value || ""} onValueChange={field.onChange}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choisir un objet" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {field.value && !["Infrastructure", "Coopération décentralisée", "Subventions", "Prestations"].includes(field.value) && (
-                              <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                            )}
-                            <SelectItem value="Infrastructure">Infrastructure</SelectItem>
-                            <SelectItem value="Coopération décentralisée">Coopération décentralisée</SelectItem>
-                            <SelectItem value="Subventions">Subventions</SelectItem>
-                            <SelectItem value="Prestations">Prestations</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="initiateur" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Initiateur</FormLabel>
-                        <Select value={field.value || ""} onValueChange={field.onChange}>
-                          <FormControl>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Choisir un initiateur" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent>
-                            {field.value && !INITIATEUR_OPTIONS.includes(field.value as typeof INITIATEUR_OPTIONS[number]) && (
-                              <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                            )}
-                            {INITIATEUR_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="secteur" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Secteur</FormLabel>
-                        <SearchableOptionSelect
-                          value={field.value}
-                          onChange={field.onChange}
-                          options={(reference.data?.secteurs ?? []).map(({ nom }) => nom)}
-                          label="Secteur"
-                          placeholder="Choisir un secteur"
-                        />
-                      </FormItem>
-                    )} />
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="provincesPrefectures" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Province(s) / préfecture(s)</FormLabel>
-                        <MaitriseOuvrageSelect
-                          label="localisation-provinces-prefectures"
-                          intitule="provinces et préfectures"
-                          filtrerOptions={estProvincePrefecture}
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="communes" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Commune(s)</FormLabel>
-                        <MaitriseOuvrageSelect
-                          label="localisation-communes"
-                          intitule="communes"
-                          filtrerOptions={estCommune}
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      </FormItem>
-                    )} />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm">
-                <CardHeader className="bg-muted/30 pb-4">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <Wallet className="w-5 h-5 text-secondary" />
-                    Budget & Maîtrise d'Ouvrage
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 space-y-4">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="enveloppeBudgetaire" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Enveloppe budgétaire (MAD)</FormLabel>
-                        <FormControl>
-                          <MontantInput {...field} value={field.value ?? ""} placeholder="0,00" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="contributionRegion" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Contribution de la Région (MAD)</FormLabel>
-                        <FormControl>
-                          <MontantInput {...field} value={field.value ?? ""} placeholder="0,00" />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                  </div>
-                  <FormField control={form.control} name="natureFonds" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Nature des fonds</FormLabel>
-                      <Select
-                        value={field.value || "non-renseigne"}
-                        onValueChange={(value) => field.onChange(value === "non-renseigne" ? null : value)}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Choisir une nature de fonds" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {field.value && !["Propres", "FEC", "Banque commerciale", "Contribution des partenaires", "Fonds internationaux"].includes(field.value) && (
-                            <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                          )}
-                          <SelectItem value="non-renseigne">Non renseignée</SelectItem>
-                          <SelectItem value="Propres">Propres</SelectItem>
-                          <SelectItem value="FEC">FEC</SelectItem>
-                          <SelectItem value="Contribution des partenaires">Contribution des partenaires</SelectItem>
-                          <SelectItem value="Fonds internationaux">Fonds internationaux</SelectItem>
-                          <SelectItem value="Banque commerciale">Banque commerciale</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )} />
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="partenaires" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Partenaires</FormLabel>
-                        <MaitriseOuvrageSelect
-                          label="partenaires"
-                          intitule="partenaires signataires"
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="porteurProjet" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Porteur du projet</FormLabel>
-                        <MaitriseOuvrageSelect
-                          label="porteur-de-projet"
-                          intitule="porteur de projet"
-                          multiple={false}
-                          value={field.value}
-                          onChange={field.onChange}
-                        />
-                        <FormMessage />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="maitriseOuvrage" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Maîtrise d'ouvrage</FormLabel>
-                         <MaitriseOuvrageSelect label="maitrise-ouvrage" value={field.value} onChange={field.onChange} />
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="maitriseOuvrageDeleguee" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Maîtrise d'ouvrage déléguée</FormLabel>
-                         <MaitriseOuvrageSelect label="maitrise-ouvrage-deleguee" value={field.value} onChange={field.onChange} />
-                      </FormItem>
-                    )} />
-                  </div>
-                </CardContent>
-              </Card>
+              <ConventionDetailIdentification
+                form={form}
+                rattachementChoisi={rattachementChoisi}
+                reference={reference.data}
+              />
+              <ConventionDetailFinancialFields form={form} />
 
             </div>
 
             {/* Colonne Droite */}
-            <div className="space-y-6">
-              
-              {/* Le coeur métier : Le Comité */}
-              <Card className="shadow-sm border-orange-200">
-                <CardHeader className="bg-orange-50/50 pb-4 border-b border-orange-100">
-                  <CardTitle className="flex items-center gap-2 text-lg text-orange-900">
-                    <CalendarIcon className="w-5 h-5 text-orange-600" />
-                    Comité de Suivi
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 space-y-5">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-red-50/30 p-4 rounded-lg border border-red-100">
-                    <FormField control={form.control} name="prochaineEcheance" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel className="font-bold text-red-900">Date Prochaine Échéance</FormLabel>
-                        <FormControl><Input type="date" {...field} value={echeanceCalculee?.date ?? field.value ?? ""} readOnly={!!echeanceCalculee} data-testid="input-prochaine-echeance" className="font-bold border-red-200 focus-visible:ring-red-500" /></FormControl>
-                        <p data-testid="status-calcul-echeance" className="text-[11px] text-red-600/80">
-                          {dateHistoriqueManuelle && calculTheorique
-                            ? `Date enregistrée conservée. Calcul attendu : ${calculTheorique.date}.`
-                            : echeanceCalculee
-                            ? `Calcul automatique : ${echeanceCalculee.source === "visa" ? "date de visa" : "dernier comité tenu"} + ${echeanceCalculee.mois} mois. Cette date pilote l'alerte.`
-                            : dernierComite
-                              ? "Fréquence non chiffrée : saisissez l'échéance manuellement."
-                              : "Saisie manuelle tant que la nature du projet ou la date de visa manque."}
-                        </p>
-                        {dateHistoriqueManuelle && calculTheorique && (
-                          <Button
-                            type="button"
-                            variant="link"
-                            data-testid="button-appliquer-calcul-echeance"
-                            className="h-auto p-0 text-xs"
-                            onClick={() => form.setValue("prochaineEcheance", calculTheorique.date, { shouldDirty: true })}
-                          >
-                            Appliquer le calcul
-                          </Button>
-                        )}
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="prochaineEcheanceNote" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Note sur l'échéance</FormLabel>
-                        <FormControl><Input {...field} value={field.value || ""} dir="auto" placeholder="Ex: غير محدد" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="dernierComite" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Date Dernier Comité</FormLabel>
-                        <FormControl><Input type="date" {...field} value={field.value || ""} /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="dernierComiteNote" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Note Dernier Comité</FormLabel>
-                        <FormControl><Input {...field} value={field.value || ""} dir="auto" placeholder="Ex: لم يعقد اي اجتماع" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-
-                  <FormField control={form.control} name="frequenceReunions" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Fréquence prévue des réunions (mois)</FormLabel>
-                      <FormControl><Input {...field} value={field.value || ""} dir="auto" placeholder="Ex. : 3" /></FormControl>
-                      <p className="text-xs text-muted-foreground">Indiquer un nombre de mois, ou la mention « كلما دعت الضرورة الى ذلك » si la fréquence est inconnue.</p>
-                    </FormItem>
-                  )} />
-
-                  <FormField control={form.control} name="decision" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Décision</FormLabel>
-                      <Select
-                        value={field.value || "non-renseigne"}
-                        onValueChange={(value) => field.onChange(value === "non-renseigne" ? null : value)}
-                      >
-                        <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Choisir une décision" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {field.value && !["A renouveler", "A reconduire tacitemment", "A maintenir", "A ne pas renouveler", "A résilier", "A clôturer"].includes(field.value) && (
-                            <SelectItem value={field.value}>{field.value} (historique)</SelectItem>
-                          )}
-                          <SelectItem value="non-renseigne">Non renseignée</SelectItem>
-                          <SelectItem value="A renouveler">A renouveler</SelectItem>
-                          <SelectItem value="A reconduire tacitemment">A reconduire tacitemment</SelectItem>
-                          <SelectItem value="A maintenir">A maintenir</SelectItem>
-                          <SelectItem value="A ne pas renouveler">A ne pas renouveler</SelectItem>
-                          <SelectItem value="A résilier">A résilier</SelectItem>
-                          <SelectItem value="A clôturer">A clôturer</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </FormItem>
-                  )} />
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <FormField control={form.control} name="presidenceComite" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Présidence</FormLabel>
-                        <FormControl><Input {...field} value={field.value || ""} dir="auto" /></FormControl>
-                      </FormItem>
-                    )} />
-                    <FormField control={form.control} name="membresComite" render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Membres</FormLabel>
-                        <FormControl><Textarea {...field} value={field.value || ""} dir="auto" className="min-h-[80px]" /></FormControl>
-                      </FormItem>
-                    )} />
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card className="shadow-sm">
-                <CardHeader className="bg-muted/30 pb-4">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    <FileText className="w-5 h-5 text-secondary" />
-                    Documents & commentaires
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 space-y-4">
-                  <FormField control={form.control} name="documentsAjoutes" render={({ field }) => (
-                    <FormItem className="space-y-6">
-                      {(["convention", "pv"] as const).map(category => (
-                        <DocumentHistoryField key={`${id}-${category}`} conventionId={id} category={category}
-                          documents={convention.documents ?? []} pending={field.value ?? []} editable={canEdit}
-                          removedPaths={form.watch("documentsRetires") ?? []}
-                          onRemoveSaved={objectPath => {
-                            const retires = form.getValues("documentsRetires") ?? [];
-                            form.setValue("documentsRetires", retires.includes(objectPath)
-                              ? retires.filter(path => path !== objectPath) : [...retires, objectPath], { shouldDirty: true });
-                          }}
-                          onAdd={document => form.setValue("documentsAjoutes", [...(form.getValues("documentsAjoutes") ?? []), document], { shouldDirty: true })}
-                          onRemove={objectPath => form.setValue("documentsAjoutes", (form.getValues("documentsAjoutes") ?? []).filter(document => document.objectPath !== objectPath), { shouldDirty: true })}
-                          onUploadingChange={active => setUploadsEnCours(count => count + (active ? 1 : -1))} />
-                      ))}
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  
-                  <FormField control={form.control} name="commentaires" render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Commentaires Libres</FormLabel>
-                      <FormControl><Textarea {...field} value={field.value || ""} dir="auto" className="min-h-[100px]" /></FormControl>
-                    </FormItem>
-                  )} />
-                  
-                  <div className="pt-4 mt-4 border-t border-border flex justify-between text-xs text-muted-foreground">
-                    <span>Créé le: {convention.creeLe ? format(new Date(convention.creeLe), "dd/MM/yyyy HH:mm") : "-"}</span>
-                    <span>Modifié le: {convention.modifieLe ? format(new Date(convention.modifieLe), "dd/MM/yyyy HH:mm") : "-"}</span>
-                  </div>
-                </CardContent>
-              </Card>
-
-            </div>
+            <ConventionDetailMonitoringFields
+              form={form}
+              convention={convention}
+              id={id}
+              canEdit={canEdit}
+              echeanceCalculee={echeanceCalculee}
+              calculTheorique={calculTheorique}
+              dateHistoriqueManuelle={dateHistoriqueManuelle}
+              dernierComite={dernierComite}
+              onUploadingChange={active => setUploadsEnCours(count => count + (active ? 1 : -1))}
+            />
           </div>
           <Card id="suivi-financier" className="shadow-sm scroll-mt-6">
             <CardHeader className="bg-muted/30 pb-4">
