@@ -38,12 +38,6 @@ function PanneauStatut({
   const sel = filtre === "toutes" ? donnees : donnees.parDateVisa[filtre];
   const ratio = sel.montantGlobal > 0 ? sel.contributionRegionTotale / sel.montantGlobal : null;
   const largeur = ratio === null ? 0 : Math.min(100, Math.max(0, ratio * 100));
-  const horsPeriode = donnees.parDateVisa.sansDate.total + donnees.parDateVisa.apres2026.total;
-  const noteFiltre = filtre === "toutes" && horsPeriode > 0
-    ? `Dont ${nombre.format(horsPeriode)} sans date ou après 2026`
-    : filtre !== "toutes" && sel.total === 0
-      ? "Aucune convention sur cette période"
-      : null;
   const titreId = `statut-${id}`;
 
   return (
@@ -101,7 +95,6 @@ function PanneauStatut({
               </button>
             ))}
           </div>
-          {noteFiltre && <p className="mt-2 text-xs text-muted-foreground">{noteFiltre}</p>}
         </div>
       </div>
     </article>
