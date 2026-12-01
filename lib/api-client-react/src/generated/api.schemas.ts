@@ -676,8 +676,25 @@ export interface VentilationSessions {
   apres2026: SyntheseParSession;
 }
 
+export interface SyntheseStatutDashboard {
+  total: number;
+  montantGlobal: number;
+  contributionRegionTotale: number;
+  parDateVisa: VentilationSessions;
+}
+
 /**
- * Synthèses par statut dans le même périmètre de consultation. Toutes les conventions saisies sont considérées visées ; les statuts non renseignés ou résiliés restent inclus dans le total général uniquement.
+ * Synthèses dans le périmètre de consultation. Les étapes en cours de visa et de signature sont isolées du portefeuille historique des conventions visées. Les conventions historiquement approuvées par le conseil sont comptées séparément, sans être présentées comme visées. Les périodes sont toujours basées sur la date de visa, jamais la session.
+ */
+export interface ConventionsParEtape {
+  visees: SyntheseStatutDashboard;
+  enCoursDeVisa: SyntheseStatutDashboard;
+  enCoursDeSignature: SyntheseStatutDashboard;
+  autres: SyntheseStatutDashboard;
+}
+
+/**
+ * Synthèses des statuts d’exécution dans le même périmètre de consultation ; les autres statuts restent inclus dans le total général.
  */
 export type ResumeAlertesParStatut = {
   enCours: SyntheseConventions;
@@ -691,9 +708,10 @@ export interface ResumeAlertes {
   montantGlobal: number;
   /** Somme des contributions de la Région renseignées des conventions visibles par l'utilisateur, en MAD (0 si aucune) */
   contributionRegionTotale: number;
-  /** Synthèses par statut dans le même périmètre de consultation. Toutes les conventions saisies sont considérées visées ; les statuts non renseignés ou résiliés restent inclus dans le total général uniquement. */
+  /** Synthèses des statuts d’exécution dans le même périmètre de consultation ; les autres statuts restent inclus dans le total général. */
   parStatut: ResumeAlertesParStatut;
   parSession: VentilationSessions;
+  parEtape: ConventionsParEtape;
   /** Compteurs des niveaux d'alerte visibles dans l'ordre d'urgence; les échéances au-delà de 60 jours sans preuve ne sont pas affichées comme indicateur. */
   compteurs: CompteurAlerte[];
   /** Conventions hors échéance ou arrivant à échéance dans 60 jours */

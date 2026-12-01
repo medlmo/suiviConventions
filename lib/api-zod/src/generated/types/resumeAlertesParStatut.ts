@@ -8,7 +8,7 @@
 import type { SyntheseConventions } from './syntheseConventions';
 
 /**
- * Synthèses par statut dans le même périmètre de consultation. Toutes les conventions saisies sont considérées visées ; les statuts non renseignés ou résiliés restent inclus dans le total général uniquement.
+ * Synthèses des statuts d’exécution dans le même périmètre de consultation ; les autres statuts restent inclus dans le total général.
  */
 export type ResumeAlertesParStatut = {
   enCours: SyntheseConventions;

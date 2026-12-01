@@ -1,172 +1,135 @@
-import type { ResumeAlertes } from "@workspace/api-client-react";
-import { ArrowRight, Banknote, Files, Wallet } from "lucide-react";
+import { useState } from "react";
+import type { ResumeAlertes, SyntheseStatutDashboard } from "@workspace/api-client-react";
+import { ArrowRight, FileCheck2, PenLine, Stamp } from "lucide-react";
 import { Link } from "wouter";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMontantMAD } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 const nombre = new Intl.NumberFormat("fr-FR");
-const pourcentage = new Intl.NumberFormat("fr-FR", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
+const montant = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
+const mad = (v: number) => `${montant.format(v)} MAD`;
 
-const PERIODES = [
+type Filtre = "toutes" | "avant2021" | "de2021A2026";
+const FILTRES: { key: Filtre; libelle: string }[] = [
+  { key: "toutes", libelle: "Toutes" },
   { key: "avant2021", libelle: "Avant 2021" },
   { key: "de2021A2026", libelle: "2021–2026" },
+];
+
+const TONS = {
+  vert: { icone: "bg-emerald-50 text-emerald-700", valeur: "text-emerald-700", barre: "bg-emerald-700", actif: "border-emerald-700 bg-emerald-50 text-emerald-800" },
+  bleu: { icone: "bg-sky-50 text-sky-800", valeur: "text-sky-800", barre: "bg-sky-800", actif: "border-sky-800 bg-sky-50 text-sky-900" },
+  ambre: { icone: "bg-amber-50 text-amber-800", valeur: "text-amber-800", barre: "bg-amber-700", actif: "border-amber-700 bg-amber-50 text-amber-900" },
+} as const;
+
+const ETAPES = [
+  { key: "visees", titre: "Visées", Icon: FileCheck2, ton: TONS.vert },
+  { key: "enCoursDeVisa", titre: "En cours de visa", Icon: Stamp, ton: TONS.bleu },
+  { key: "enCoursDeSignature", titre: "En cours de signature", Icon: PenLine, ton: TONS.ambre },
 ] as const;
 
-const PERIODES_COMPLEMENTAIRES = [
-  { key: "sansDate", libelle: "Date de visa non renseignée" },
-  { key: "apres2026", libelle: "Après 2026" },
-] as const;
-
-export function DashboardTotals({
-  resume,
-  isLoading,
+function PanneauStatut({
+  id, titre, Icon, ton, donnees,
 }: {
-  resume: ResumeAlertes | undefined;
-  isLoading: boolean;
+  id: string; titre: string; Icon: typeof Stamp; ton: (typeof TONS)[keyof typeof TONS]; donnees: SyntheseStatutDashboard;
 }) {
-  if (isLoading) {
-    return (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {Array.from({ length: 3 }, (_, index) => (
-          <Skeleton key={index} className="h-56 rounded-xl" />
-        ))}
-      </div>
-    );
-  }
-  if (!resume) return null;
-
-  const indicateurs = [
-    {
-      cle: "nombre",
-      titre: "Nombre de conventions visées",
-      valeur: resume.total,
-      formater: (value: number) => nombre.format(value),
-      mesure: (periode: ResumeAlertes["parSession"]["avant2021"]) => periode.total,
-      formaterMesure: (value: number) => nombre.format(value),
-      unite: "Conventions",
-      Icon: Files,
-    },
-    {
-      cle: "budget",
-      titre: "Budget alloué",
-      valeur: resume.montantGlobal,
-      formater: formatMontantMAD,
-      mesure: (periode: ResumeAlertes["parSession"]["avant2021"]) => periode.montantGlobal,
-      formaterMesure: formatMontantMAD,
-      Icon: Wallet,
-    },
-    {
-      cle: "contribution",
-      titre: "Contribution de la Région",
-      valeur: resume.contributionRegionTotale,
-      formater: formatMontantMAD,
-      mesure: (periode: ResumeAlertes["parSession"]["avant2021"]) => periode.contributionRegionTotale,
-      formaterMesure: formatMontantMAD,
-      Icon: Banknote,
-    },
-  ];
+  const [filtre, setFiltre] = useState<Filtre>("toutes");
+  const sel = filtre === "toutes" ? donnees : donnees.parDateVisa[filtre];
+  const ratio = sel.montantGlobal > 0 ? sel.contributionRegionTotale / sel.montantGlobal : null;
+  const largeur = ratio === null ? 0 : Math.min(100, Math.max(0, ratio * 100));
+  const horsPeriode = donnees.parDateVisa.sansDate.total + donnees.parDateVisa.apres2026.total;
+  const titreId = `statut-${id}`;
 
   return (
-    <section aria-label="Indicateurs des conventions visées">
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {indicateurs.map(({ cle, titre, valeur, formater, mesure, formaterMesure, unite, Icon }) => {
-          const complementaires = PERIODES_COMPLEMENTAIRES
-            .map((periode) => ({
-              ...periode,
-              donnees: resume.parSession[periode.key],
-            }))
-            .filter((periode) => periode.donnees.total > 0);
-          const totalPourcentage =
-            cle === "nombre"
-              ? resume.total
-              : cle === "budget"
-                ? resume.montantGlobal
-              : cle === "contribution"
-                ? resume.contributionRegionTotale
-                : null;
-
-          return (
-            <Card key={cle} className="h-full min-w-0 shadow-sm" data-testid={`card-indicateur-${cle}`}>
-              <CardContent className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-sm font-semibold text-muted-foreground">{titre}</h2>
-                  <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-                </div>
-
-                <p
-                  className="mt-3 flex flex-wrap items-baseline gap-x-2 break-words text-2xl font-bold tracking-tight text-foreground tabular-nums"
-                  data-testid={`text-indicateur-${cle}`}
-                >
-                  {formater(valeur)}
-                  {unite && <span>{unite}</span>}
-                </p>
-
-                <div className="mt-1 h-4">
-                  {cle === "contribution" && (
-                    <p className="text-xs font-medium leading-4 text-primary tabular-nums">
-                      {resume.montantGlobal > 0
-                        ? `${pourcentage.format(resume.contributionRegionTotale / resume.montantGlobal)} du montant global`
-                        : "— du montant global"}
-                    </p>
-                  )}
-                </div>
-
-                <dl className="mt-4 grid grid-cols-2 divide-x border-t border-border pt-3">
-                  {PERIODES.map((periode, index) => {
-                    const donnees = resume.parSession[periode.key];
-                    const valeurPeriode = mesure(donnees);
-                    return (
-                      <div
-                        key={periode.key}
-                        className={`min-w-0 text-center ${index === 0 ? "pr-2" : "pl-2"}`}
-                      >
-                        <dt className="text-xs text-muted-foreground">{periode.libelle}</dt>
-                        <dd className="mt-1 break-words text-sm font-semibold tabular-nums">
-                          {formaterMesure(valeurPeriode)}
-                          <span className="block min-h-4 text-xs font-medium text-muted-foreground">
-                            {totalPourcentage === null
-                              ? "\u00a0"
-                              : totalPourcentage > 0
-                                ? pourcentage.format(valeurPeriode / totalPourcentage)
-                                : "—"}
-                          </span>
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
-
-                {complementaires.length > 0 && (
-                  <dl className="mt-3 space-y-1 border-t border-border pt-2">
-                    {complementaires.map((periode) => (
-                      <div key={periode.key} className="flex items-baseline justify-between gap-3 text-xs">
-                        <dt className="text-muted-foreground">{periode.libelle}</dt>
-                        <dd className="shrink-0 font-medium tabular-nums">
-                          {formaterMesure(mesure(periode.donnees))}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                )}
-
-                {cle === "nombre" && (
-                  <Link
-                    href="/conventions"
-                    data-testid="link-voir-conventions"
-                    className="mt-3 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    Voir les conventions <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
-                )}
-              </CardContent>
-            </Card>
-          );
-        })}
+    <article aria-labelledby={titreId} data-testid={`panel-statut-${id}`} className="flex min-w-0 flex-col p-5">
+      <div className="flex items-center gap-3">
+        <span className={cn("grid h-9 w-9 place-items-center rounded-full", ton.icone)}>
+          <Icon className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <h3 id={titreId} className="font-semibold text-foreground">{titre}</h3>
       </div>
+      <p className="mt-4 flex items-baseline gap-2" data-testid={`text-total-${id}`}>
+        <span className="text-4xl font-bold tabular-nums tracking-tight">{nombre.format(sel.total)}</span>
+        <span className="text-sm text-muted-foreground">{sel.total > 1 ? "conventions" : "convention"}</span>
+      </p>
+      <dl className="mt-3 space-y-2 text-sm">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <dt className="text-muted-foreground">Budget alloué</dt>
+          <dd className="font-bold tabular-nums" data-testid={`text-budget-${id}`}>{mad(sel.montantGlobal)}</dd>
+        </div>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <dt className="text-muted-foreground">Contribution de la Région</dt>
+          <dd className={cn("font-bold tabular-nums", ton.valeur)} data-testid={`text-contribution-${id}`}>{mad(sel.contributionRegionTotale)}</dd>
+        </div>
+      </dl>
+      <div
+        role="progressbar"
+        aria-label={`Part du budget financée par la Région, ${titre}`}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={ratio === null ? undefined : Math.round(largeur * 10) / 10}
+        aria-valuetext={ratio === null ? "Budget non renseigné" : `${pct.format(ratio)} du budget`}
+        className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted"
+      >
+        <div className={cn("h-full origin-left rounded-full transition-transform duration-500", ton.barre)} style={{ transform: `scaleX(${largeur / 100})` }} />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground tabular-nums" data-testid={`text-ratio-${id}`}>
+        {ratio === null ? "Part régionale non calculable (budget nul)" : `${pct.format(ratio)} du budget financé par la Région`}
+      </p>
+      <div className="mt-auto pt-4">
+        <div className="border-t border-border pt-3">
+          <div role="group" aria-label={`Période de date de visa, ${titre}`} className="flex flex-wrap gap-1.5">
+            {FILTRES.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                aria-pressed={filtre === f.key}
+                onClick={() => setFiltre(f.key)}
+                data-testid={`button-filtre-${id}-${f.key}`}
+                className={cn(
+                  "rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  filtre === f.key ? cn(ton.actif, "font-semibold") : "border-border bg-card text-muted-foreground hover:bg-accent",
+                )}
+              >
+                {f.libelle}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Date de visa
+            {filtre === "toutes" && horsPeriode > 0 && ` · dont ${nombre.format(horsPeriode)} sans date ou après 2026`}
+            {filtre !== "toutes" && sel.total === 0 && " · aucune convention sur cette période"}
+          </p>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes | undefined; isLoading: boolean }) {
+  if (isLoading) return <Skeleton className="h-96 rounded-xl" />;
+  if (!resume) return null;
+  const autres = resume.parEtape.autres;
+
+  return (
+    <section aria-labelledby="titre-par-statut" className="overflow-hidden rounded-xl border bg-card shadow-sm">
+      <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+        <h2 id="titre-par-statut" className="font-semibold text-foreground">Conventions par statut</h2>
+        <Link href="/conventions" data-testid="link-voir-conventions" className="inline-flex items-center gap-1 rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          Voir les conventions <ArrowRight className="h-3 w-3" aria-hidden="true" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-1 divide-y xl:grid-cols-3 xl:divide-x xl:divide-y-0">
+        {ETAPES.map((e) => (
+          <PanneauStatut key={e.key} id={e.key} titre={e.titre} Icon={e.Icon} ton={e.ton} donnees={resume.parEtape[e.key]} />
+        ))}
+      </div>
+      {autres.total > 0 && (
+        <p className="border-t bg-muted/40 px-5 py-2.5 text-xs text-muted-foreground tabular-nums" data-testid="text-autres-statuts">
+          Autres statuts historiques (non comptés ci-dessus) : {nombre.format(autres.total)} {autres.total > 1 ? "conventions" : "convention"} · budget {mad(autres.montantGlobal)} · contribution Région {mad(autres.contributionRegionTotale)}
+        </p>
+      )}
     </section>
   );
 }

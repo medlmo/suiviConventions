@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { CompteurAlerte } from './compteurAlerte';
+import type { ConventionsParEtape } from './conventionsParEtape';
 import type { ResumeAlertesParStatut } from './resumeAlertesParStatut';
 import type { VentilationSessions } from './ventilationSessions';
 
@@ -16,9 +17,10 @@ export interface ResumeAlertes {
   montantGlobal: number;
   /** Somme des contributions de la Région renseignées des conventions visibles par l'utilisateur, en MAD (0 si aucune) */
   contributionRegionTotale: number;
-  /** Synthèses par statut dans le même périmètre de consultation. Toutes les conventions saisies sont considérées visées ; les statuts non renseignés ou résiliés restent inclus dans le total général uniquement. */
+  /** Synthèses des statuts d’exécution dans le même périmètre de consultation ; les autres statuts restent inclus dans le total général. */
   parStatut: ResumeAlertesParStatut;
   parSession: VentilationSessions;
+  parEtape: ConventionsParEtape;
   /** Compteurs des niveaux d'alerte visibles dans l'ordre d'urgence; les échéances au-delà de 60 jours sans preuve ne sont pas affichées comme indicateur. */
   compteurs: CompteurAlerte[];
   /** Conventions hors échéance ou arrivant à échéance dans 60 jours */

@@ -1267,6 +1267,30 @@ components:
         sansDate: { $ref: "#/components/schemas/SyntheseParSession" }
         apres2026: { $ref: "#/components/schemas/SyntheseParSession" }
 
+    SyntheseStatutDashboard:
+      type: object
+      required: [total, montantGlobal, contributionRegionTotale, parDateVisa]
+      properties:
+        total: { type: integer }
+        montantGlobal: { type: number }
+        contributionRegionTotale: { type: number }
+        parDateVisa: { $ref: "#/components/schemas/VentilationSessions" }
+
+    ConventionsParEtape:
+      type: object
+      description: >
+        Synthèses dans le périmètre de consultation. Les étapes en cours de visa
+        et de signature sont isolées du portefeuille historique des conventions
+        visées. Les conventions historiquement approuvées par le conseil sont
+        comptées séparément, sans être présentées comme visées.
+        Les périodes sont toujours basées sur la date de visa, jamais la session.
+      required: [visees, enCoursDeVisa, enCoursDeSignature, autres]
+      properties:
+        visees: { $ref: "#/components/schemas/SyntheseStatutDashboard" }
+        enCoursDeVisa: { $ref: "#/components/schemas/SyntheseStatutDashboard" }
+        enCoursDeSignature: { $ref: "#/components/schemas/SyntheseStatutDashboard" }
+        autres: { $ref: "#/components/schemas/SyntheseStatutDashboard" }
+
     ResumeAlertes:
       type: object
       required:
@@ -1275,6 +1299,7 @@ components:
         - contributionRegionTotale
         - parStatut
         - parSession
+        - parEtape
         - compteurs
         - aTraiter
         - dateCalcul
@@ -1291,7 +1316,7 @@ components:
           description: Somme des contributions de la Région renseignées des conventions visibles par l'utilisateur, en MAD (0 si aucune)
         parStatut:
           type: object
-          description: Synthèses par statut dans le même périmètre de consultation. Toutes les conventions saisies sont considérées visées ; les statuts non renseignés ou résiliés restent inclus dans le total général uniquement.
+          description: Synthèses des statuts d’exécution dans le même périmètre de consultation ; les autres statuts restent inclus dans le total général.
           required: [enCours, arriveesATerme]
           properties:
             enCours:
@@ -1300,6 +1325,8 @@ components:
               $ref: "#/components/schemas/SyntheseConventions"
         parSession:
           $ref: "#/components/schemas/VentilationSessions"
+        parEtape:
+          $ref: "#/components/schemas/ConventionsParEtape"
         compteurs:
           type: array
           description: Compteurs des niveaux d'alerte visibles dans l'ordre d'urgence; les échéances au-delà de 60 jours sans preuve ne sont pas affichées comme indicateur.
