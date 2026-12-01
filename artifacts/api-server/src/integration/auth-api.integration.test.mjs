@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawn } from "node:child_process";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,6 +20,97 @@ let temporaryDirectory;
 let databaseDirectory;
 let socketDirectory;
 let databaseUrl;
+let objectStorageServer;
+let objectStorageEmulatorHost;
+let objectStorageRequestCount = 0;
+const storedObjects = new Map();
+
+function startObjectStorageEmulator() {
+  objectStorageServer = createHttpServer((request, response) => {
+    objectStorageRequestCount++;
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const metadataMatch = /^\/b\/([^/]+)\/o\/(.+)$/u.exec(url.pathname);
+    const downloadMatch = /^\/download\/storage\/v1\/b\/([^/]+)\/o\/(.+)$/u.exec(url.pathname);
+    const match = downloadMatch ?? metadataMatch;
+    if (!match) {
+      response.writeHead(404).end();
+      return;
+    }
+
+    const key = `${decodeURIComponent(match[1])}/${decodeURIComponent(match[2])}`;
+    const stored = storedObjects.get(key);
+    if (!stored) {
+      response.writeHead(404, { "content-type": "application/json" })
+        .end(JSON.stringify({ error: { code: 404, message: "Not Found" } }));
+      return;
+    }
+
+    if (downloadMatch || url.searchParams.get("alt") === "media") {
+      response.writeHead(200, {
+        "content-type": stored.metadata.contentType,
+        "content-length": String(stored.bytes.length),
+      }).end(stored.bytes);
+      return;
+    }
+
+    response.writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify(stored.metadata));
+  });
+
+  return new Promise((resolve, reject) => {
+    objectStorageServer.once("error", reject);
+    objectStorageServer.listen(0, "127.0.0.1", () => {
+      const address = objectStorageServer.address();
+      assert.ok(address && typeof address !== "string");
+      objectStorageEmulatorHost = `http://127.0.0.1:${address.port}`;
+      resolve();
+    });
+  });
+}
+
+function storeVerifiedDocument(objectPath, name, bytes) {
+  const objectName = `private/${objectPath.slice("/objects/".length)}`;
+  const generation = "1";
+  storedObjects.set(`integration-private/${objectName}`, {
+    bytes,
+    metadata: {
+      name: objectName,
+      bucket: "integration-private",
+      generation,
+      size: String(bytes.length),
+      contentType: "application/pdf",
+      metadata: {
+        documentVerified: "true",
+        originalName: name,
+        securityStatus: "structure_validated",
+        securityPolicy: "structure-only-v1",
+        securityGeneration: generation,
+        securityHash: createHash("sha256").update(bytes).digest("hex"),
+      },
+    },
+  });
+}
+
+function buildMinimalPdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  for (let index = 0; index < objects.length; index++) {
+    offsets.push(Buffer.byteLength(pdf));
+    pdf += `${index + 1} 0 obj\n${objects[index]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf);
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (const offset of offsets.slice(1)) {
+    pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf);
+}
 
 function isolatedEnvironment(overrides = {}) {
   const environment = {};
@@ -294,7 +387,7 @@ function assertConventionNames(payload, expectedNames, message) {
   );
 }
 
-before(() => {
+before(async () => {
   temporaryDirectory = mkdtempSync(join(tmpdir(), "conventions-api-integration-"));
   databaseDirectory = join(temporaryDirectory, "postgres-data");
   socketDirectory = join(temporaryDirectory, "socket");
@@ -319,9 +412,10 @@ before(() => {
   run("pnpm", ["--filter", "@workspace/db", "run", "push"], {
     env: { DATABASE_URL: databaseUrl },
   });
+  await startObjectStorageEmulator();
 });
 
-after(() => {
+after(async () => {
   if (databaseDirectory) {
     try {
       run("pg_ctl", ["-D", databaseDirectory, "-m", "fast", "-w", "stop"]);
@@ -330,6 +424,12 @@ after(() => {
     }
   }
   if (temporaryDirectory) rmSync(temporaryDirectory, { recursive: true, force: true });
+  storedObjects.clear();
+  if (objectStorageServer) {
+    await new Promise((resolve, reject) => {
+      objectStorageServer.close(error => error ? reject(error) : resolve());
+    });
+  }
 });
 
 test("les sessions et les périmètres de conventions sont vérifiés en base", {
@@ -344,6 +444,8 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       NODE_ENV: "test",
       ADMIN_BOOTSTRAP_PASSWORD: fixturePassword,
       INITIAL_ADMIN_PASSWORD: "",
+      PRIVATE_OBJECT_DIR: "/integration-private/private",
+      STORAGE_EMULATOR_HOST: objectStorageEmulatorHost,
     }),
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -1245,15 +1347,47 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       "/objects/documents/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     );
     await t.test("une pièce jointe hors périmètre ne peut pas être téléchargée", async () => {
-      const download = await apiRequest(
+      const objectPath = "/objects/documents/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+      const documentName = "piece-fictive-perimetre.pdf";
+      const documentBytes = buildMinimalPdf();
+      storeVerifiedDocument(objectPath, documentName, documentBytes);
+
+      const authorizedDownload = await apiRequest(
+        baseUrl,
+        `/conventions/${conventionAvecDocumentVoisin.id}/documents/documentConvention`,
+        { cookie: cookies.chef_division },
+      );
+      assert.equal(
+        authorizedDownload.status,
+        200,
+        "la pièce fictive existante doit être téléchargeable par le chef de la division concernée",
+      );
+      assert.match(
+        authorizedDownload.headers.get("content-disposition") ?? "",
+        /piece-fictive-perimetre\.pdf/u,
+      );
+      assert.deepEqual(
+        Buffer.from(await authorizedDownload.arrayBuffer()),
+        documentBytes,
+        "le compte autorisé reçoit bien le contenu du fichier enregistré dans le stockage de test",
+      );
+      const storageRequestsAfterAuthorizedDownload = objectStorageRequestCount;
+      assert.ok(storageRequestsAfterAuthorizedDownload > 0, "le téléchargement autorisé doit consulter le stockage");
+
+      const unauthorizedDownload = await apiRequest(
         baseUrl,
         `/conventions/${conventionAvecDocumentVoisin.id}/documents/documentConvention`,
         { cookie: cookies.chef_service },
       );
       assert.equal(
-        download.status,
+        unauthorizedDownload.status,
         404,
         "le chef de service ne peut pas télécharger la pièce jointe d'une convention d'un autre service",
+      );
+      assert.equal(
+        objectStorageRequestCount,
+        storageRequestsAfterAuthorizedDownload,
+        "le refus de périmètre intervient avant tout nouvel accès au stockage",
       );
     });
     const divisionWithoutService = insertDivisionConventionWithoutResponsable(
