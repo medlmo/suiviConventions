@@ -68,7 +68,9 @@ Quelques invariants importants :
   du portefeuille historique visé. Une date de visa manquante ne disqualifie pas
   une convention historique. Le statut historique « Approuvée par le conseil »
   est compté dans un complément séparé, pas dans les visées.
-  Chaque panneau possède son filtre indépendant basé sur la date de visa :
+  Chaque panneau possède son filtre indépendant. Pour les conventions en cours
+  de visa ou de signature, la période repose sur la date de session ; pour les
+  conventions visées, elle repose sur la date de visa. Les filtres couvrent
   avant le 1er janvier 2021, du 1er janvier 2021 au 31 décembre 2026, ou toutes
   les dates (y compris les dates manquantes et postérieures à 2026).
   Les agrégats généraux de l’API restent sur l’ensemble du périmètre autorisé.

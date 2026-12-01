@@ -680,11 +680,12 @@ export interface SyntheseStatutDashboard {
   total: number;
   montantGlobal: number;
   contributionRegionTotale: number;
-  parDateVisa: VentilationSessions;
+  /** Période de visa pour les conventions visées et période de session pour celles en cours de visa ou de signature. */
+  parPeriode: VentilationSessions;
 }
 
 /**
- * Synthèses dans le périmètre de consultation. Les étapes en cours de visa et de signature sont isolées du portefeuille historique des conventions visées. Les conventions historiquement approuvées par le conseil sont comptées séparément, sans être présentées comme visées. Les périodes sont toujours basées sur la date de visa, jamais la session.
+ * Synthèses dans le périmètre de consultation. Les étapes en cours de visa et de signature sont isolées du portefeuille historique des conventions visées. Les conventions historiquement approuvées par le conseil sont comptées séparément, sans être présentées comme visées. Les périodes des conventions en cours de visa ou de signature sont basées sur la date de session ; celles des conventions visées restent basées sur la date de visa.
  */
 export interface ConventionsParEtape {
   visees: SyntheseStatutDashboard;

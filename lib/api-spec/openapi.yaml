@@ -1269,12 +1269,17 @@ components:
 
     SyntheseStatutDashboard:
       type: object
-      required: [total, montantGlobal, contributionRegionTotale, parDateVisa]
+      required: [total, montantGlobal, contributionRegionTotale, parPeriode]
       properties:
         total: { type: integer }
         montantGlobal: { type: number }
         contributionRegionTotale: { type: number }
-        parDateVisa: { $ref: "#/components/schemas/VentilationSessions" }
+        parPeriode:
+          allOf:
+            - $ref: "#/components/schemas/VentilationSessions"
+          description: >
+            Période de visa pour les conventions visées et période de session
+            pour celles en cours de visa ou de signature.
 
     ConventionsParEtape:
       type: object
@@ -1283,7 +1288,9 @@ components:
         et de signature sont isolées du portefeuille historique des conventions
         visées. Les conventions historiquement approuvées par le conseil sont
         comptées séparément, sans être présentées comme visées.
-        Les périodes sont toujours basées sur la date de visa, jamais la session.
+        Les périodes des conventions en cours de visa ou de signature sont basées
+        sur la date de session ; celles des conventions visées restent basées sur
+        la date de visa.
       required: [visees, enCoursDeVisa, enCoursDeSignature, autres]
       properties:
         visees: { $ref: "#/components/schemas/SyntheseStatutDashboard" }

@@ -30,6 +30,13 @@ const periodeVisaSql = sql<string>`CASE
   ELSE 'apres2026'
 END`;
 
+const periodeSessionSql = sql<string>`CASE
+  WHEN ${conventionsTable.session} IS NULL THEN 'sansDate'
+  WHEN ${conventionsTable.session} < DATE '2021-01-01' THEN 'avant2021'
+  WHEN ${conventionsTable.session} < DATE '2027-01-01' THEN 'de2021A2026'
+  ELSE 'apres2026'
+END`;
+
 router.get("/conventions/resume", async (req, res): Promise<void> => {
   const reference = await loadReferenceData();
   const visible = buildVisibleConventionConditions(req.user!, reference);
@@ -49,14 +56,15 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
     db
       .select({
         statut: conventionsTable.statutConvention,
-        periode: periodeVisaSql,
+        periodeVisa: periodeVisaSql,
+        periodeSession: periodeSessionSql,
         nombre: count(),
         montantGlobal: sql<string>`coalesce(sum(${conventionsTable.enveloppeBudgetaire}), 0)`,
         contributionRegionTotale: sql<string>`coalesce(sum(${conventionsTable.contributionRegion}), 0)`,
       })
       .from(conventionsTable)
       .where(visible)
-      .groupBy(conventionsTable.statutConvention, periodeVisaSql),
+      .groupBy(conventionsTable.statutConvention, periodeVisaSql, periodeSessionSql),
   ]);
 
   const { montants, parStatut, parDateVisa, parEtape } =

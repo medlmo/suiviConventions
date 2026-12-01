@@ -11,5 +11,6 @@ export interface SyntheseStatutDashboard {
   total: number;
   montantGlobal: number;
   contributionRegionTotale: number;
-  parDateVisa: VentilationSessions;
+  /** Période de visa pour les conventions visées et période de session pour celles en cours de visa ou de signature. */
+  parPeriode: VentilationSessions;
 }

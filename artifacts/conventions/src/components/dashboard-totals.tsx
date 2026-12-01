@@ -35,7 +35,7 @@ function PanneauStatut({
   id: string; titre: string; Icon: typeof Stamp; ton: (typeof TONS)[keyof typeof TONS]; donnees: SyntheseStatutDashboard;
 }) {
   const [filtre, setFiltre] = useState<Filtre>("toutes");
-  const sel = filtre === "toutes" ? donnees : donnees.parDateVisa[filtre];
+  const sel = filtre === "toutes" ? donnees : donnees.parPeriode[filtre];
   const ratio = sel.montantGlobal > 0 ? sel.contributionRegionTotale / sel.montantGlobal : null;
   const largeur = ratio === null ? 0 : Math.min(100, Math.max(0, ratio * 100));
   const titreId = `statut-${id}`;

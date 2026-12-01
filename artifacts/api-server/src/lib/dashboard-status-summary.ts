@@ -9,7 +9,8 @@ type Stage = "visees" | "enCoursDeVisa" | "enCoursDeSignature" | "autres";
 
 type GroupedSummary = {
   statut: string | null;
-  periode: string;
+  periodeVisa: string;
+  periodeSession: string;
   nombre: number;
   montantGlobal: string;
   contributionRegionTotale: string;
@@ -34,7 +35,7 @@ function addSummary(target: FinancialSummary, source: FinancialSummary): void {
 
 /** Preserve the historical portfolio while separating the pre-visa stages. */
 export function summarizeDashboardStatuses(rows: readonly GroupedSummary[]) {
-  const stageSummary = () => ({ ...emptySummary(), parDateVisa: emptyPeriods() });
+  const stageSummary = () => ({ ...emptySummary(), parPeriode: emptyPeriods() });
   const parEtape = {
     visees: stageSummary(),
     enCoursDeVisa: stageSummary(),
@@ -62,10 +63,14 @@ export function summarizeDashboardStatuses(rows: readonly GroupedSummary[]) {
     };
     addSummary(montants, values);
     addSummary(parEtape[stage], values);
-    if (Object.hasOwn(parDateVisa, row.periode)) {
-      const period = row.periode as VisaPeriod;
-      addSummary(parDateVisa[period], values);
-      addSummary(parEtape[stage].parDateVisa[period], values);
+    if (Object.hasOwn(parDateVisa, row.periodeVisa)) {
+      addSummary(parDateVisa[row.periodeVisa as VisaPeriod], values);
+    }
+    const periodeReference = stage === "enCoursDeVisa" || stage === "enCoursDeSignature"
+      ? row.periodeSession
+      : row.periodeVisa;
+    if (Object.hasOwn(parEtape[stage].parPeriode, periodeReference)) {
+      addSummary(parEtape[stage].parPeriode[periodeReference as VisaPeriod], values);
     }
     const executionGroup = status === "en cours" || status === "en cours d'execution"
       ? parStatut.enCours
