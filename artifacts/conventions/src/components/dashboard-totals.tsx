@@ -74,7 +74,7 @@ function PanneauStatut({
         <div className={cn("h-full origin-left rounded-full transition-transform duration-500", ton.barre)} style={{ transform: `scaleX(${largeur / 100})` }} />
       </div>
       <p className="mt-2 text-xs text-muted-foreground tabular-nums" data-testid={`text-ratio-${id}`}>
-        {ratio === null ? "Part régionale non calculable (budget nul)" : `${pct.format(ratio)} du budget financé par la Région`}
+        {ratio === null ? "Aucune donnée financière" : `${pct.format(ratio)} du budget financé par la Région`}
       </p>
       <div className="mt-auto pt-4">
         <div className="border-t border-border pt-3">
