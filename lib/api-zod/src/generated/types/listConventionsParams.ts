@@ -5,7 +5,9 @@
  * Suivi des conventions de partenariat de la Région Souss Massa. Le statut d'alerte n'est jamais stocké : il est recalculé à chaque requête par rapport à la date du jour.
  * OpenAPI spec version: 0.1.0
  */
+import type { ListConventionsEtape } from './listConventionsEtape';
 import type { ListConventionsOrdre } from './listConventionsOrdre';
+import type { ListConventionsPeriode } from './listConventionsPeriode';
 import type { ListConventionsTri } from './listConventionsTri';
 import type { NiveauAlerte } from './niveauAlerte';
 
@@ -23,6 +25,14 @@ partenaires?: string[];
  */
 alerte?: NiveauAlerte;
 statutConvention?: string;
+/**
+ * Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.
+ */
+etape?: ListConventionsEtape;
+/**
+ * Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
+ */
+periode?: ListConventionsPeriode;
 rattachement?: string;
 responsableProjet?: string;
 /**

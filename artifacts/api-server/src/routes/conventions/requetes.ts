@@ -2,11 +2,14 @@ import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
 import { conventionsTable } from "@workspace/db";
 import { niveauAlerteSql, rangUrgenceSql } from "../../lib/alertes";
 import { escapeLikeWildcards, normalizeSearchExpression } from "../../lib/conventions-mapper";
+import { dashboardStageSql, dashboardReferenceDateSql } from "../../lib/dashboard-convention-filters";
 
 interface FiltresListe {
   q?: string;
   alerte?: string;
   statutConvention?: string;
+  etape?: string;
+  periode?: string;
   rattachement?: string;
   partenaires?: string[];
   responsableProjet?: string;
@@ -49,6 +52,14 @@ export function buildConventionFilters(filtres: FiltresListe): SQL | undefined {
   }
   if (filtres.statutConvention) {
     conditions.push(eq(conventionsTable.statutConvention, filtres.statutConvention));
+  }
+  if (filtres.etape) {
+    conditions.push(sql`${dashboardStageSql} = ${filtres.etape}`);
+  }
+  if (filtres.periode === "avant2021") {
+    conditions.push(sql`${dashboardReferenceDateSql} < DATE '2021-01-01'`);
+  } else if (filtres.periode === "de2021A2026") {
+    conditions.push(sql`${dashboardReferenceDateSql} >= DATE '2021-01-01' AND ${dashboardReferenceDateSql} < DATE '2027-01-01'`);
   }
   if (filtres.rattachement) {
     conditions.push(eq(conventionsTable.rattachement, filtres.rattachement));

@@ -5,7 +5,9 @@ import {
   useGetOptionsFiltres,
   NiveauAlerte,
   ListConventionsTri,
-  ListConventionsOrdre
+  ListConventionsOrdre,
+  ListConventionsEtape,
+  ListConventionsPeriode,
 } from "@workspace/api-client-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,9 +34,12 @@ export default function ConventionsList() {
   const alerte = Object.values(NiveauAlerte).find((niveau) => niveau === alerteParam);
   const statutRetireFiltre = searchParams.get("statutConvention") === STATUT_CONVENTION_RETIREE;
   const statutConvention = statutRetireFiltre ? undefined : searchParams.get("statutConvention") || undefined;
+  const etape = Object.values(ListConventionsEtape).find(value => value === searchParams.get("etape"));
+  const periode = Object.values(ListConventionsPeriode).find(value => value === searchParams.get("periode"));
+  const etapeLabel = etape === "visees" ? "Visées" : etape === "enCoursDeVisa" ? "En cours de visa" : "En cours de signature";
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
-  useEffect(() => { setPage(1); }, [alerte, statutConvention]);
+  useEffect(() => { setPage(1); }, [alerte, statutConvention, etape, periode]);
   useEffect(() => {
     if (!statutRetireFiltre) return;
     setSearchParams((previous) => {
@@ -48,6 +53,7 @@ export default function ConventionsList() {
       const next = new URLSearchParams(previous);
       if (statut && statut !== "all") next.set("statutConvention", statut);
       else next.delete("statutConvention");
+      next.delete("etape");
       return next;
     });
     setPage(1);
@@ -74,6 +80,8 @@ export default function ConventionsList() {
     responsableProjet: serviceFiltre === "all" ? undefined : serviceFiltre,
     partenaires: partenaires.length ? partenaires : undefined,
     statutConvention: statutConvention === "all" ? undefined : statutConvention,
+    etape,
+    periode,
     nature: natureProjet,
     tri,
     ordre,
@@ -102,6 +110,8 @@ export default function ConventionsList() {
     if (serviceFiltre && serviceFiltre !== "all") params.append("responsableProjet", serviceFiltre);
     partenaires.forEach((partenaire) => params.append("partenaires", partenaire));
     if (statutConvention && statutConvention !== "all") params.append("statutConvention", statutConvention);
+    if (etape) params.set("etape", etape);
+    if (periode) params.set("periode", periode);
     if (natureProjet) params.append("nature", natureProjet);
     if (tri) params.append("tri", tri);
     if (ordre) params.append("ordre", ordre);
@@ -133,6 +143,21 @@ export default function ConventionsList() {
 
       <Card className="shadow-sm">
         <CardContent className="p-4">
+          {(etape || periode) && (
+            <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" data-testid="dashboard-filters">
+              <span className="rounded-md bg-accent px-3 py-1">
+                {[etape ? etapeLabel : undefined, periode === "avant2021" ? "Avant 2021" : periode === "de2021A2026" ? "2021–2026" : "Toutes les périodes"].filter(Boolean).join(" · ")}
+              </span>
+              <Button variant="ghost" size="sm" onClick={() => {
+                setSearchParams(previous => {
+                  const next = new URLSearchParams(previous);
+                  next.delete("etape");
+                  next.delete("periode");
+                  return next;
+                });
+              }}>Retirer le filtre du tableau de bord</Button>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -212,7 +237,7 @@ export default function ConventionsList() {
                 />
               )}
 
-              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet) && (
+              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || etape || periode) && (
                 <Button 
                   variant="ghost" 
                   size="icon" 
@@ -221,6 +246,8 @@ export default function ConventionsList() {
                       const next = new URLSearchParams(previous);
                       next.delete("alerte");
                       next.delete("statutConvention");
+                      next.delete("etape");
+                      next.delete("periode");
                       return next;
                     });
                     setQ("");

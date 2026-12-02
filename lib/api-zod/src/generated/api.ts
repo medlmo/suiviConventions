@@ -583,6 +583,8 @@ export const ListConventionsQueryParams = zod.object({
   "partenaires": zod.array(zod.coerce.string()).optional().describe('Filtre les conventions associées à au moins un des partenaires sélectionnés.'),
   "alerte": zod.enum(['EN_RETARD', 'A_DECLENCHER', 'A_PREPARER', 'TENU', 'A_JOUR', 'A_SURVEILLER', 'A_QUALIFIER']).optional().describe('Filtre sur le niveau d\'alerte recalculé'),
   "statutConvention": zod.coerce.string().optional(),
+  "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature']).optional().describe('Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.'),
+  "periode": zod.enum(['avant2021', 'de2021A2026']).optional().describe('Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.'),
   "rattachement": zod.coerce.string().optional(),
   "responsableProjet": zod.coerce.string().optional(),
   "nature": zod.coerce.string().optional().describe('Filtre sur la nature du projet'),

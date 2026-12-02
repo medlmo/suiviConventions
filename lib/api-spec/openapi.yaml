@@ -529,6 +529,14 @@ paths:
         - name: statutConvention
           in: query
           schema: { type: string }
+        - name: etape
+          in: query
+          description: Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.
+          schema: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature] }
+        - name: periode
+          in: query
+          description: Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
+          schema: { type: string, enum: [avant2021, de2021A2026] }
         - name: rattachement
           in: query
           schema: { type: string }

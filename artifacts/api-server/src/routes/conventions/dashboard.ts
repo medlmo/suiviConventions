@@ -20,6 +20,7 @@ import { conventionColumns, toApiConvention } from "../../lib/conventions-mapper
 import { loadReferenceData } from "../../lib/reference-data";
 import { assertValidApiResponse } from "./commun";
 import { summarizeDashboardStatuses } from "../../lib/dashboard-status-summary";
+import { dashboardStageSql } from "../../lib/dashboard-convention-filters";
 
 const router: IRouter = Router();
 
@@ -56,6 +57,7 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
     db
       .select({
         statut: conventionsTable.statutConvention,
+        etape: dashboardStageSql,
         periodeVisa: periodeVisaSql,
         periodeSession: periodeSessionSql,
         nombre: count(),
@@ -64,7 +66,7 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
       })
       .from(conventionsTable)
       .where(visible)
-      .groupBy(conventionsTable.statutConvention, periodeVisaSql, periodeSessionSql),
+      .groupBy(conventionsTable.statutConvention, dashboardStageSql, periodeVisaSql, periodeSessionSql),
   ]);
 
   const { montants, parStatut, parDateVisa, parEtape } =

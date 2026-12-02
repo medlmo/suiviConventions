@@ -74,6 +74,10 @@ Quelques invariants importants :
   avant le 1er janvier 2021, du 1er janvier 2021 au 31 décembre 2026, ou toutes
   les dates (y compris les dates manquantes et postérieures à 2026).
   Les agrégats généraux de l’API restent sur l’ensemble du périmètre autorisé.
+  Les compteurs des trois panneaux ouvrent la liste avec les filtres `etape`
+  et `periode` dans l’URL. La classification des étapes est partagée en SQL
+  entre les compteurs et la liste, y compris pour les statuts historiques.
+  L’export conserve ces filtres et les droits de consultation restent appliqués.
 - Les montants sont validés avant l’écriture et les contraintes SQL protègent
   également les invariants financiers.
 - Les écritures de conventions et les opérations qui vérifient leurs références

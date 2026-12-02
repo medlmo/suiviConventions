@@ -39,6 +39,8 @@ function PanneauStatut({
   const ratio = sel.montantGlobal > 0 ? sel.contributionRegionTotale / sel.montantGlobal : null;
   const largeur = ratio === null ? 0 : Math.min(100, Math.max(0, ratio * 100));
   const titreId = `statut-${id}`;
+  const params = new URLSearchParams({ etape: id });
+  if (filtre !== "toutes") params.set("periode", filtre);
 
   return (
     <article aria-labelledby={titreId} data-testid={`panel-statut-${id}`} className="flex min-w-0 flex-col p-5">
@@ -49,7 +51,12 @@ function PanneauStatut({
         <h3 id={titreId} className="font-semibold text-foreground">{titre}</h3>
       </div>
       <p className="mt-4 flex items-baseline gap-2" data-testid={`text-total-${id}`}>
-        <span className="text-4xl font-bold tabular-nums tracking-tight">{nombre.format(sel.total)}</span>
+        <Link
+          href={`/conventions?${params.toString()}`}
+          aria-label={`Voir les ${nombre.format(sel.total)} conventions : ${titre}, ${FILTRES.find(f => f.key === filtre)?.libelle}`}
+          data-testid={`link-total-${id}`}
+          className="rounded-sm text-4xl font-bold tabular-nums tracking-tight hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >{nombre.format(sel.total)}</Link>
         <span className="text-sm text-muted-foreground">{sel.total > 1 ? "conventions" : "convention"}</span>
       </p>
       <dl className="mt-3 space-y-2 text-sm">

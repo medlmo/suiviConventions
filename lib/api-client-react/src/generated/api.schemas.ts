@@ -1102,6 +1102,14 @@ partenaires?: string[];
  */
 alerte?: NiveauAlerte;
 statutConvention?: string;
+/**
+ * Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.
+ */
+etape?: ListConventionsEtape;
+/**
+ * Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
+ */
+periode?: ListConventionsPeriode;
 rattachement?: string;
 responsableProjet?: string;
 /**
@@ -1125,6 +1133,23 @@ pageSize?: number;
 tri?: ListConventionsTri;
 ordre?: ListConventionsOrdre;
 };
+
+export type ListConventionsEtape = typeof ListConventionsEtape[keyof typeof ListConventionsEtape];
+
+
+export const ListConventionsEtape = {
+  visees: 'visees',
+  enCoursDeVisa: 'enCoursDeVisa',
+  enCoursDeSignature: 'enCoursDeSignature',
+} as const;
+
+export type ListConventionsPeriode = typeof ListConventionsPeriode[keyof typeof ListConventionsPeriode];
+
+
+export const ListConventionsPeriode = {
+  avant2021: 'avant2021',
+  de2021A2026: 'de2021A2026',
+} as const;
 
 export type ListConventionsTri = typeof ListConventionsTri[keyof typeof ListConventionsTri];
 

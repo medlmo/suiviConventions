@@ -9,6 +9,7 @@ type Stage = "visees" | "enCoursDeVisa" | "enCoursDeSignature" | "autres";
 
 type GroupedSummary = {
   statut: string | null;
+  etape: string;
   periodeVisa: string;
   periodeSession: string;
   nombre: number;
@@ -49,13 +50,7 @@ export function summarizeDashboardStatuses(rows: readonly GroupedSummary[]) {
   for (const row of rows) {
     const status = (row.statut ?? "").trim().toLocaleLowerCase("fr")
       .normalize("NFD").replace(/\p{Diacritic}/gu, "").replace(/’/g, "'");
-    const stage: Stage = status === "en cours de visa"
-      ? "enCoursDeVisa"
-      : status === "en cours de signature"
-        ? "enCoursDeSignature"
-        : status === "approuvee par le conseil"
-          ? "autres"
-          : "visees";
+    const stage = row.etape as Stage;
     const values = {
       total: row.nombre,
       montantGlobal: Number(row.montantGlobal),
