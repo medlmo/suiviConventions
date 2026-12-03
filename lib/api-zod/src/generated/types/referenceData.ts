@@ -14,5 +14,4 @@ export interface ReferenceData {
   servicesDgs: ReferenceService[];
   maitrisesOuvrage: ReferenceService[];
   secteurs: ReferenceService[];
-  initiateurs: ReferenceService[];
 }

@@ -16,5 +16,4 @@ export const ReferenceDataKind = {
   'services-dgs': 'services-dgs',
   'maitrises-ouvrage': 'maitrises-ouvrage',
   secteurs: 'secteurs',
-  initiateurs: 'initiateurs',
 } as const;

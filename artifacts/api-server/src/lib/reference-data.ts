@@ -8,19 +8,17 @@ import {
   servicesTable,
   servicesDgsTable,
   secteursTable,
-  initiateursTable,
 } from "@workspace/db";
 import { organisation as organisationHistorique } from "@workspace/organisation";
 import { DEFAULT_SECTEURS } from "./secteur-options";
-import { DEFAULT_INITIATEURS } from "./initiateur-options";
 import {
-  buildReferenceData, isKnownDirectorate, isKnownInitiateur, isKnownProjectOwner, type ReferenceData,
+  buildReferenceData, isKnownDirectorate, isKnownProjectOwner, type ReferenceData,
 } from "./reference-data-domain";
 
 export {
   divisionBelongsToDirectorate, getServiceScope, serviceBelongsToDivision, serviceBelongsToScope, listDivisionServices,
 } from "./organisation-access";
-export { buildReferenceData, isKnownDirectorate, isKnownInitiateur, isKnownProjectOwner } from "./reference-data-domain";
+export { buildReferenceData, isKnownDirectorate, isKnownProjectOwner } from "./reference-data-domain";
 export type { ReferenceData } from "./reference-data-domain";
 
 type ReferenceExecutor = Pick<typeof db, "select">;
@@ -41,19 +39,6 @@ async function initializeReferenceData(): Promise<void> {
     await tx.insert(secteursTable)
       .values(DEFAULT_SECTEURS.map((nom) => ({ nom })))
       .onConflictDoNothing({ target: secteursTable.nom });
-    await tx.insert(initiateursTable)
-      .values(DEFAULT_INITIATEURS.map((nom) => ({ nom })))
-      .onConflictDoNothing({ target: initiateursTable.nom });
-    const initiateursHistoriques = await tx.select({ initiateur: conventionsTable.initiateur })
-      .from(conventionsTable);
-    const valeursInitiateur = [...new Set(initiateursHistoriques
-      .map(({ initiateur }) => initiateur?.trim())
-      .filter((initiateur): initiateur is string => !!initiateur))];
-    if (valeursInitiateur.length) {
-      await tx.insert(initiateursTable)
-        .values(valeursInitiateur.map((nom) => ({ nom })))
-        .onConflictDoNothing({ target: initiateursTable.nom });
-    }
     const conventionsExistantes = await tx.select({ secteur: conventionsTable.secteur }).from(conventionsTable);
     const secteursHistoriques = [...new Set(conventionsExistantes
       .map(({ secteur }) => secteur?.trim())
@@ -138,6 +123,5 @@ export async function loadReferenceDataFrom(executor: ReferenceExecutor): Promis
   const servicesDgs = await executor.select().from(servicesDgsTable).orderBy(asc(servicesDgsTable.id));
   const maitrisesOuvrage = await executor.select().from(maitrisesOuvrageTable).orderBy(asc(maitrisesOuvrageTable.id));
   const secteurs = await executor.select().from(secteursTable).orderBy(asc(secteursTable.id));
-  const initiateurs = await executor.select().from(initiateursTable).orderBy(asc(initiateursTable.id));
-  return buildReferenceData({ directions, divisions, services, servicesDgs, maitrisesOuvrage, secteurs, initiateurs });
+  return buildReferenceData({ directions, divisions, services, servicesDgs, maitrisesOuvrage, secteurs });
 }

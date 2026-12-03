@@ -2,7 +2,7 @@ import { getFinancialTrackingValidationError } from "../../lib/suivi-financier";
 import { getPhysicalProgressValidationError } from "../../lib/avancement-physique";
 import { getPaymentSituationValidationError } from "../../lib/situation-versements";
 import { normalizeCommitteeMinutesDate } from "../../lib/pv-date";
-import { isKnownInitiateur, isKnownProjectOwner, type ReferenceData } from "../../lib/reference-data";
+import { isKnownProjectOwner, type ReferenceData } from "../../lib/reference-data";
 
 const CHAMPS_DATE_CORPS = [
   "session",
@@ -195,7 +195,6 @@ export function isProjectOwnerValueValid(
 }
 
 export interface ConventionReferenceValues {
-  initiateur?: string | null;
   maitriseOuvrage?: string[] | null;
   maitriseOuvrageDeleguee?: string[] | null;
   partenaires?: string[] | null;
@@ -205,7 +204,6 @@ export interface ConventionReferenceValues {
 }
 
 export interface ConventionReferenceHistory {
-  initiateur?: string | null;
   maitriseOuvrage?: string[];
   maitriseOuvrageDeleguee?: string[];
   partenaires?: string[];
@@ -221,7 +219,6 @@ export function areConventionReferencesValid(
   history: ConventionReferenceHistory = {},
 ): boolean {
   return (
-    (!values.initiateur || isKnownInitiateur(reference, values.initiateur) || values.initiateur === history.initiateur) &&
     isValidProjectOwnerList(values.maitriseOuvrage, reference, history.maitriseOuvrage) &&
     isValidProjectOwnerList(values.maitriseOuvrageDeleguee, reference, history.maitriseOuvrageDeleguee) &&
     isValidProjectOwnerList(values.partenaires, reference, history.partenaires) &&
