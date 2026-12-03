@@ -8,6 +8,7 @@ import {
   servicesTable,
   servicesDgsTable,
   secteursTable,
+  initiateursTable,
   usersTable,
 } from "@workspace/db";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
@@ -19,6 +20,7 @@ const REFERENCE_DATA_KINDS = [
   "services-dgs",
   "maitrises-ouvrage",
   "secteurs",
+  "initiateurs",
 ] as const;
 
 export type ReferenceDataKind = (typeof REFERENCE_DATA_KINDS)[number];
@@ -124,7 +126,7 @@ export async function renameReferenceDataEntry(
         OR ${conventionsTable.provincesPrefectures} @> ARRAY[${current.nom}]::text[]
         OR ${conventionsTable.communes} @> ARRAY[${current.nom}]::text[]
       `);
-    } else {
+    } else if (kind === "secteurs") {
       const [current] = await tx.select().from(secteursTable).where(eq(secteursTable.id, id)).for("update");
       if (!current) return false;
       await tx.update(secteursTable).set({ nom }).where(eq(secteursTable.id, id));
@@ -133,6 +135,15 @@ export async function renameReferenceDataEntry(
         updatedAt: new Date(),
         version: sql`${conventionsTable.version} + 1`,
       }).where(eq(conventionsTable.secteur, current.nom));
+    } else {
+      const [current] = await tx.select().from(initiateursTable).where(eq(initiateursTable.id, id)).for("update");
+      if (!current) return false;
+      await tx.update(initiateursTable).set({ nom }).where(eq(initiateursTable.id, id));
+      await tx.update(conventionsTable).set({
+        initiateur: nom,
+        updatedAt: new Date(),
+        version: sql`${conventionsTable.version} + 1`,
+      }).where(eq(conventionsTable.initiateur, current.nom));
     }
     return true;
   });

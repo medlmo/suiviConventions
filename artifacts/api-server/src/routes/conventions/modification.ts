@@ -92,6 +92,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
     const anciennesProvincesPrefectures = current.provincesPrefectures ?? [];
     const anciennesCommunes = current.communes ?? [];
     if (!areConventionReferencesValid(parsed.data, reference, {
+      initiateur: current.initiateur,
       maitriseOuvrage: anciennesMo,
       maitriseOuvrageDeleguee: anciennesMoDeleguees,
       partenaires: anciensPartenaires,
@@ -99,7 +100,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       communes: anciennesCommunes,
       porteurProjet: current.porteurProjet,
     })) {
-      return { status: 400 as const, error: "Le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
+      return { status: 400 as const, error: "L’initiateur, le porteur, les maîtrises d’ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
 
     const documents = await prepareDocumentHistory(

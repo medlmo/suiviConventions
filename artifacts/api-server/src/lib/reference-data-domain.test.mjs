@@ -24,6 +24,7 @@ const lignes = {
   servicesDgs: [{ id: 300, nom: "Service Coopération" }],
   maitrisesOuvrage: [{ id: 400, nom: "Commune A" }],
   secteurs: [{ id: 500, nom: "Tourisme" }],
+  initiateurs: [{ id: 600, nom: "Conseil de la Région Souss Massa" }],
 };
 
 test("construireReferentiel relie chaque division à sa direction et chaque service à sa division", () => {
@@ -57,6 +58,7 @@ test("construireReferentiel relie chaque division à sa direction et chaque serv
     maitrisesOuvrage: [{ id: 400, nom: "Commune A" }],
     servicesDgs: [{ id: 300, nom: "Service Coopération" }],
     secteurs: [{ id: 500, nom: "Tourisme" }],
+    initiateurs: [{ id: 600, nom: "Conseil de la Région Souss Massa" }],
   });
 });
 
@@ -68,11 +70,13 @@ test("construireReferentiel conserve directions sans division et gère des liste
     servicesDgs: [],
     maitrisesOuvrage: [],
     secteurs: [],
+    initiateurs: [],
   }), {
     organisation: [{ id: 1, direction: "Direction vide", divisions: [] }],
     maitrisesOuvrage: [],
     servicesDgs: [],
     secteurs: [],
+    initiateurs: [],
   });
   assert.deepEqual(construireReferentiel({
     directions: [],
@@ -81,7 +85,8 @@ test("construireReferentiel conserve directions sans division et gère des liste
     servicesDgs: [],
     maitrisesOuvrage: [],
     secteurs: [],
-  }), { organisation: [], maitrisesOuvrage: [], servicesDgs: [], secteurs: [] });
+    initiateurs: [],
+  }), { organisation: [], maitrisesOuvrage: [], servicesDgs: [], secteurs: [], initiateurs: [] });
 });
 
 test("directionConnue et maitriseOuvrageConnue distinguent les valeurs présentes", () => {

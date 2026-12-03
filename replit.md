@@ -59,6 +59,7 @@ Application interne de suivi des conventions de partenariat de la Région Souss-
 - **Sessions** : les nouvelles sessions sont conservées dans PostgreSQL et expirent après 24 heures ; les expirées sont refusées par le middleware. L'API purge les lignes expirées au démarrage, puis toutes les heures.
 - **Dernière connexion** : enregistrer l'instant uniquement après une connexion réussie et le conserver après déconnexion. L'historique avant l'ajout de cette mesure n'étant pas disponible, ne pas inventer de date pour les comptes existants.
 - **Interface des conventions** : afficher 20 conventions par page. Le champ Décision propose notamment « A clôturer » ; conserver les valeurs historiques existantes tant que l'utilisateur ne les remplace pas. Le statut « Approuvée par le conseil » n'est plus proposé à la création, dans la modification ni dans les filtres ; les fiches déjà enregistrées conservent cette valeur comme historique, sans permettre de la sélectionner à nouveau.
+- **Initiateurs des conventions** : gérer les choix dans la section « Initiateurs » du référentiel, comme les secteurs ; les valeurs déjà enregistrées sont reprises comme options historiques. Un renommage du référentiel synchronise les conventions existantes.
 - **Fuseau PostgreSQL** : chaque connexion du pool est démarrée avec `Africa/Casablanca`. Configurer le fuseau dans le pool (`lib/db/src/index.ts`) afin qu'il s'applique aussi aux connexions ouvertes ultérieurement ou recréées.
 
 ## État des données importées

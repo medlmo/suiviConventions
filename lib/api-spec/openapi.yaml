@@ -350,7 +350,7 @@ paths:
     get:
       operationId: getReferenceData
       tags: [reference-data]
-      summary: Référentiel courant de l'organigramme et des maîtrises d'ouvrage
+      summary: Référentiel courant des conventions
       responses:
         "200":
           description: Référentiel hiérarchique courant
@@ -1532,7 +1532,7 @@ components:
 
     ReferenceDataKind:
       type: string
-      enum: [directions, divisions, services, services-dgs, maitrises-ouvrage, secteurs]
+      enum: [directions, divisions, services, services-dgs, maitrises-ouvrage, secteurs, initiateurs]
     ReferenceService:
       type: object
       required: [id, nom]
@@ -1559,7 +1559,7 @@ components:
           items: { $ref: "#/components/schemas/ReferenceDivision" }
     ReferenceData:
       type: object
-      required: [organisation, servicesDgs, maitrisesOuvrage, secteurs]
+      required: [organisation, servicesDgs, maitrisesOuvrage, secteurs, initiateurs]
       properties:
         organisation:
           type: array
@@ -1574,6 +1574,9 @@ components:
         secteurs:
           type: array
           items: { $ref: "#/components/schemas/ReferenceService" }
+        initiateurs:
+          type: array
+          items: { $ref: "#/components/schemas/ReferenceService" }
     ReferenceDataInput:
       type: object
       required: [nom]
@@ -1582,7 +1585,7 @@ components:
         parentId:
           type: integer
           minimum: 1
-          description: ID de direction pour une division ou de division pour un service; interdit pour les directions, services-dgs et maîtrises d'ouvrage.
+          description: ID de direction pour une division ou de division pour un service; interdit pour les autres catégories.
     ReferenceDataRename:
       type: object
       required: [nom]

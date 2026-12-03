@@ -1266,7 +1266,7 @@ export const getGetReferenceDataUrl = () => {
 }
 
 /**
- * @summary Référentiel courant de l'organigramme et des maîtrises d'ouvrage
+ * @summary Référentiel courant des conventions
  */
 export const getReferenceData = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReferenceData> => {
 
@@ -1313,7 +1313,7 @@ export type GetReferenceDataQueryError = ErrorType<void>
 
 
 /**
- * @summary Référentiel courant de l'organigramme et des maîtrises d'ouvrage
+ * @summary Référentiel courant des conventions
  */
 
 export function useGetReferenceData<TData = Awaited<ReturnType<typeof getReferenceData>>, TError = ErrorType<void>>(

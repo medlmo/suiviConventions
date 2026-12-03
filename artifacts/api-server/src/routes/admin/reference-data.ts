@@ -8,6 +8,7 @@ import {
   servicesDgsTable,
   servicesTable,
   secteursTable,
+  initiateursTable,
 } from "@workspace/db";
 import { adminRequired } from "../../lib/auth";
 import { loadReferenceData } from "../../lib/reference-data";
@@ -72,8 +73,10 @@ router.post("/admin/reference-data/:kind", adminRequired, async (req, res): Prom
         await tx.insert(servicesDgsTable).values({ nom });
       } else if (kind === "maitrises-ouvrage") {
         await tx.insert(maitrisesOuvrageTable).values({ nom });
-      } else {
+      } else if (kind === "secteurs") {
         await tx.insert(secteursTable).values({ nom });
+      } else {
+        await tx.insert(initiateursTable).values({ nom });
       }
       return "created" as const;
     });

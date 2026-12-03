@@ -7,6 +7,7 @@ export interface ReferenceData {
   maitrisesOuvrage: { id: number; nom: string }[];
   servicesDgs: { id: number; nom: string }[];
   secteurs: { id: number; nom: string }[];
+  initiateurs: { id: number; nom: string }[];
 }
 
 export type ReferenceDataRows = {
@@ -16,10 +17,11 @@ export type ReferenceDataRows = {
   servicesDgs: { id: number; nom: string }[];
   maitrisesOuvrage: { id: number; nom: string }[];
   secteurs: { id: number; nom: string }[];
+  initiateurs: { id: number; nom: string }[];
 };
 
 export function buildReferenceData(rows: ReferenceDataRows): ReferenceData {
-  const { directions, divisions, services, servicesDgs, maitrisesOuvrage, secteurs } = rows;
+  const { directions, divisions, services, servicesDgs, maitrisesOuvrage, secteurs, initiateurs } = rows;
   return {
     organisation: directions.map((direction) => ({
       id: direction.id,
@@ -34,6 +36,7 @@ export function buildReferenceData(rows: ReferenceDataRows): ReferenceData {
     maitrisesOuvrage: maitrisesOuvrage.map(({ id, nom }) => ({ id, nom })),
     servicesDgs: servicesDgs.map(({ id, nom }) => ({ id, nom })),
     secteurs: secteurs.map(({ id, nom }) => ({ id, nom })),
+    initiateurs: initiateurs.map(({ id, nom }) => ({ id, nom })),
   };
 }
 
@@ -43,4 +46,8 @@ export function isKnownDirectorate(data: ReferenceData, direction: string): bool
 
 export function isKnownProjectOwner(data: ReferenceData, name: string): boolean {
   return data.maitrisesOuvrage.some((entry) => entry.nom === name);
+}
+
+export function isKnownInitiateur(data: ReferenceData, name: string): boolean {
+  return data.initiateurs.some((entry) => entry.nom === name);
 }

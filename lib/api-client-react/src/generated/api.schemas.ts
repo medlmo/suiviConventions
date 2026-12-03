@@ -864,6 +864,7 @@ export const ReferenceDataKind = {
   'services-dgs': 'services-dgs',
   'maitrises-ouvrage': 'maitrises-ouvrage',
   secteurs: 'secteurs',
+  initiateurs: 'initiateurs',
 } as const;
 
 export interface ReferenceService {
@@ -889,6 +890,7 @@ export interface ReferenceData {
   servicesDgs: ReferenceService[];
   maitrisesOuvrage: ReferenceService[];
   secteurs: ReferenceService[];
+  initiateurs: ReferenceService[];
 }
 
 export interface ReferenceDataInput {
@@ -898,7 +900,7 @@ export interface ReferenceDataInput {
      */
   nom: string;
   /**
-     * ID de direction pour une division ou de division pour un service; interdit pour les directions, services-dgs et maîtrises d'ouvrage.
+     * ID de direction pour une division ou de division pour un service; interdit pour les autres catégories.
      * @minimum 1
      */
   parentId?: number;

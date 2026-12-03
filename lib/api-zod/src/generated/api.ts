@@ -302,7 +302,7 @@ export const CreateUserResponse = zod.object({
 
 
 /**
- * @summary Référentiel courant de l'organigramme et des maîtrises d'ouvrage
+ * @summary Référentiel courant des conventions
  */
 export const GetReferenceDataResponse = zod.object({
   "organisation": zod.array(zod.object({
@@ -328,6 +328,10 @@ export const GetReferenceDataResponse = zod.object({
   "secteurs": zod.array(zod.object({
   "id": zod.int(),
   "nom": zod.string()
+})),
+  "initiateurs": zod.array(zod.object({
+  "id": zod.int(),
+  "nom": zod.string()
 }))
 })
 
@@ -336,7 +340,7 @@ export const GetReferenceDataResponse = zod.object({
  * @summary Ajouter une entrée au référentiel (administrateur uniquement)
  */
 export const CreateReferenceDataEntryParams = zod.object({
-  "kind": zod.enum(['directions', 'divisions', 'services', 'services-dgs', 'maitrises-ouvrage', 'secteurs'])
+  "kind": zod.enum(['directions', 'divisions', 'services', 'services-dgs', 'maitrises-ouvrage', 'secteurs', 'initiateurs'])
 })
 
 export const createReferenceDataEntryBodyNomMax = 255;
@@ -346,7 +350,7 @@ export const createReferenceDataEntryBodyNomMax = 255;
 
 export const CreateReferenceDataEntryBody = zod.object({
   "nom": zod.string().min(1).max(createReferenceDataEntryBodyNomMax),
-  "parentId": zod.int().min(1).optional().describe('ID de direction pour une division ou de division pour un service; interdit pour les directions, services-dgs et maîtrises d\'ouvrage.')
+  "parentId": zod.int().min(1).optional().describe('ID de direction pour une division ou de division pour un service; interdit pour les autres catégories.')
 })
 
 export const CreateReferenceDataEntryResponse = zod.object({
@@ -373,6 +377,10 @@ export const CreateReferenceDataEntryResponse = zod.object({
   "secteurs": zod.array(zod.object({
   "id": zod.int(),
   "nom": zod.string()
+})),
+  "initiateurs": zod.array(zod.object({
+  "id": zod.int(),
+  "nom": zod.string()
 }))
 })
 
@@ -384,7 +392,7 @@ export const CreateReferenceDataEntryResponse = zod.object({
 
 
 export const RenameReferenceDataEntryParams = zod.object({
-  "kind": zod.enum(['directions', 'divisions', 'services', 'services-dgs', 'maitrises-ouvrage', 'secteurs']),
+  "kind": zod.enum(['directions', 'divisions', 'services', 'services-dgs', 'maitrises-ouvrage', 'secteurs', 'initiateurs']),
   "id": zod.coerce.number().int().min(1)
 })
 
@@ -418,6 +426,10 @@ export const RenameReferenceDataEntryResponse = zod.object({
   "nom": zod.string()
 })),
   "secteurs": zod.array(zod.object({
+  "id": zod.int(),
+  "nom": zod.string()
+})),
+  "initiateurs": zod.array(zod.object({
   "id": zod.int(),
   "nom": zod.string()
 }))

@@ -69,7 +69,7 @@ router.post("/conventions", async (req, res): Promise<void> => {
     });
     if (echeance) valeurs.prochaineEcheance = echeance.date;
     if (!areConventionReferencesValid(parsed.data, reference)) {
-      return { status: 400 as const, error: "Le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
+      return { status: 400 as const, error: "L’initiateur, le porteur, les maîtrises d’ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
     if (typeof valeurs.nomConvention !== "string" || valeurs.nomConvention === "") {
       return { status: 400 as const, error: "Le nom de la convention est obligatoire." };
