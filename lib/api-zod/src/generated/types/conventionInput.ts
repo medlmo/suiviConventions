@@ -11,10 +11,10 @@ import type { ConventionInputTypeSession } from './conventionInputTypeSession';
 export interface ConventionInput {
   /** @minLength 1 */
   nomConvention: string;
+  /** @minLength 1 */
+  objetConventionFr: string;
   /** @maxItems 50 */
   documentsAjoutes?: ConventionDocumentInput[];
-  /** @nullable */
-  objetConventionFr?: string | null;
   /** @nullable */
   rattachement?: string | null;
   /** @nullable */

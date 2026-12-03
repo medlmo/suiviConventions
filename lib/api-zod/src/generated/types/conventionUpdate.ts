@@ -32,8 +32,11 @@ export interface ConventionUpdate {
   documentsRetires?: string[];
   /** @minLength 1 */
   nomConvention?: string;
-  /** @nullable */
-  objetConventionFr?: string | null;
+  /**
+     * Si omis, la valeur existante est conservée ; la valeur finale doit être non vide.
+     * @minLength 1
+     */
+  objetConventionFr?: string;
   /** @nullable */
   rattachement?: string | null;
   /** @nullable */

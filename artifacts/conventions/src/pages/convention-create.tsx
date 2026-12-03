@@ -42,6 +42,7 @@ export default function ConventionCreate() {
     resolver: zodResolver(conventionCreateSchema),
     defaultValues: {
       nomConvention: "",
+      objetConventionFr: "",
       session: "",
       documentsAjoutes: [],
       statutConvention: "En cours",

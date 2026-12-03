@@ -130,7 +130,7 @@ export default function ConventionDetail() {
       initializedId.current = id;
       form.reset({
         nomConvention: convention.nomConvention,
-        objetConventionFr: convention.objetConventionFr,
+        objetConventionFr: convention.objetConventionFr ?? "",
         rattachement: convention.rattachement,
         responsableProjet: convention.responsableProjet,
         typeSession: convention.typeSession,
@@ -413,10 +413,11 @@ export default function ConventionDetail() {
                 name="objetConventionFr"
                 render={({ field }) => (
                   <FormItem className="mt-5">
-                    <FormLabel className="text-sm font-bold uppercase tracking-wider text-primary">Intitulé de la convention (français)</FormLabel>
+                    <FormLabel className="text-sm font-bold uppercase tracking-wider text-primary">Intitulé de la convention (français) *</FormLabel>
                     <FormControl>
                       <Textarea
                         {...field}
+                        required
                         value={field.value || ""}
                         dir="auto"
                         placeholder="Saisir l'objet de la convention en français"

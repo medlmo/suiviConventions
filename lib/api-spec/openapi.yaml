@@ -1139,14 +1139,14 @@ components:
 
     ConventionInput:
       type: object
-      required: [nomConvention, session]
+      required: [nomConvention, objetConventionFr, session]
       properties:
         nomConvention: { type: string, minLength: 1 }
+        objetConventionFr: { type: string, minLength: 1 }
         documentsAjoutes:
           type: array
           maxItems: 50
           items: { $ref: "#/components/schemas/ConventionDocumentInput" }
-        objetConventionFr: { type: ["string", "null"] }
         rattachement: { type: ["string", "null"] }
         responsableProjet: { type: ["string", "null"] }
         typeSession:
@@ -1217,7 +1217,10 @@ components:
           description: Chemins des documents à détacher de la fiche, sans suppression physique des fichiers
           items: { type: string, minLength: 1 }
         nomConvention: { type: string, minLength: 1 }
-        objetConventionFr: { type: ["string", "null"] }
+        objetConventionFr:
+          type: string
+          minLength: 1
+          description: Si omis, la valeur existante est conservée ; la valeur finale doit être non vide.
         rattachement: { type: ["string", "null"] }
         responsableProjet: { type: ["string", "null"] }
         typeSession:

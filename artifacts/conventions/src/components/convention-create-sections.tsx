@@ -36,9 +36,9 @@ export function ConventionCreateTitleFields({ form }: { form: ConventionCreateFo
         )} />
         <FormField control={form.control} name="objetConventionFr" render={({ field }) => (
           <FormItem className="mt-5">
-            <FormLabel className="text-base font-bold uppercase tracking-wider text-primary">Intitulé de la convention (français)</FormLabel>
+            <FormLabel className="text-base font-bold uppercase tracking-wider text-primary">Intitulé de la convention (français) *</FormLabel>
             <FormControl>
-              <Textarea {...field} value={field.value || ""} dir="auto" placeholder="Saisir l'objet de la convention en français" className="text-base font-normal min-h-[80px] leading-normal resize-y" />
+              <Textarea {...field} required value={field.value || ""} dir="auto" placeholder="Saisir l'objet de la convention en français" className="text-base font-normal min-h-[80px] leading-normal resize-y" />
             </FormControl>
             <FormMessage />
           </FormItem>

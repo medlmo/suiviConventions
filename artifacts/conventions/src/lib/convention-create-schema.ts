@@ -3,7 +3,7 @@ import { montantOptionnel } from "./convention-form-schema-common";
 
 export const conventionCreateSchema = z.object({
   nomConvention: z.string().min(1, "Le nom est requis"),
-  objetConventionFr: z.string().nullable().optional(),
+  objetConventionFr: z.string().trim().min(1, "L’objet de la convention en français est obligatoire"),
   rattachement: z.string().nullable().optional()
     .refine(value => typeof value === "string" && value.trim().length > 0, "Le rattachement est obligatoire"),
   responsableProjet: z.string().nullable().optional()

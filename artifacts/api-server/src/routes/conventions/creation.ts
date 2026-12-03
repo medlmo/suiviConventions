@@ -42,6 +42,10 @@ router.post("/conventions", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Données de convention invalides." });
     return;
   }
+  if (!parsed.data.objetConventionFr.trim()) {
+    res.status(400).json({ error: "L'objet de la convention en français est obligatoire." });
+    return;
+  }
   if (doesContributionExceedBudget(parsed.data.enveloppeBudgetaire, parsed.data.contributionRegion)) {
     res.status(400).json({ error: ERREUR_CONTRIBUTION });
     return;

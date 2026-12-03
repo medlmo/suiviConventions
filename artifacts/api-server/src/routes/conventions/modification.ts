@@ -65,6 +65,15 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       .for("update");
     if (!current || !isConventionAccessible(current, user, reference)) return { status: 404 as const };
     if (current.version !== parsed.data.version) return { status: 409 as const };
+    const objetConventionFrFinale = Object.hasOwn(valeurs, "objetConventionFr")
+      ? valeurs.objetConventionFr
+      : current.objetConventionFr;
+    if (typeof objetConventionFrFinale !== "string" || !objetConventionFrFinale.trim()) {
+      return { status: 400 as const, error: "L'objet de la convention en français est obligatoire." };
+    }
+    if (Object.hasOwn(valeurs, "objetConventionFr")) {
+      valeurs.objetConventionFr = objetConventionFrFinale.trim();
+    }
     const sessionFinale = Object.hasOwn(valeurs, "session") ? valeurs.session : current.session;
     if (typeof sessionFinale !== "string" || !sessionFinale) {
       return { status: 400 as const, error: "La date de session est obligatoire." };

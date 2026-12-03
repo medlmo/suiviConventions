@@ -767,6 +767,7 @@ export const ListConventionsResponse = zod.object({
  * @summary Créer une convention
  */
 
+
 export const createConventionBodyDocumentsAjoutesItemObjectPathMax = 512;
 
 export const createConventionBodyDocumentsAjoutesMax = 50;
@@ -783,12 +784,12 @@ export const createConventionBodyContributionRegionMultipleOf = 0.01;
 
 export const CreateConventionBody = zod.object({
   "nomConvention": zod.string().min(1),
+  "objetConventionFr": zod.string().min(1),
   "documentsAjoutes": zod.array(zod.object({
   "objectPath": zod.string().min(1).max(createConventionBodyDocumentsAjoutesItemObjectPathMax),
   "type": zod.enum(['convention', 'avenant', 'pv']),
   "datePvComite": zod.coerce.date().nullish().describe('Date facultative associée au PV')
 })).max(createConventionBodyDocumentsAjoutesMax).optional(),
-  "objetConventionFr": zod.string().nullish(),
   "rattachement": zod.string().nullish(),
   "responsableProjet": zod.string().nullish(),
   "typeSession": zod.union([zod.literal('Ordinaire'),zod.literal('Extraordinaire'),zod.literal(null)]).nullish(),
@@ -1592,6 +1593,7 @@ export const updateConventionBodyDocumentsAjoutesMax = 50;
 export const updateConventionBodyDocumentsRetiresMax = 500;
 
 
+
 export const updateConventionBodyEnveloppeBudgetaireMin = 0;
 export const updateConventionBodyEnveloppeBudgetaireMax = 9999999999999.99;
 export const updateConventionBodyEnveloppeBudgetaireMultipleOf = 0.01;
@@ -1635,7 +1637,7 @@ export const UpdateConventionBody = zod.object({
 })).max(updateConventionBodyDocumentsAjoutesMax).optional(),
   "documentsRetires": zod.array(zod.string().min(1)).max(updateConventionBodyDocumentsRetiresMax).optional().describe('Chemins des documents à détacher de la fiche, sans suppression physique des fichiers'),
   "nomConvention": zod.string().min(1).optional(),
-  "objetConventionFr": zod.string().nullish(),
+  "objetConventionFr": zod.string().min(1).optional().describe('Si omis, la valeur existante est conservée ; la valeur finale doit être non vide.'),
   "rattachement": zod.string().nullish(),
   "responsableProjet": zod.string().nullish(),
   "typeSession": zod.union([zod.literal('Ordinaire'),zod.literal('Extraordinaire'),zod.literal(null)]).nullish(),
