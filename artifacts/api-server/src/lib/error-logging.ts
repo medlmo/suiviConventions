@@ -15,6 +15,7 @@ const SYSTEM_CODES = new Set([
 export function safeErrorFields(error: unknown): {
   errorType: string;
   databaseCode?: string;
+  databaseRelation?: string;
   systemCode?: string;
 } {
   const name = error instanceof Error ? error.name : undefined;
@@ -27,10 +28,23 @@ export function safeErrorFields(error: unknown): {
   }
   let current = error;
   for (let depth = 0; depth < 4 && current && typeof current === "object"; depth++) {
-    const { code, cause } = current as { code?: unknown; cause?: unknown };
+    const { code, cause, message } = current as {
+      code?: unknown;
+      cause?: unknown;
+      message?: unknown;
+    };
     if (typeof code === "string" && SYSTEM_CODES.has(code)) {
       fields.systemCode = code;
       break;
+    }
+    if (typeof message === "string" && !fields.databaseRelation) {
+      const relation = message.match(
+        /(?:relation|table) "([^"]+)" does not exist|missing FROM-clause entry for table "([^"]+)"/i,
+      );
+      const name = relation?.[1] ?? relation?.[2];
+      if (name && /^[a-z_][a-z0-9_$.]*$/i.test(name)) {
+        fields.databaseRelation = name;
+      }
     }
     current = cause;
   }
