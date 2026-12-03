@@ -40,7 +40,6 @@ export * from './conventionExportFiltersOrdre';
 export * from './conventionExportFiltersPeriode';
 export * from './conventionExportFiltersTri';
 export * from './conventionExportInput';
-export * from './conventionExportInputScope';
 export * from './conventionInput';
 export * from './conventionInputTypeSession';
 export * from './conventionNotification';

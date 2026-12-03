@@ -19,7 +19,6 @@ import { ExportConventionsButton } from "@/components/export-conventions-button"
 import { AlerteBadge } from "@/components/alerte-badge";
 import { FicheTechniqueButton } from "@/components/fiche-technique-button";
 import { format } from "date-fns";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatMontantMAD } from "@/lib/utils";
 import {
@@ -118,44 +117,6 @@ export default function ConventionsList() {
     ordre,
   }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, natureProjet, tri, ordre]);
 
-  // Sélection : conservée en changeant de page, vidée à tout changement de filtre ou d'utilisateur.
-  const MAX_SELECTION = 5000;
-  const [selected, setSelected] = useState<Set<number>>(() => new Set());
-  const [limitReached, setLimitReached] = useState(false);
-  const filterKey = JSON.stringify({ ...exportFilters, tri: undefined, ordre: undefined, user: user?.id ?? null, role: user?.role ?? null });
-  useEffect(() => { setSelected(new Set()); setLimitReached(false); }, [filterKey]);
-  const pageIds = data?.items.map((c) => c.id) ?? [];
-  const pageSelectedCount = pageIds.filter((id) => selected.has(id)).length;
-  const pageState: boolean | "indeterminate" = pageIds.length > 0 && pageSelectedCount === pageIds.length ? true : pageSelectedCount > 0 ? "indeterminate" : false;
-  const toggleRow = (id: number, on: boolean) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (on) {
-        if (next.size >= MAX_SELECTION) { setLimitReached(true); return prev; }
-        next.add(id);
-      } else { next.delete(id); setLimitReached(false); }
-      return next;
-    });
-  };
-  const togglePage = (on: boolean) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (on) {
-        let blocked = false;
-        for (const id of pageIds) {
-          if (next.has(id)) continue;
-          if (next.size >= MAX_SELECTION) { blocked = true; break; }
-          next.add(id);
-        }
-        setLimitReached(blocked);
-      } else { pageIds.forEach((id) => next.delete(id)); setLimitReached(false); }
-      return next;
-    });
-  };
-  const clearSelection = () => { setSelected(new Set()); setLimitReached(false); };
-  const selectedIds = useMemo(() => [...selected], [selected]);
-
-
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
     return ordre === "asc" ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />;
@@ -169,7 +130,7 @@ export default function ConventionsList() {
           <p className="text-muted-foreground text-sm">Gérez et suivez le portefeuille de conventions.</p>
         </div>
         <div className="flex items-center gap-3">
-          <ExportConventionsButton filters={exportFilters} filteredTotal={data?.total} selectedIds={selectedIds} />
+          <ExportConventionsButton filters={exportFilters} filteredTotal={data?.total} />
           {user?.role !== "directeur" && user?.role !== "directeur_general_services" && <Button asChild className="bg-primary hover:bg-primary/90 text-primary-foreground shadow-sm">
             <Link href="/conventions/nouvelle" className="flex items-center gap-2">
               <Plus className="w-4 h-4" /> Nouvelle Convention
@@ -307,19 +268,6 @@ export default function ConventionsList() {
 
       {isError && <Card><CardContent className="p-8 text-center"><p role="alert" className="text-destructive">{errorMessage(error)}</p><Button variant="outline" className="mt-4" onClick={() => void refetch()}>Réessayer</Button></CardContent></Card>}
       {!isError && <div className="bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col">
-        <div className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 border-b border-border text-sm transition-colors ${selected.size > 0 ? "bg-primary/5" : "bg-muted/20"}`} data-testid="selection-bar">
-          <label className="md:hidden flex items-center gap-2 cursor-pointer">
-            <Checkbox checked={pageState} disabled={isLoading || pageIds.length === 0} onCheckedChange={(v) => togglePage(v === true)} aria-label="Cocher les conventions de cette page" data-testid="checkbox-select-page-mobile" />
-            <span>Cocher la page</span>
-          </label>
-          <span className="text-muted-foreground" aria-live="polite" data-testid="text-selection-count">
-            {selected.size > 0
-              ? <><span className="font-semibold text-foreground tabular-nums">{selected.size.toLocaleString("fr-FR")}</span> cochée{selected.size > 1 ? "s" : ""} sur {(data?.total ?? 0).toLocaleString("fr-FR")} résultat{(data?.total ?? 0) > 1 ? "s" : ""} · conservée{selected.size > 1 ? "s" : ""} d'une page à l'autre</>
-              : "Aucune ligne cochée · cochez des conventions pour un export ciblé"}
-          </span>
-          {limitReached && <span role="alert" className="text-destructive text-xs font-medium">Limite de {MAX_SELECTION.toLocaleString("fr-FR")} conventions atteinte.</span>}
-          {selected.size > 0 && <Button variant="ghost" size="sm" className="ml-auto h-7" onClick={clearSelection} data-testid="button-clear-selection">Vider la sélection</Button>}
-        </div>
         {/* Sur mobile, le tableau devient une liste de cartes : un tableau à six
             colonnes forcerait un défilement horizontal, et les noms arabes,
             alignés à droite, démarreraient hors de l'écran. */}
@@ -339,9 +287,8 @@ export default function ConventionsList() {
             </div>
           ) : (
             data?.items.map((conv) => (
-              <div key={conv.id} className={`p-4 flex gap-3 transition-colors ${selected.has(conv.id) ? "bg-primary/5" : ""}`}>
-                <Checkbox className="mt-1 h-5 w-5" checked={selected.has(conv.id)} onCheckedChange={(v) => toggleRow(conv.id, v === true)} aria-label={`Cocher ${conv.nomConvention}`} data-testid={`checkbox-row-mobile-${conv.id}`} />
-                <div className="flex-1 min-w-0">
+              <div key={conv.id} className="p-4 transition-colors">
+                <div className="min-w-0">
                 <Link href={`/conventions/${conv.id}`}>
                   <div className="active:bg-accent/40 transition-colors">
                     <AlerteBadge alerte={conv.alerte} />
@@ -377,9 +324,6 @@ export default function ConventionsList() {
           <table className="w-full text-sm text-left">
             <thead className="text-xs text-muted-foreground uppercase bg-muted/50 border-b border-border">
               <tr>
-                <th className="pl-4 pr-0 py-4 w-8">
-                  <Checkbox checked={pageState} disabled={isLoading || pageIds.length === 0} onCheckedChange={(v) => togglePage(v === true)} aria-label="Cocher les conventions de cette page" title="Cocher la page" data-testid="checkbox-select-page" />
-                </th>
                 <th className="px-4 py-4 cursor-pointer hover:text-foreground transition-colors group w-12" onClick={() => handleSort("urgence")}>
                   <div className="flex items-center gap-1">Alerte <SortIcon field="urgence" /></div>
                 </th>
@@ -413,7 +357,7 @@ export default function ConventionsList() {
                 ))
               ) : data?.items.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
+                  <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
                     <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     {user?.role === "chef_division" || user?.role === "chef_service" ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration." : "Aucune convention trouvée avec ces filtres."}
                   </td>
@@ -422,12 +366,9 @@ export default function ConventionsList() {
                 data?.items.map((conv, i) => (
                   <tr 
                     key={conv.id} 
-                    className={`hover:bg-accent/30 transition-colors animate-in fade-in slide-in-from-bottom-2 ${selected.has(conv.id) ? "bg-primary/5" : ""}`}
+                    className="hover:bg-accent/30 transition-colors animate-in fade-in slide-in-from-bottom-2"
                     style={{ animationDelay: `${i * 30}ms`, animationFillMode: 'both' }}
                   >
-                    <td className="pl-4 pr-0 py-4 align-top">
-                      <Checkbox className="mt-1" checked={selected.has(conv.id)} onCheckedChange={(v) => toggleRow(conv.id, v === true)} aria-label={`Cocher ${conv.nomConvention}`} data-testid={`checkbox-row-${conv.id}`} />
-                    </td>
                     <td className="px-4 py-4 align-top">
                       <AlerteBadge alerte={conv.alerte} />
                     </td>

@@ -761,28 +761,13 @@ export interface ConventionExportFilters {
   ordre?: ConventionExportFiltersOrdre;
 }
 
-export type ConventionExportInputScope = typeof ConventionExportInputScope[keyof typeof ConventionExportInputScope];
-
-
-export const ConventionExportInputScope = {
-  filtered: 'filtered',
-  selected: 'selected',
-} as const;
-
 export interface ConventionExportInput {
-  scope: ConventionExportInputScope;
   /**
      * @minItems 1
      * @maxItems 34
      */
   columns: ConventionExportColumnKey[];
-  /**
-     * @minItems 1
-     * @maxItems 5000
-     * @items.minimum 1
-     */
-  ids?: number[];
-  filters?: ConventionExportFilters;
+  filters: ConventionExportFilters;
 }
 
 export interface SyntheseParSession {

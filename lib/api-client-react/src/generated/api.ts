@@ -2014,7 +2014,7 @@ export const getExportConventionsExcelUrl = () => {
 }
 
 /**
- * Conserve les droits de consultation. Une sélection devenue inaccessible ou supprimée est refusée sans export partiel. Limite de 5 000 lignes. L’ancien export GET reste disponible avec les filtres de liste.
+ * Exporte les résultats correspondant aux filtres de liste et aux colonnes choisies. Conserve les droits de consultation. Limite de 5 000 lignes. L’ancien export GET reste disponible avec toutes les colonnes.
  * @summary Export Excel des résultats filtrés ou des conventions sélectionnées
  */
 export const exportConventionsExcel = async (conventionExportInput: ConventionExportInput, options?: Parameters<typeof customFetch>[1]): Promise<Blob> => {

@@ -7,20 +7,12 @@
  */
 import type { ConventionExportColumnKey } from './conventionExportColumnKey';
 import type { ConventionExportFilters } from './conventionExportFilters';
-import type { ConventionExportInputScope } from './conventionExportInputScope';
 
 export interface ConventionExportInput {
-  scope: ConventionExportInputScope;
   /**
      * @minItems 1
      * @maxItems 34
      */
   columns: ConventionExportColumnKey[];
-  /**
-     * @minItems 1
-     * @maxItems 5000
-     * @items.minimum 1
-     */
-  ids?: number[];
-  filters?: ConventionExportFilters;
+  filters: ConventionExportFilters;
 }

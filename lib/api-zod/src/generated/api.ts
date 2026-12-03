@@ -578,20 +578,15 @@ export const GetConventionExportColumnsResponse = zod.array(GetConventionExportC
 
 
 /**
- * Conserve les droits de consultation. Une sélection devenue inaccessible ou supprimée est refusée sans export partiel. Limite de 5 000 lignes. L’ancien export GET reste disponible avec les filtres de liste.
+ * Exporte les résultats correspondant aux filtres de liste et aux colonnes choisies. Conserve les droits de consultation. Limite de 5 000 lignes. L’ancien export GET reste disponible avec toutes les colonnes.
  * @summary Export Excel des résultats filtrés ou des conventions sélectionnées
  */
 export const exportConventionsExcelBodyColumnsMax = 34;
 
 
-export const exportConventionsExcelBodyIdsMax = 5000;
-
-
 
 export const ExportConventionsExcelBody = zod.object({
-  "scope": zod.enum(['filtered', 'selected']),
   "columns": zod.array(zod.enum(['nomConvention', 'objetConventionFr', 'rattachement', 'responsableProjet', 'statutConvention', 'typeSession', 'session', 'dateVisa', 'decision', 'competence', 'nature', 'initiateur', 'secteur', 'enveloppeBudgetaire', 'contributionRegion', 'natureFonds', 'porteurProjet', 'maitriseOuvrage', 'maitriseOuvrageDeleguee', 'partenaires', 'provincesPrefectures', 'communes', 'presidenceComite', 'membresComite', 'frequenceReunions', 'dernierComite', 'dernierComiteNote', 'prochainComite', 'prochaineEcheance', 'prochaineEcheanceNote', 'alerte', 'action', 'joursRestants', 'commentaires'])).min(1).max(exportConventionsExcelBodyColumnsMax),
-  "ids": zod.array(zod.int().min(1)).min(1).max(exportConventionsExcelBodyIdsMax).optional(),
   "filters": zod.object({
   "q": zod.string().optional(),
   "partenaires": zod.array(zod.string()).optional(),
@@ -606,7 +601,7 @@ export const ExportConventionsExcelBody = zod.object({
   "decision": zod.string().optional(),
   "tri": zod.enum(['urgence', 'nomConvention', 'prochaineEcheance', 'dernierComite', 'responsableProjet', 'statutConvention']).optional(),
   "ordre": zod.enum(['asc', 'desc']).optional()
-}).optional()
+})
 })
 
 export const ExportConventionsExcelResponse = zod.unknown()

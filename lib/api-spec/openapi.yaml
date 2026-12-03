@@ -525,9 +525,9 @@ paths:
       tags: [conventions]
       summary: Export Excel des résultats filtrés ou des conventions sélectionnées
       description: >
-        Conserve les droits de consultation. Une sélection devenue inaccessible
-        ou supprimée est refusée sans export partiel. Limite de 5 000 lignes.
-        L’ancien export GET reste disponible avec les filtres de liste.
+        Exporte les résultats correspondant aux filtres de liste et aux colonnes
+        choisies. Conserve les droits de consultation. Limite de 5 000 lignes.
+        L’ancien export GET reste disponible avec toutes les colonnes.
       requestBody:
         required: true
         content:
@@ -1367,22 +1367,17 @@ components:
 
     ConventionExportInput:
       type: object
-      required: [scope, columns]
+      required: [columns, filters]
       properties:
-        scope: { type: string, enum: [filtered, selected] }
         columns:
           type: array
           minItems: 1
           maxItems: 34
           uniqueItems: true
           items: { $ref: "#/components/schemas/ConventionExportColumnKey" }
-        ids:
-          type: array
-          minItems: 1
-          maxItems: 5000
-          uniqueItems: true
-          items: { type: integer, minimum: 1 }
-        filters: { $ref: "#/components/schemas/ConventionExportFilters" }
+        filters:
+          allOf:
+            - $ref: "#/components/schemas/ConventionExportFilters"
 
     SyntheseParSession:
       type: object

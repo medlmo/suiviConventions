@@ -4,7 +4,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finished, pipeline } from "node:stream/promises";
-import { asc, inArray, sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
 import { db, conventionsTable, type SuiviFinancier } from "@workspace/db";
 import {
   ExportConventionsExcelBody,
@@ -49,18 +49,12 @@ async function exportConventions(req: Request, res: Response): Promise<void> {
     return;
   }
   const options = body?.success ? body.data : undefined;
-  if (options && (
-    new Set(options.columns).size !== options.columns.length ||
-    (options.scope === "selected" && !options.ids?.length) ||
-    (options.scope === "filtered" && options.ids !== undefined) ||
-    (options.ids && new Set(options.ids).size !== options.ids.length)
-  )) {
-    res.status(400).json({ error: "Choisissez des colonnes sans doublon et une sélection valide." });
+  if (options && new Set(options.columns).size !== options.columns.length) {
+    res.status(400).json({ error: "Choisissez des colonnes sans doublon." });
     return;
   }
-  const selectedIds = options?.scope === "selected" ? options.ids : undefined;
   const partenaires = req.query.partenaires;
-  const query = ListConventionsQueryParams.safeParse(options ? options.filters ?? {} : {
+  const query = ListConventionsQueryParams.safeParse(options ? options.filters : {
     ...req.query,
     partenaires: partenaires === undefined ? undefined : Array.isArray(partenaires) ? partenaires : [partenaires],
   });
@@ -83,8 +77,7 @@ async function exportConventions(req: Request, res: Response): Promise<void> {
   try {
     const { tri = "urgence", ordre = "asc", ...filtres } = query.data;
     const reference = await loadReferenceData();
-    const where = buildVisibleConventionConditions(req.user!, reference,
-      selectedIds ? inArray(conventionsTable.id, selectedIds) : buildConventionFilters(filtres));
+    const where = buildVisibleConventionConditions(req.user!, reference, buildConventionFilters(filtres));
     directory = await mkdtemp(join(tmpdir(), "conventions-export-"));
     const path = join(directory, "conventions.xlsx");
     // L'instantané empêche doublons/omissions lors d'éditions pendant l'export.
@@ -94,10 +87,6 @@ async function exportConventions(req: Request, res: Response): Promise<void> {
         .where(where).limit(EXPORT_MAX_ROWS + 1);
       if (ids.length > EXPORT_MAX_ROWS) {
         throw new ExportExcelError("L'export est limité à 5 000 conventions. Précisez les filtres puis réessayez.");
-      }
-      if (selectedIds && ids.length !== selectedIds.length) {
-        // Ne pas révéler si un identifiant inexploitable existe hors périmètre.
-        throw new ExportExcelError("Certains dossiers sélectionnés ne sont plus disponibles. Actualisez la liste et refaites votre sélection.", 409);
       }
       async function* chargerLots() {
         for (let offset = 0; offset < ids.length; offset += BATCH_SIZE) {

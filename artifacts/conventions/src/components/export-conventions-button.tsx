@@ -5,12 +5,10 @@ import {
   getGetConventionExportColumnsQueryKey,
   type ConventionExportColumnKey,
   type ConventionExportFilters,
-  type ConventionExportInput,
 } from "@workspace/api-client-react";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { Label } from "./ui/label";
-import { RadioGroup, RadioGroupItem } from "./ui/radio-group";
 import { Skeleton } from "./ui/skeleton";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
@@ -22,20 +20,15 @@ const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 
 export const buildExportUrl = () => `${import.meta.env.BASE_URL}api/conventions/export`;
 
-type Scope = ConventionExportInput["scope"];
-
 export function ExportConventionsButton({
   filters,
   filteredTotal,
-  selectedIds,
 }: {
   filters: ConventionExportFilters;
   filteredTotal: number | undefined;
-  selectedIds: number[];
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [scope, setScope] = useState<Scope>("filtered");
   const [columns, setColumns] = useState<ConventionExportColumnKey[] | null>(null);
   const { toast } = useToast();
   const cols = useGetConventionExportColumns({
@@ -56,14 +49,11 @@ export function ExportConventionsButton({
     });
   };
 
-  const selectedCount = selectedIds.length;
-  const scopeInvalid = scope === "selected" && selectedCount === 0;
-  const canExport = !loading && !cols.isLoading && !cols.isError && chosen.length > 0 && !scopeInvalid;
+  const canExport = !loading && !cols.isLoading && !cols.isError && chosen.length > 0;
 
   const handleOpenChange = (next: boolean) => {
     if (loading) return;
     if (next) {
-      setScope("filtered");
       if (cols.data) setColumns(cols.data.map((c) => c.key));
       else setColumns(null);
     }
@@ -74,14 +64,7 @@ export function ExportConventionsButton({
     if (!canExport) return;
     setLoading(true);
     try {
-      const body: ConventionExportInput = scope === "selected"
-        ? {
-            scope,
-            columns: chosen,
-            ids: selectedIds,
-            filters: { tri: filters.tri, ordre: filters.ordre },
-          }
-        : { scope, columns: chosen, filters };
+      const body = { columns: chosen, filters };
       const response = await fetch(buildExportUrl(), {
         method: "POST",
         credentials: "include",
@@ -121,39 +104,19 @@ export function ExportConventionsButton({
         <Button type="button" variant="outline" data-testid="button-export-open">
           <Download className="mr-2 w-4 h-4" />
           Exporter
-          {selectedCount > 0 && (
-            <span className="ml-2 rounded-full bg-primary/10 text-primary text-xs px-2 py-0.5 tabular-nums">{fmt(selectedCount)}</span>
-          )}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-2xl max-h-[90dvh] flex flex-col gap-4">
         <DialogHeader>
           <DialogTitle>Export Excel (.xlsx)</DialogTitle>
-          <DialogDescription>Choisissez les conventions puis les colonnes à inclure dans le fichier.</DialogDescription>
+          <DialogDescription>Choisissez les colonnes à inclure parmi les résultats filtrés.</DialogDescription>
         </DialogHeader>
 
         <fieldset className="space-y-2" disabled={loading}>
-          <legend className="text-sm font-semibold mb-2">Conventions à exporter</legend>
-          <RadioGroup value={scope} onValueChange={(v) => setScope(v as Scope)} className="grid sm:grid-cols-2 gap-2">
-            <Label htmlFor="scope-filtered" className="flex items-start gap-3 rounded-lg border p-3 cursor-pointer has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/60">
-              <RadioGroupItem id="scope-filtered" value="filtered" className="mt-0.5" data-testid="radio-scope-filtered" />
-              <span>
-                <span className="block font-medium">Tous les résultats filtrés</span>
-                <span className="block text-xs text-muted-foreground font-normal mt-0.5" data-testid="text-filtered-count">
-                  {filteredTotal === undefined ? "Total en cours de calcul" : `${fmt(filteredTotal)} convention${filteredTotal > 1 ? "s" : ""}, toutes pages confondues`}
-                </span>
-              </span>
-            </Label>
-            <Label htmlFor="scope-selected" className={`flex items-start gap-3 rounded-lg border p-3 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/60 ${selectedCount === 0 ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}>
-              <RadioGroupItem id="scope-selected" value="selected" disabled={selectedCount === 0} className="mt-0.5" data-testid="radio-scope-selected" />
-              <span>
-                <span className="block font-medium">Lignes cochées uniquement</span>
-                <span className="block text-xs text-muted-foreground font-normal mt-0.5" data-testid="text-selected-count">
-                  {selectedCount === 0 ? "Aucune ligne cochée dans la liste" : `${fmt(selectedCount)} convention${selectedCount > 1 ? "s" : ""} cochée${selectedCount > 1 ? "s" : ""}, indépendamment des filtres`}
-                </span>
-              </span>
-            </Label>
-          </RadioGroup>
+          <legend className="text-sm font-semibold">Périmètre</legend>
+          <p className="text-sm text-muted-foreground" data-testid="text-filtered-count">
+            {filteredTotal === undefined ? "Total en cours de calcul" : `${fmt(filteredTotal)} convention${filteredTotal > 1 ? "s" : ""} selon les filtres actifs, toutes pages confondues`}
+          </p>
         </fieldset>
 
         <fieldset className="flex min-w-0 flex-col min-h-0 flex-1" disabled={loading}>
