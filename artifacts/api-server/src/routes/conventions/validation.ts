@@ -195,6 +195,7 @@ export function isProjectOwnerValueValid(
 }
 
 export interface ConventionReferenceValues {
+  initiateur?: string | null;
   maitriseOuvrage?: string[] | null;
   maitriseOuvrageDeleguee?: string[] | null;
   partenaires?: string[] | null;
@@ -204,6 +205,7 @@ export interface ConventionReferenceValues {
 }
 
 export interface ConventionReferenceHistory {
+  initiateur?: string | null;
   maitriseOuvrage?: string[];
   maitriseOuvrageDeleguee?: string[];
   partenaires?: string[];
@@ -219,6 +221,7 @@ export function areConventionReferencesValid(
   history: ConventionReferenceHistory = {},
 ): boolean {
   return (
+    isProjectOwnerValueValid(values.initiateur, reference, history.initiateur) &&
     isValidProjectOwnerList(values.maitriseOuvrage, reference, history.maitriseOuvrage) &&
     isValidProjectOwnerList(values.maitriseOuvrageDeleguee, reference, history.maitriseOuvrageDeleguee) &&
     isValidProjectOwnerList(values.partenaires, reference, history.partenaires) &&

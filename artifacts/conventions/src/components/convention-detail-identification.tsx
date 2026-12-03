@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { RattachementSelect, ServiceSelect } from "@/components/organisation-selects";
 import { estCommune, estProvincePrefecture, MaitriseOuvrageSelect } from "@/components/maitrise-ouvrage-select";
-import { INITIATEUR_OPTIONS, STATUT_CONVENTION_INITIAL_OPTIONS, STATUT_CONVENTION_RETIREE } from "@/lib/convention-options";
+import { STATUT_CONVENTION_INITIAL_OPTIONS, STATUT_CONVENTION_RETIREE } from "@/lib/convention-options";
 import type { ReferenceData } from "@/hooks/use-reference-data";
 import type { ConventionDetailInput, ConventionDetailValues } from "@/lib/convention-detail-schema";
 import { Info } from "lucide-react";
@@ -124,13 +124,13 @@ export function ConventionDetailIdentification({
           <FormField control={form.control} name="initiateur" render={({ field }) => (
             <FormItem>
               <FormLabel>Initiateur</FormLabel>
-              <Select value={field.value || ""} onValueChange={field.onChange}>
-                <FormControl><SelectTrigger><SelectValue placeholder="Choisir un initiateur" /></SelectTrigger></FormControl>
-                <SelectContent>
-                  {field.value && !INITIATEUR_OPTIONS.includes(field.value as typeof INITIATEUR_OPTIONS[number]) && <SelectItem value={field.value}>{field.value} (historique)</SelectItem>}
-                  {INITIATEUR_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <MaitriseOuvrageSelect
+                label="initiateur"
+                intitule="un initiateur"
+                multiple={false}
+                value={field.value}
+                onChange={field.onChange}
+              />
             </FormItem>
           )} />
           <FormField control={form.control} name="secteur" render={({ field }) => (
