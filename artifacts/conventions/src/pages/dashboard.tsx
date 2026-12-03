@@ -112,7 +112,7 @@ export default function Dashboard() {
   const totalConventions = resume?.total ?? 0;
 
   return (
-    <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="font-mona-sans-preview space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex flex-col gap-2">
         <div className="text-muted-foreground text-lg">
