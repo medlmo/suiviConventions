@@ -78,6 +78,15 @@ Quelques invariants importants :
   et `periode` dans l’URL. La classification des étapes est partagée en SQL
   entre les compteurs et la liste, y compris pour les statuts historiques.
   L’export conserve ces filtres et les droits de consultation restent appliqués.
+- L’export Excel à la carte utilise un POST JSON pour éviter les URL trop
+  longues des sélections. L’agent choisit les résultats filtrés ou les lignes
+  cochées puis les colonnes disponibles via `/api/conventions/export/columns`.
+  Les cases sont conservées entre pages et vidées au changement de filtre ou
+  de compte. Le serveur applique toujours les droits courants ; si une ligne
+  sélectionnée est devenue inaccessible, il refuse tout le fichier avec un
+  conflit, sans indiquer si le dossier existe hors périmètre. Les clés de colonnes
+  sont validées contre une liste autorisée, jamais interprétées comme du SQL.
+  L’ancien GET reste compatible et conserve toutes les colonnes.
 - Les montants sont validés avant l’écriture et les contraintes SQL protègent
   également les invariants financiers.
 - Les écritures de conventions et les opérations qui vérifient leurs références

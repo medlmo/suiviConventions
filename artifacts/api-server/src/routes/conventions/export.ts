@@ -1,18 +1,25 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { finished, pipeline } from "node:stream/promises";
-import { asc, sql } from "drizzle-orm";
+import { asc, inArray, sql } from "drizzle-orm";
 import { db, conventionsTable, type SuiviFinancier } from "@workspace/db";
-import { ListConventionsQueryParams } from "@workspace/api-zod";
+import {
+  ExportConventionsExcelBody,
+  GetConventionExportColumnsResponse,
+  ListConventionsQueryParams,
+} from "@workspace/api-zod";
 import { buildVisibleConventionConditions } from "../../lib/convention-access";
 import { conventionColumns, toApiConvention } from "../../lib/conventions-mapper";
-import { EXPORT_MAX_ROWS, ExportExcelError, generateConventionsExcel } from "../../lib/conventions-excel";
+import {
+  EXPORT_MAX_ROWS, ExportExcelError, generateConventionsExcel, conventionExportColumns,
+} from "../../lib/conventions-excel";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData } from "../../lib/reference-data";
 import { buildConventionFilters, buildConventionSort } from "./requetes";
+import { assertValidApiResponse } from "./commun";
 
 const router: IRouter = Router();
 const BATCH_SIZE = 50;
@@ -28,10 +35,32 @@ const projectionExport = {
   avancementPhysiqueHistorique: sql<[]>`'[]'::jsonb`,
 };
 
-/** Téléchargement hors codegen, avec les mêmes filtres et droits que la liste. */
-router.get("/conventions/export", async (req, res): Promise<void> => {
+router.get("/conventions/export/columns", (_req, res): void => {
+  res.json(assertValidApiResponse(GetConventionExportColumnsResponse, conventionExportColumns));
+});
+
+/** Conserve l'ancien GET ; le POST évite les URL trop longues pour les sélections. */
+async function exportConventions(req: Request, res: Response): Promise<void> {
+  const body = req.method === "POST"
+    ? ExportConventionsExcelBody.strict().safeParse(req.body)
+    : undefined;
+  if (body && !body.success) {
+    res.status(400).json({ error: "Paramètres d'export invalides." });
+    return;
+  }
+  const options = body?.success ? body.data : undefined;
+  if (options && (
+    new Set(options.columns).size !== options.columns.length ||
+    (options.scope === "selected" && !options.ids?.length) ||
+    (options.scope === "filtered" && options.ids !== undefined) ||
+    (options.ids && new Set(options.ids).size !== options.ids.length)
+  )) {
+    res.status(400).json({ error: "Choisissez des colonnes sans doublon et une sélection valide." });
+    return;
+  }
+  const selectedIds = options?.scope === "selected" ? options.ids : undefined;
   const partenaires = req.query.partenaires;
-  const query = ListConventionsQueryParams.safeParse({
+  const query = ListConventionsQueryParams.safeParse(options ? options.filters ?? {} : {
     ...req.query,
     partenaires: partenaires === undefined ? undefined : Array.isArray(partenaires) ? partenaires : [partenaires],
   });
@@ -54,7 +83,8 @@ router.get("/conventions/export", async (req, res): Promise<void> => {
   try {
     const { tri = "urgence", ordre = "asc", ...filtres } = query.data;
     const reference = await loadReferenceData();
-    const where = buildVisibleConventionConditions(req.user!, reference, buildConventionFilters(filtres));
+    const where = buildVisibleConventionConditions(req.user!, reference,
+      selectedIds ? inArray(conventionsTable.id, selectedIds) : buildConventionFilters(filtres));
     directory = await mkdtemp(join(tmpdir(), "conventions-export-"));
     const path = join(directory, "conventions.xlsx");
     // L'instantané empêche doublons/omissions lors d'éditions pendant l'export.
@@ -64,6 +94,10 @@ router.get("/conventions/export", async (req, res): Promise<void> => {
         .where(where).limit(EXPORT_MAX_ROWS + 1);
       if (ids.length > EXPORT_MAX_ROWS) {
         throw new ExportExcelError("L'export est limité à 5 000 conventions. Précisez les filtres puis réessayez.");
+      }
+      if (selectedIds && ids.length !== selectedIds.length) {
+        // Ne pas révéler si un identifiant inexploitable existe hors périmètre.
+        throw new ExportExcelError("Certains dossiers sélectionnés ne sont plus disponibles. Actualisez la liste et refaites votre sélection.", 409);
       }
       async function* chargerLots() {
         for (let offset = 0; offset < ids.length; offset += BATCH_SIZE) {
@@ -79,7 +113,7 @@ router.get("/conventions/export", async (req, res): Promise<void> => {
       let diskError: Error | undefined;
       output.on("error", error => { diskError = error; });
       try {
-        await generateConventionsExcel(chargerLots, output, controller.signal);
+        await generateConventionsExcel(chargerLots, output, controller.signal, options?.columns);
         if (diskError) throw diskError;
       } finally {
         output.destroy();
@@ -122,6 +156,9 @@ router.get("/conventions/export", async (req, res): Promise<void> => {
     }
     exportEnCours = false;
   }
-});
+}
+
+router.get("/conventions/export", exportConventions);
+router.post("/conventions/export", exportConventions);
 
 export default router;

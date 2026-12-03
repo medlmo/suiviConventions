@@ -663,6 +663,128 @@ export interface SyntheseConventions {
   contributionRegionTotale: number;
 }
 
+export type ConventionExportColumnKey = typeof ConventionExportColumnKey[keyof typeof ConventionExportColumnKey];
+
+
+export const ConventionExportColumnKey = {
+  nomConvention: 'nomConvention',
+  objetConventionFr: 'objetConventionFr',
+  rattachement: 'rattachement',
+  responsableProjet: 'responsableProjet',
+  statutConvention: 'statutConvention',
+  typeSession: 'typeSession',
+  session: 'session',
+  dateVisa: 'dateVisa',
+  decision: 'decision',
+  competence: 'competence',
+  nature: 'nature',
+  initiateur: 'initiateur',
+  secteur: 'secteur',
+  enveloppeBudgetaire: 'enveloppeBudgetaire',
+  contributionRegion: 'contributionRegion',
+  natureFonds: 'natureFonds',
+  porteurProjet: 'porteurProjet',
+  maitriseOuvrage: 'maitriseOuvrage',
+  maitriseOuvrageDeleguee: 'maitriseOuvrageDeleguee',
+  partenaires: 'partenaires',
+  provincesPrefectures: 'provincesPrefectures',
+  communes: 'communes',
+  presidenceComite: 'presidenceComite',
+  membresComite: 'membresComite',
+  frequenceReunions: 'frequenceReunions',
+  dernierComite: 'dernierComite',
+  dernierComiteNote: 'dernierComiteNote',
+  prochainComite: 'prochainComite',
+  prochaineEcheance: 'prochaineEcheance',
+  prochaineEcheanceNote: 'prochaineEcheanceNote',
+  alerte: 'alerte',
+  action: 'action',
+  joursRestants: 'joursRestants',
+  commentaires: 'commentaires',
+} as const;
+
+export interface ConventionExportColumn {
+  key: ConventionExportColumnKey;
+  label: string;
+}
+
+export type ConventionExportFiltersEtape = typeof ConventionExportFiltersEtape[keyof typeof ConventionExportFiltersEtape];
+
+
+export const ConventionExportFiltersEtape = {
+  visees: 'visees',
+  enCoursDeVisa: 'enCoursDeVisa',
+  enCoursDeSignature: 'enCoursDeSignature',
+} as const;
+
+export type ConventionExportFiltersPeriode = typeof ConventionExportFiltersPeriode[keyof typeof ConventionExportFiltersPeriode];
+
+
+export const ConventionExportFiltersPeriode = {
+  avant2021: 'avant2021',
+  de2021A2026: 'de2021A2026',
+} as const;
+
+export type ConventionExportFiltersTri = typeof ConventionExportFiltersTri[keyof typeof ConventionExportFiltersTri];
+
+
+export const ConventionExportFiltersTri = {
+  urgence: 'urgence',
+  nomConvention: 'nomConvention',
+  prochaineEcheance: 'prochaineEcheance',
+  dernierComite: 'dernierComite',
+  responsableProjet: 'responsableProjet',
+  statutConvention: 'statutConvention',
+} as const;
+
+export type ConventionExportFiltersOrdre = typeof ConventionExportFiltersOrdre[keyof typeof ConventionExportFiltersOrdre];
+
+
+export const ConventionExportFiltersOrdre = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
+
+export interface ConventionExportFilters {
+  q?: string;
+  partenaires?: string[];
+  alerte?: NiveauAlerte;
+  statutConvention?: string;
+  etape?: ConventionExportFiltersEtape;
+  periode?: ConventionExportFiltersPeriode;
+  rattachement?: string;
+  responsableProjet?: string;
+  nature?: string;
+  natureFonds?: string;
+  decision?: string;
+  tri?: ConventionExportFiltersTri;
+  ordre?: ConventionExportFiltersOrdre;
+}
+
+export type ConventionExportInputScope = typeof ConventionExportInputScope[keyof typeof ConventionExportInputScope];
+
+
+export const ConventionExportInputScope = {
+  filtered: 'filtered',
+  selected: 'selected',
+} as const;
+
+export interface ConventionExportInput {
+  scope: ConventionExportInputScope;
+  /**
+     * @minItems 1
+     * @maxItems 34
+     */
+  columns: ConventionExportColumnKey[];
+  /**
+     * @minItems 1
+     * @maxItems 5000
+     * @items.minimum 1
+     */
+  ids?: number[];
+  filters?: ConventionExportFilters;
+}
+
 export interface SyntheseParSession {
   total: number;
   montantGlobal: number;

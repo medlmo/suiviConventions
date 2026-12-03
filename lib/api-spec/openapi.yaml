@@ -504,6 +504,47 @@ paths:
         "403":
           description: Administrateur requis
 
+  /conventions/export/columns:
+    get:
+      operationId: getConventionExportColumns
+      tags: [conventions]
+      summary: Colonnes disponibles pour l’export Excel
+      responses:
+        "200":
+          description: Colonnes dans l’ordre du classeur par défaut
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ConventionExportColumn" }
+        "401": { description: Authentification requise }
+
+  /conventions/export:
+    post:
+      operationId: exportConventionsExcel
+      tags: [conventions]
+      summary: Export Excel des résultats filtrés ou des conventions sélectionnées
+      description: >
+        Conserve les droits de consultation. Une sélection devenue inaccessible
+        ou supprimée est refusée sans export partiel. Limite de 5 000 lignes.
+        L’ancien export GET reste disponible avec les filtres de liste.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConventionExportInput" }
+      responses:
+        "200":
+          description: Classeur Excel
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema: { type: string, format: binary }
+        "400": { description: Paramètres invalides }
+        "401": { description: Authentification requise }
+        "409": { description: Sélection devenue indisponible }
+        "413": { description: Limite de ressources dépassée }
+        "429": { description: Un export est déjà en cours }
+
   /conventions:
     get:
       operationId: listConventions
@@ -1257,6 +1298,91 @@ components:
           type: number
         contributionRegionTotale:
           type: number
+
+    ConventionExportColumnKey:
+      type: string
+      enum:
+        - nomConvention
+        - objetConventionFr
+        - rattachement
+        - responsableProjet
+        - statutConvention
+        - typeSession
+        - session
+        - dateVisa
+        - decision
+        - competence
+        - nature
+        - initiateur
+        - secteur
+        - enveloppeBudgetaire
+        - contributionRegion
+        - natureFonds
+        - porteurProjet
+        - maitriseOuvrage
+        - maitriseOuvrageDeleguee
+        - partenaires
+        - provincesPrefectures
+        - communes
+        - presidenceComite
+        - membresComite
+        - frequenceReunions
+        - dernierComite
+        - dernierComiteNote
+        - prochainComite
+        - prochaineEcheance
+        - prochaineEcheanceNote
+        - alerte
+        - action
+        - joursRestants
+        - commentaires
+
+    ConventionExportColumn:
+      type: object
+      required: [key, label]
+      properties:
+        key: { $ref: "#/components/schemas/ConventionExportColumnKey" }
+        label: { type: string }
+
+    ConventionExportFilters:
+      type: object
+      properties:
+        q: { type: string }
+        partenaires:
+          type: array
+          items: { type: string }
+        alerte: { $ref: "#/components/schemas/NiveauAlerte" }
+        statutConvention: { type: string }
+        etape: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature] }
+        periode: { type: string, enum: [avant2021, de2021A2026] }
+        rattachement: { type: string }
+        responsableProjet: { type: string }
+        nature: { type: string }
+        natureFonds: { type: string }
+        decision: { type: string }
+        tri:
+          type: string
+          enum: [urgence, nomConvention, prochaineEcheance, dernierComite, responsableProjet, statutConvention]
+        ordre: { type: string, enum: [asc, desc] }
+
+    ConventionExportInput:
+      type: object
+      required: [scope, columns]
+      properties:
+        scope: { type: string, enum: [filtered, selected] }
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 34
+          uniqueItems: true
+          items: { $ref: "#/components/schemas/ConventionExportColumnKey" }
+        ids:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          uniqueItems: true
+          items: { type: integer, minimum: 1 }
+        filters: { $ref: "#/components/schemas/ConventionExportFilters" }
 
     SyntheseParSession:
       type: object

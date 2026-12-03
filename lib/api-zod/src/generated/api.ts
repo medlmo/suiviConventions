@@ -568,6 +568,51 @@ export const GetAdminMailReminderLogResponse = zod.object({
 
 
 /**
+ * @summary Colonnes disponibles pour l’export Excel
+ */
+export const GetConventionExportColumnsResponseItem = zod.object({
+  "key": zod.enum(['nomConvention', 'objetConventionFr', 'rattachement', 'responsableProjet', 'statutConvention', 'typeSession', 'session', 'dateVisa', 'decision', 'competence', 'nature', 'initiateur', 'secteur', 'enveloppeBudgetaire', 'contributionRegion', 'natureFonds', 'porteurProjet', 'maitriseOuvrage', 'maitriseOuvrageDeleguee', 'partenaires', 'provincesPrefectures', 'communes', 'presidenceComite', 'membresComite', 'frequenceReunions', 'dernierComite', 'dernierComiteNote', 'prochainComite', 'prochaineEcheance', 'prochaineEcheanceNote', 'alerte', 'action', 'joursRestants', 'commentaires']),
+  "label": zod.string()
+})
+export const GetConventionExportColumnsResponse = zod.array(GetConventionExportColumnsResponseItem)
+
+
+/**
+ * Conserve les droits de consultation. Une sélection devenue inaccessible ou supprimée est refusée sans export partiel. Limite de 5 000 lignes. L’ancien export GET reste disponible avec les filtres de liste.
+ * @summary Export Excel des résultats filtrés ou des conventions sélectionnées
+ */
+export const exportConventionsExcelBodyColumnsMax = 34;
+
+
+export const exportConventionsExcelBodyIdsMax = 5000;
+
+
+
+export const ExportConventionsExcelBody = zod.object({
+  "scope": zod.enum(['filtered', 'selected']),
+  "columns": zod.array(zod.enum(['nomConvention', 'objetConventionFr', 'rattachement', 'responsableProjet', 'statutConvention', 'typeSession', 'session', 'dateVisa', 'decision', 'competence', 'nature', 'initiateur', 'secteur', 'enveloppeBudgetaire', 'contributionRegion', 'natureFonds', 'porteurProjet', 'maitriseOuvrage', 'maitriseOuvrageDeleguee', 'partenaires', 'provincesPrefectures', 'communes', 'presidenceComite', 'membresComite', 'frequenceReunions', 'dernierComite', 'dernierComiteNote', 'prochainComite', 'prochaineEcheance', 'prochaineEcheanceNote', 'alerte', 'action', 'joursRestants', 'commentaires'])).min(1).max(exportConventionsExcelBodyColumnsMax),
+  "ids": zod.array(zod.int().min(1)).min(1).max(exportConventionsExcelBodyIdsMax).optional(),
+  "filters": zod.object({
+  "q": zod.string().optional(),
+  "partenaires": zod.array(zod.string()).optional(),
+  "alerte": zod.enum(['EN_RETARD', 'A_DECLENCHER', 'A_PREPARER', 'TENU', 'A_JOUR', 'A_SURVEILLER', 'A_QUALIFIER']).optional().describe('Niveau d\'alerte recalculé par rapport à la date du jour.\nEN_RETARD : échéance dépassée (libellé affiché : « Hors échéance »).\nA_DECLENCHER : échéance dans 0 à 30 jours (libellé affiché : « À tenir entre 0 et 30 jours »).\nA_PREPARER : échéance dans 31 à 60 jours (libellé affiché : « À tenir entre 31 et 60 jours »).\nTENU : dernière échéance respectée d\'après l\'historique avant/après de la date du comité.\nA_JOUR : échéance au-delà de 60 jours sans preuve historique d\'une échéance respectée (libellé affiché : « Sans échéance prioritaire »); non compté dans les indicateurs du dashboard.\nA_SURVEILLER : pas d\'échéance, fréquence conditionnelle (libellé affiché : « Fréquence conditionnelle »).\nA_QUALIFIER : pas d\'échéance, donnée manquante (libellé affiché : « Échéance non renseignée »).\n'),
+  "statutConvention": zod.string().optional(),
+  "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature']).optional(),
+  "periode": zod.enum(['avant2021', 'de2021A2026']).optional(),
+  "rattachement": zod.string().optional(),
+  "responsableProjet": zod.string().optional(),
+  "nature": zod.string().optional(),
+  "natureFonds": zod.string().optional(),
+  "decision": zod.string().optional(),
+  "tri": zod.enum(['urgence', 'nomConvention', 'prochaineEcheance', 'dernierComite', 'responsableProjet', 'statutConvention']).optional(),
+  "ordre": zod.enum(['asc', 'desc']).optional()
+}).optional()
+})
+
+export const ExportConventionsExcelResponse = zod.unknown()
+
+
+/**
  * @summary Liste paginée et filtrée des conventions
  */
 export const listConventionsQueryPageDefault = 1;
