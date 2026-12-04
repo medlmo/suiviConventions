@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { organisation as organisationHistorique } from "@workspace/organisation";
 import { DEFAULT_SECTEURS } from "./secteur-options";
+import { ajouterRattachementsHcp } from "./hcp-territories";
 import {
   buildReferenceData, isKnownDirectorate, isKnownProjectOwner, type ReferenceData,
 } from "./reference-data-domain";
@@ -121,7 +122,9 @@ export async function loadReferenceDataFrom(executor: ReferenceExecutor): Promis
   const divisions = await executor.select().from(divisionsTable).orderBy(asc(divisionsTable.id));
   const services = await executor.select().from(servicesTable).orderBy(asc(servicesTable.id));
   const servicesDgs = await executor.select().from(servicesDgsTable).orderBy(asc(servicesDgsTable.id));
-  const maitrisesOuvrage = await executor.select().from(maitrisesOuvrageTable).orderBy(asc(maitrisesOuvrageTable.id));
+  const maitrisesOuvrage = ajouterRattachementsHcp(
+    await executor.select().from(maitrisesOuvrageTable).orderBy(asc(maitrisesOuvrageTable.id)),
+  );
   const secteurs = await executor.select().from(secteursTable).orderBy(asc(secteursTable.id));
   return buildReferenceData({ directions, divisions, services, servicesDgs, maitrisesOuvrage, secteurs });
 }

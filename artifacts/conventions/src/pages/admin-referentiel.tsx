@@ -141,7 +141,7 @@ export default function AdminReferentiel() {
         </CardContent>
       </Card> : activeSection === "maitrises-ouvrage" ? <Card className="overflow-hidden shadow-sm">
         <div className="p-5 border-b bg-muted/30 space-y-4">
-          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2><p className="text-sm text-muted-foreground">Recherchez par nom pour retrouver rapidement une entrée. Pour les communes, définissez aussi leur province ou préfecture de rattachement.</p></div>
+          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2><p className="text-sm text-muted-foreground">Recherchez par nom pour retrouver rapidement une entrée. Les rattachements territoriaux sont calculés automatiquement depuis le HCP (RGPH 2024) ; ne les modifiez qu’en cas de correction nécessaire.</p></div>
           <div className="relative max-w-lg">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -170,7 +170,7 @@ export default function AdminReferentiel() {
             {estCommune(item.nom) && <div className="grid gap-2 px-4 pb-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
               <span className="hidden sm:block" />
               <div className="max-w-xl space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground" htmlFor={`territory-parent-${item.id}`}>Province / préfecture de rattachement</label>
+                <label className="text-xs font-medium text-muted-foreground" htmlFor={`territory-parent-${item.id}`}>Rattachement HCP (modifiable si nécessaire)</label>
                 <Select
                   value={item.provincePrefectureId == null ? "none" : String(item.provincePrefectureId)}
                   onValueChange={value => {
@@ -179,7 +179,7 @@ export default function AdminReferentiel() {
                       kind: "maitrises-ouvrage",
                       id: item.id,
                       nom: item.nom,
-                      provincePrefectureId: value === "none" ? null : Number(value),
+                      provincePrefectureId: value === "hcp" ? null : Number(value),
                     }, {
                       onError: cause => setTerritoryError(errorMessage(cause)),
                       onSuccess: () => setTerritoryError(""),
@@ -191,7 +191,7 @@ export default function AdminReferentiel() {
                     <SelectValue placeholder="Choisir une province ou préfecture" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="none">Aucun rattachement</SelectItem>
+                    <SelectItem value="hcp">Utiliser le rattachement HCP par défaut</SelectItem>
                     {provincesPrefectures.map(province => (
                       <SelectItem key={province.id} value={String(province.id)}>{province.nom}</SelectItem>
                     ))}
