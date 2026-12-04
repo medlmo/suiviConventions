@@ -7,11 +7,12 @@
  */
 import type { ReferenceDirection } from './referenceDirection';
 import type { ReferenceService } from './referenceService';
+import type { ReferenceTerritory } from './referenceTerritory';
 
 export interface ReferenceData {
   organisation: ReferenceDirection[];
   /** Services directement rattachés à la Direction Générale des Services, sans direction ni division intermédiaire. */
   servicesDgs: ReferenceService[];
-  maitrisesOuvrage: ReferenceService[];
+  maitrisesOuvrage: ReferenceTerritory[];
   secteurs: ReferenceService[];
 }

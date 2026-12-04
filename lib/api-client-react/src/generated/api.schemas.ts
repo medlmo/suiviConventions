@@ -886,11 +886,21 @@ export interface ReferenceDirection {
   divisions: ReferenceDivision[];
 }
 
+export interface ReferenceTerritory {
+  id: number;
+  nom: string;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  provincePrefectureId: number | null;
+}
+
 export interface ReferenceData {
   organisation: ReferenceDirection[];
   /** Services directement rattachés à la Direction Générale des Services, sans direction ni division intermédiaire. */
   servicesDgs: ReferenceService[];
-  maitrisesOuvrage: ReferenceService[];
+  maitrisesOuvrage: ReferenceTerritory[];
   secteurs: ReferenceService[];
 }
 
@@ -912,7 +922,13 @@ export interface ReferenceDataRename {
      * @minLength 1
      * @maxLength 255
      */
-  nom: string;
+  nom?: string;
+  /**
+     * Identifiant de la province/préfecture parente d'une commune, ou null pour retirer son rattachement.
+     * @minimum 1
+     * @nullable
+     */
+  provincePrefectureId?: number | null;
 }
 
 export type Role = typeof Role[keyof typeof Role];

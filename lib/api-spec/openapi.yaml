@@ -1573,7 +1573,7 @@ components:
           items: { $ref: "#/components/schemas/ReferenceService" }
         maitrisesOuvrage:
           type: array
-          items: { $ref: "#/components/schemas/ReferenceService" }
+          items: { $ref: "#/components/schemas/ReferenceTerritory" }
         secteurs:
           type: array
           items: { $ref: "#/components/schemas/ReferenceService" }
@@ -1588,9 +1588,19 @@ components:
           description: ID de direction pour une division ou de division pour un service; interdit pour les directions, services-dgs et maîtrises d'ouvrage.
     ReferenceDataRename:
       type: object
-      required: [nom]
       properties:
         nom: { type: string, minLength: 1, maxLength: 255 }
+        provincePrefectureId:
+          type: [integer, "null"]
+          minimum: 1
+          description: Identifiant de la province/préfecture parente d'une commune, ou null pour retirer son rattachement.
+    ReferenceTerritory:
+      type: object
+      required: [id, nom, provincePrefectureId]
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        provincePrefectureId: { type: [integer, "null"], minimum: 1 }
 
     Role:
       type: string

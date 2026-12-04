@@ -55,6 +55,7 @@ export function ConventionCreateIdentityFields({
   rattachementChoisi?: string | null;
   reference: ReferenceData | undefined;
 }) {
+  const provincesPrefectures = form.watch("provincesPrefectures") ?? [];
   return (
     <Card className="shadow-sm">
       <CardHeader className="bg-muted/30 pb-4">
@@ -170,7 +171,7 @@ export function ConventionCreateIdentityFields({
           <FormField control={form.control} name="communes" render={({ field }) => (
             <FormItem>
               <FormLabel>Commune(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-communes" intitule="communes" filtrerOptions={estCommune} permettreToutSelectionner value={field.value} onChange={field.onChange} />
+              <MaitriseOuvrageSelect label="localisation-communes" intitule="communes" filtrerOptions={estCommune} permettreToutSelectionner territoiresParents={provincesPrefectures} value={field.value} onChange={field.onChange} />
             </FormItem>
           )} />
         </div>

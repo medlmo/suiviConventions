@@ -4,7 +4,7 @@ export interface ReferenceData {
     direction: string;
     divisions: { id: number; nom: string; services: { id: number; nom: string }[] }[];
   }[];
-  maitrisesOuvrage: { id: number; nom: string }[];
+  maitrisesOuvrage: { id: number; nom: string; provincePrefectureId: number | null }[];
   servicesDgs: { id: number; nom: string }[];
   secteurs: { id: number; nom: string }[];
 }
@@ -14,7 +14,7 @@ export type ReferenceDataRows = {
   divisions: { id: number; directionId: number; nom: string }[];
   services: { id: number; divisionId: number; nom: string }[];
   servicesDgs: { id: number; nom: string }[];
-  maitrisesOuvrage: { id: number; nom: string }[];
+  maitrisesOuvrage: { id: number; nom: string; provincePrefectureId: number | null }[];
   secteurs: { id: number; nom: string }[];
 };
 
@@ -31,7 +31,11 @@ export function buildReferenceData(rows: ReferenceDataRows): ReferenceData {
           .map(({ id, nom }) => ({ id, nom })),
       })),
     })),
-    maitrisesOuvrage: maitrisesOuvrage.map(({ id, nom }) => ({ id, nom })),
+    maitrisesOuvrage: maitrisesOuvrage.map(({ id, nom, provincePrefectureId }) => ({
+      id,
+      nom,
+      provincePrefectureId,
+    })),
     servicesDgs: servicesDgs.map(({ id, nom }) => ({ id, nom })),
     secteurs: secteurs.map(({ id, nom }) => ({ id, nom })),
   };

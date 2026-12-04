@@ -304,6 +304,9 @@ export const CreateUserResponse = zod.object({
 /**
  * @summary Référentiel courant de l'organigramme et des maîtrises d'ouvrage
  */
+
+
+
 export const GetReferenceDataResponse = zod.object({
   "organisation": zod.array(zod.object({
   "id": zod.int(),
@@ -323,7 +326,8 @@ export const GetReferenceDataResponse = zod.object({
 })).describe('Services directement rattachés à la Direction Générale des Services, sans direction ni division intermédiaire.'),
   "maitrisesOuvrage": zod.array(zod.object({
   "id": zod.int(),
-  "nom": zod.string()
+  "nom": zod.string(),
+  "provincePrefectureId": zod.int().min(1).nullable()
 })),
   "secteurs": zod.array(zod.object({
   "id": zod.int(),
@@ -349,6 +353,9 @@ export const CreateReferenceDataEntryBody = zod.object({
   "parentId": zod.int().min(1).optional().describe('ID de direction pour une division ou de division pour un service; interdit pour les directions, services-dgs et maîtrises d\'ouvrage.')
 })
 
+
+
+
 export const CreateReferenceDataEntryResponse = zod.object({
   "organisation": zod.array(zod.object({
   "id": zod.int(),
@@ -368,7 +375,8 @@ export const CreateReferenceDataEntryResponse = zod.object({
 })).describe('Services directement rattachés à la Direction Générale des Services, sans direction ni division intermédiaire.'),
   "maitrisesOuvrage": zod.array(zod.object({
   "id": zod.int(),
-  "nom": zod.string()
+  "nom": zod.string(),
+  "provincePrefectureId": zod.int().min(1).nullable()
 })),
   "secteurs": zod.array(zod.object({
   "id": zod.int(),
@@ -392,9 +400,14 @@ export const renameReferenceDataEntryBodyNomMax = 255;
 
 
 
+
 export const RenameReferenceDataEntryBody = zod.object({
-  "nom": zod.string().min(1).max(renameReferenceDataEntryBodyNomMax)
+  "nom": zod.string().min(1).max(renameReferenceDataEntryBodyNomMax).optional(),
+  "provincePrefectureId": zod.int().min(1).nullish().describe('Identifiant de la province/préfecture parente d\'une commune, ou null pour retirer son rattachement.')
 })
+
+
+
 
 export const RenameReferenceDataEntryResponse = zod.object({
   "organisation": zod.array(zod.object({
@@ -415,7 +428,8 @@ export const RenameReferenceDataEntryResponse = zod.object({
 })).describe('Services directement rattachés à la Direction Générale des Services, sans direction ni division intermédiaire.'),
   "maitrisesOuvrage": zod.array(zod.object({
   "id": zod.int(),
-  "nom": zod.string()
+  "nom": zod.string(),
+  "provincePrefectureId": zod.int().min(1).nullable()
 })),
   "secteurs": zod.array(zod.object({
   "id": zod.int(),

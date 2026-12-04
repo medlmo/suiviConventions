@@ -13,6 +13,7 @@ import { adminRequired } from "../../lib/auth";
 import { loadReferenceData } from "../../lib/reference-data";
 import { postgresErrorCode } from "../../lib/database-errors";
 import { isReferenceDataKind, renameReferenceDataEntry } from "../../lib/reference-data-rename";
+import { isCommuneName, isProvinceOrPrefecture } from "../conventions/validation";
 import {
   CreateReferenceDataEntryBody,
   CreateReferenceDataEntryResponse,
@@ -95,24 +96,60 @@ router.patch("/admin/reference-data/:kind/:id", adminRequired, async (req, res):
   const params = RenameReferenceDataEntryBody.safeParse(req.body);
   const kind = Array.isArray(req.params.kind) ? req.params.kind[0] : req.params.kind;
   const id = idFrom(req.params.id);
+  const body = typeof req.body === "object" && req.body !== null
+    ? req.body as Record<string, unknown>
+    : {};
+  const keys = Object.keys(body);
+  const associationOnly = keys.length === 1 && keys[0] === "provincePrefectureId";
   if (
     !params.success ||
-    Object.keys(req.body as Record<string, unknown>).some((key) => key !== "nom") ||
+    (!associationOnly && (keys.length !== 1 || keys[0] !== "nom")) ||
     !id ||
     typeof kind !== "string" ||
-    !isReferenceDataKind(kind)
+    !isReferenceDataKind(kind) ||
+    (associationOnly && kind !== "maitrises-ouvrage")
   ) {
     res.status(400).json({ error: "Paramètres de référentiel invalides." });
-    return;
-  }
-  const nom = params.data.nom.trim();
-  if (!nom || nom.length > 255) {
-    res.status(400).json({ error: "Le nom doit contenir entre 1 et 255 caractères." });
     return;
   }
 
   await loadReferenceData();
   try {
+    if (associationOnly) {
+      const provincePrefectureId = params.data.provincePrefectureId;
+      const outcome = await db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
+        const [commune] = await tx.select().from(maitrisesOuvrageTable)
+          .where(eq(maitrisesOuvrageTable.id, id)).for("update");
+        if (!commune || !isCommuneName(commune.nom)) return "invalid-commune" as const;
+        if (provincePrefectureId !== null) {
+          if (provincePrefectureId === undefined || provincePrefectureId === id) return "invalid-parent" as const;
+          const [parent] = await tx.select().from(maitrisesOuvrageTable)
+            .where(eq(maitrisesOuvrageTable.id, provincePrefectureId));
+          if (!parent || !isProvinceOrPrefecture(parent.nom)) return "invalid-parent" as const;
+        }
+        await tx.update(maitrisesOuvrageTable)
+          .set({ provincePrefectureId })
+          .where(eq(maitrisesOuvrageTable.id, id));
+        return "updated" as const;
+      });
+      if (outcome === "invalid-commune") {
+        res.status(400).json({ error: "Seules les communes peuvent recevoir un rattachement territorial." });
+        return;
+      }
+      if (outcome === "invalid-parent") {
+        res.status(400).json({ error: "La province ou préfecture sélectionnée est invalide." });
+        return;
+      }
+      res.json(RenameReferenceDataEntryResponse.parse(await loadReferenceData()));
+      return;
+    }
+
+    const nom = params.data.nom?.trim() ?? "";
+    if (!nom || nom.length > 255) {
+      res.status(400).json({ error: "Le nom doit contenir entre 1 et 255 caractères." });
+      return;
+    }
     const outcome = await renameReferenceDataEntry(kind, id, nom);
     if (!outcome) {
       res.status(404).json({ error: "Entrée de référentiel introuvable." });

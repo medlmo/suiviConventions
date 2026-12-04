@@ -19,6 +19,7 @@ type Props = {
   intitule?: string;
   filtrerOptions?: (nom: string) => boolean;
   permettreToutSelectionner?: boolean;
+  territoiresParents?: string[];
 };
 
 function normaliserRecherche(valeur: string): string {
@@ -54,6 +55,7 @@ export function MaitriseOuvrageSelect({
   intitule = "maîtrise d’ouvrage",
   filtrerOptions = () => true,
   permettreToutSelectionner = false,
+  territoiresParents,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [recherche, setRecherche] = useState("");
@@ -64,11 +66,19 @@ export function MaitriseOuvrageSelect({
     : (typeof value === "string" && value ? [value] : []);
   const selectionsTriees = [...selected].sort((a, b) => comparateurAlphabetique.compare(a, b));
   const known = query.data?.maitrisesOuvrage ?? [];
-  const optionsReference = known.filter(item => filtrerOptions(item.nom));
+  const toutesOptionsReference = known.filter(item => filtrerOptions(item.nom));
+  const parentsIds = territoiresParents === undefined
+    ? null
+    : new Set(known
+      .filter(item => territoiresParents.includes(item.nom))
+      .map(item => item.id));
+  const optionsReference = toutesOptionsReference.filter(item =>
+    parentsIds === null || (item.provincePrefectureId != null && parentsIds.has(item.provincePrefectureId))
+  );
   const toutesOptionsSelectionnees =
     optionsReference.length > 0 &&
     optionsReference.every(item => selected.includes(item.nom));
-  const unknown = selected.filter(name => !optionsReference.some(item => item.nom === name));
+  const unknown = selected.filter(name => !toutesOptionsReference.some(item => item.nom === name));
   const terme = normaliserRecherche(recherche.trim());
   const correspond = (nom: string) => !terme || normaliserRecherche(nom).includes(terme);
   const optionsConnues = optionsReference
@@ -101,8 +111,8 @@ export function MaitriseOuvrageSelect({
         if (!nextOpen) setRecherche("");
       }}
     >
-      <PopoverTrigger asChild><Button data-testid={`button-select-${label}`} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={intitule} disabled={query.isPending || query.isError} className="w-full justify-between min-h-10 h-auto text-left font-normal">
-        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : selected[0]) : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
+      <PopoverTrigger asChild><Button data-testid={`button-select-${label}`} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={intitule} disabled={query.isPending || query.isError || (territoiresParents !== undefined && territoiresParents.length === 0)} className="w-full justify-between min-h-10 h-auto text-left font-normal">
+        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : selected[0]) : territoiresParents !== undefined && territoiresParents.length === 0 ? "Choisir d’abord une province/préfecture" : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
       </Button></PopoverTrigger>
       <PopoverContent
         align="start"
@@ -144,7 +154,13 @@ export function MaitriseOuvrageSelect({
         )}
         <div role="listbox" aria-label={intitule} aria-multiselectable={multiple || undefined} className="max-h-64 overflow-y-auto p-1">
           {!optionsReference.length && !unknown.length ? (
-            <p className="p-3 text-sm text-muted-foreground">Aucune option dans le référentiel.</p>
+            <p className="p-3 text-sm text-muted-foreground">
+              {territoiresParents !== undefined && territoiresParents.length === 0
+                ? "Sélectionnez d’abord une province ou préfecture."
+                : territoiresParents !== undefined
+                  ? "Aucune commune n’est rattachée aux territoires sélectionnés dans le référentiel."
+                  : "Aucune option dans le référentiel."}
+            </p>
           ) : (
             <>
               {optionsConnues.map(item => <button type="button" key={item.id} data-testid={`button-mo-${label}-${item.id}`} role={multiple ? "checkbox" : "option"} aria-checked={multiple ? selected.includes(item.nom) : undefined} aria-selected={!multiple ? selected.includes(item.nom) : undefined} onClick={() => toggle(item.nom)} className="w-full text-left flex items-start gap-2 px-3 py-2 rounded-md text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

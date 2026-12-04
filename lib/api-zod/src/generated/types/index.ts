@@ -82,6 +82,7 @@ export * from './referenceDataRename';
 export * from './referenceDirection';
 export * from './referenceDivision';
 export * from './referenceService';
+export * from './referenceTerritory';
 export * from './resumeAlertes';
 export * from './resumeAlertesParStatut';
 export * from './role';

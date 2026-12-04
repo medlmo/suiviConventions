@@ -1,5 +1,6 @@
 import { createInsertSchema } from "drizzle-zod";
 import { index, integer, pgTable, serial, text, uniqueIndex } from "drizzle-orm/pg-core";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { z } from "zod/v4";
 
 export const directionsTable = pgTable(
@@ -49,6 +50,8 @@ export const maitrisesOuvrageTable = pgTable(
   {
     id: serial("id").primaryKey(),
     nom: text("nom").notNull(),
+    provincePrefectureId: integer("province_prefecture_id")
+      .references((): AnyPgColumn => maitrisesOuvrageTable.id),
   },
   (table) => [uniqueIndex("reference_maitrises_ouvrage_nom_uq").on(table.nom)],
 );

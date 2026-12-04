@@ -3,11 +3,13 @@ import { Building2, ChevronLeft, ChevronRight, FolderTree, Layers3, Pencil, Plus
 import { useReferenceData, useReferenceMutation, type ReferenceKind } from "@/hooks/use-reference-data";
 import { errorMessage } from "@/hooks/use-auth";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
+import { estCommune, estProvincePrefecture } from "@/components/maitrise-ouvrage-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 type Draft = { kind: ReferenceKind; id?: number; parentId?: number; nom: string; parentLabel?: string };
 const labels: Record<ReferenceKind, string> = { directions: "direction", divisions: "division", services: "service", "services-dgs": "service directement rattaché à la DGS", "maitrises-ouvrage": "maîtrise d’ouvrage", secteurs: "secteur" };
@@ -34,8 +36,10 @@ export default function AdminReferentiel() {
   const [activeSection, setActiveSection] = useState<"organisation" | "maitrises-ouvrage" | "secteurs">("maitrises-ouvrage");
   const [search, setSearch] = useState("");
   const [sectorSearch, setSectorSearch] = useState("");
+  const [territoryError, setTerritoryError] = useState("");
   const [page, setPage] = useState(1);
   const maitrisesOuvrage = query.data?.maitrisesOuvrage ?? [];
+  const provincesPrefectures = maitrisesOuvrage.filter(item => estProvincePrefecture(item.nom));
   const secteurs = query.data?.secteurs ?? [];
   const filteredSecteurs = useMemo(() => {
     const term = normalizeSearchText(sectorSearch.trim());
@@ -137,7 +141,7 @@ export default function AdminReferentiel() {
         </CardContent>
       </Card> : activeSection === "maitrises-ouvrage" ? <Card className="overflow-hidden shadow-sm">
         <div className="p-5 border-b bg-muted/30 space-y-4">
-          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2><p className="text-sm text-muted-foreground">Recherchez par nom pour retrouver rapidement une entrée.</p></div>
+          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2><p className="text-sm text-muted-foreground">Recherchez par nom pour retrouver rapidement une entrée. Pour les communes, définissez aussi leur province ou préfecture de rattachement.</p></div>
           <div className="relative max-w-lg">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -157,10 +161,45 @@ export default function AdminReferentiel() {
           </p>
         </div>
         {visibleMaitrises.length ? <div className="divide-y">
-          {visibleMaitrises.map((item, index) => <div key={item.id} data-testid={`row-maitrise-${item.id}`} className="grid grid-cols-[32px_minmax(0,1fr)_40px] items-center gap-3 px-4 py-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted font-mono text-[10px] text-muted-foreground">{String((currentPage - 1) * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
-            <span className="min-w-0 text-sm" dir="auto">{item.nom}</span>
-            <Button size="sm" variant="ghost" data-testid={`button-rename-maitrise-${item.id}`} aria-label={`Renommer ${item.nom}`} onClick={() => begin({ kind: "maitrises-ouvrage", id: item.id, nom: item.nom })} className="justify-self-end"><Pencil className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Renommer</span></Button>
+          {visibleMaitrises.map((item, index) => <div key={item.id} data-testid={`row-maitrise-${item.id}`} className="border-b last:border-b-0">
+            <div className="grid grid-cols-[32px_minmax(0,1fr)_40px] items-center gap-3 px-4 py-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
+              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted font-mono text-[10px] text-muted-foreground">{String((currentPage - 1) * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
+              <span className="min-w-0 text-sm" dir="auto">{item.nom}</span>
+              <Button size="sm" variant="ghost" data-testid={`button-rename-maitrise-${item.id}`} aria-label={`Renommer ${item.nom}`} onClick={() => begin({ kind: "maitrises-ouvrage", id: item.id, nom: item.nom })} className="justify-self-end"><Pencil className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Renommer</span></Button>
+            </div>
+            {estCommune(item.nom) && <div className="grid gap-2 px-4 pb-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
+              <span className="hidden sm:block" />
+              <div className="max-w-xl space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground" htmlFor={`territory-parent-${item.id}`}>Province / préfecture de rattachement</label>
+                <Select
+                  value={item.provincePrefectureId == null ? "none" : String(item.provincePrefectureId)}
+                  onValueChange={value => {
+                    setTerritoryError("");
+                    mutation.mutate({
+                      kind: "maitrises-ouvrage",
+                      id: item.id,
+                      nom: item.nom,
+                      provincePrefectureId: value === "none" ? null : Number(value),
+                    }, {
+                      onError: cause => setTerritoryError(errorMessage(cause)),
+                      onSuccess: () => setTerritoryError(""),
+                    });
+                  }}
+                  disabled={mutation.isPending || provincesPrefectures.length === 0}
+                >
+                  <SelectTrigger id={`territory-parent-${item.id}`} data-testid={`select-territory-parent-${item.id}`}>
+                    <SelectValue placeholder="Choisir une province ou préfecture" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Aucun rattachement</SelectItem>
+                    {provincesPrefectures.map(province => (
+                      <SelectItem key={province.id} value={String(province.id)}>{province.nom}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {territoryError && <p role="alert" className="text-xs text-destructive">{territoryError}</p>}
+              </div>
+            </div>}
           </div>)}
         </div> : <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
           <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground"><Search className="h-5 w-5" /></span>
