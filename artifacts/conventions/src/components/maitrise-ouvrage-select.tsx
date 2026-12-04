@@ -18,6 +18,7 @@ type Props = {
   multiple?: boolean;
   intitule?: string;
   filtrerOptions?: (nom: string) => boolean;
+  permettreToutSelectionner?: boolean;
 };
 
 function normaliserRecherche(valeur: string): string {
@@ -52,6 +53,7 @@ export function MaitriseOuvrageSelect({
   multiple = true,
   intitule = "maîtrise d’ouvrage",
   filtrerOptions = () => true,
+  permettreToutSelectionner = false,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [recherche, setRecherche] = useState("");
@@ -63,6 +65,9 @@ export function MaitriseOuvrageSelect({
   const selectionsTriees = [...selected].sort((a, b) => comparateurAlphabetique.compare(a, b));
   const known = query.data?.maitrisesOuvrage ?? [];
   const optionsReference = known.filter(item => filtrerOptions(item.nom));
+  const toutesOptionsSelectionnees =
+    optionsReference.length > 0 &&
+    optionsReference.every(item => selected.includes(item.nom));
   const unknown = selected.filter(name => !optionsReference.some(item => item.nom === name));
   const terme = normaliserRecherche(recherche.trim());
   const correspond = (nom: string) => !terme || normaliserRecherche(nom).includes(terme);
@@ -79,6 +84,13 @@ export function MaitriseOuvrageSelect({
       return;
     }
     const next = selected.includes(name) ? selected.filter(item => item !== name) : [...selected, name];
+    onChange(next.length ? next : null);
+  };
+  const toggleToutesOptions = () => {
+    const nomsConnus = new Set(optionsReference.map(item => item.nom));
+    const next = toutesOptionsSelectionnees
+      ? selected.filter(name => !nomsConnus.has(name))
+      : [...new Set([...selected, ...nomsConnus])];
     onChange(next.length ? next : null);
   };
   return <div className="space-y-2">
@@ -115,6 +127,21 @@ export function MaitriseOuvrageSelect({
             autoComplete="off"
           />
         </div>
+        {multiple && permettreToutSelectionner && optionsReference.length > 0 && (
+          <div className="flex justify-end border-b px-3 py-2">
+            <button
+              type="button"
+              data-testid={`button-toggle-all-${label}`}
+              aria-label={`${toutesOptionsSelectionnees ? "Désélectionner" : "Sélectionner"} toutes les valeurs de ${intitule}`}
+              onClick={toggleToutesOptions}
+              className="text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+            >
+              {toutesOptionsSelectionnees
+                ? "Tout désélectionner"
+                : `Tout sélectionner (${optionsReference.length})`}
+            </button>
+          </div>
+        )}
         <div role="listbox" aria-label={intitule} aria-multiselectable={multiple || undefined} className="max-h-64 overflow-y-auto p-1">
           {!optionsReference.length && !unknown.length ? (
             <p className="p-3 text-sm text-muted-foreground">Aucune option dans le référentiel.</p>

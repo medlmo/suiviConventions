@@ -164,13 +164,13 @@ export function ConventionCreateIdentityFields({
           <FormField control={form.control} name="provincesPrefectures" render={({ field }) => (
             <FormItem>
               <FormLabel>Province(s) / Préfecture(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="provinces et préfectures" filtrerOptions={estProvincePrefecture} value={field.value} onChange={field.onChange} />
+              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="provinces et préfectures" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={field.onChange} />
             </FormItem>
           )} />
           <FormField control={form.control} name="communes" render={({ field }) => (
             <FormItem>
               <FormLabel>Commune(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-communes" intitule="communes" filtrerOptions={estCommune} value={field.value} onChange={field.onChange} />
+              <MaitriseOuvrageSelect label="localisation-communes" intitule="communes" filtrerOptions={estCommune} permettreToutSelectionner value={field.value} onChange={field.onChange} />
             </FormItem>
           )} />
         </div>
