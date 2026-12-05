@@ -135,37 +135,38 @@ export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes |
           Voir les conventions <ArrowRight className="h-3 w-3" aria-hidden="true" />
         </Link>
       </div>
-      <div className="@container border-b bg-accent/60 px-5 py-4" data-testid="panel-statut-global">
-        <div className="flex flex-col gap-4 @[64rem]:flex-row @[64rem]:items-center @[64rem]:justify-between">
-          <dl aria-label="Synthèse des trois statuts" className="grid grid-cols-1 gap-x-5 gap-y-3 @[40rem]:grid-cols-3 @[40rem]:shrink-0 lg:gap-6">
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">Nombre total</dt>
-              <dd className="text-3xl font-bold tabular-nums tracking-tight" data-testid="text-total-global">{nombre.format(global.total)}</dd>
+      <div className="border-b bg-accent/60 px-5 py-4" data-testid="panel-statut-global">
+        <dl aria-label="Synthèse des trois statuts" className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">Nombre total</dt>
+            <dd className="mt-1 flex items-baseline gap-2">
+              <span className="text-3xl font-bold tabular-nums tracking-tight" data-testid="text-total-global">{nombre.format(global.total)}</span>
+              <span className="text-sm text-muted-foreground">{global.total === 1 ? "convention" : "conventions"}</span>
+            </dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">Budget global</dt>
+            <dd className="mt-1 text-base font-bold tabular-nums sm:text-lg" data-testid="text-budget-global">{mad(global.montantGlobal)}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">Contribution Région</dt>
+            <dd className="mt-1 text-base font-bold tabular-nums text-emerald-700 sm:text-lg" data-testid="text-contribution-global">{mad(global.contributionRegionTotale)}</dd>
+            <p className="mt-1 text-xs text-muted-foreground tabular-nums" data-testid="text-global-ratio">
+              {ratioGlobal === null ? "Aucune donnée financière" : `${pct.format(ratioGlobal)} du budget financé par la Région`}
+            </p>
+            <div
+              role="progressbar"
+              aria-label="Part du budget global financée par la Région"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={ratioGlobal === null ? undefined : Math.round(Math.min(100, ratioGlobal * 100) * 10) / 10}
+              aria-valuetext={ratioGlobal === null ? "Aucune donnée financière" : `${pct.format(ratioGlobal)} du budget global`}
+              className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-200"
+            >
+              <div className="h-full rounded-full bg-emerald-700 transition-[width] duration-300" style={{ width: `${ratioGlobal === null ? 0 : Math.min(100, Math.max(0, ratioGlobal * 100))}%` }} />
             </div>
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">Budget global</dt>
-              <dd className="text-base font-semibold tabular-nums sm:text-lg" data-testid="text-budget-global">{mad(global.montantGlobal)}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="text-xs text-muted-foreground">Contribution Région</dt>
-              <dd className="text-base font-semibold tabular-nums text-emerald-700 sm:text-lg" data-testid="text-contribution-global">{mad(global.contributionRegionTotale)}</dd>
-            </div>
-          </dl>
-        </div>
-        <p className="sr-only" data-testid="text-global-ratio">
-          {ratioGlobal === null ? "Aucune donnée financière" : `${pct.format(ratioGlobal)} du budget global`}
-        </p>
-        <div
-          role="progressbar"
-          aria-label="Part du budget global financée par la Région"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={ratioGlobal === null ? undefined : Math.round(Math.min(100, ratioGlobal * 100) * 10) / 10}
-          aria-valuetext={ratioGlobal === null ? "Aucune donnée financière" : `${pct.format(ratioGlobal)} du budget global`}
-          className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200"
-        >
-          <div className="h-full rounded-full bg-emerald-700 transition-[width] duration-300" style={{ width: `${ratioGlobal === null ? 0 : Math.min(100, Math.max(0, ratioGlobal * 100))}%` }} />
-        </div>
+          </div>
+        </dl>
       </div>
       <div className="grid grid-cols-1 gap-2.5 bg-muted/20 p-3 sm:p-4 lg:grid-cols-3 lg:gap-3">
         {ETAPES.map((e) => (
