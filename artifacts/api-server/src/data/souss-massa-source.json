@@ -1,0 +1,6 @@
+{
+  "revision": "4ec363333fea43e712820e20f59532bac5df0b07",
+  "source": "https://raw.githubusercontent.com/zkousama/morocco-communes/4ec363333fea43e712820e20f59532bac5df0b07/data/v1/geometry/09.topojson",
+  "sha256": "2cc36ab5d23a17c83fcb8266f36e6ad98b9bdd53679bda992c706d1e23637c5b",
+  "transformation": "TopoJSON to GeoJSON; 6-decimal coordinates; planar centroid of largest outer ring. No invented boundaries."
+}

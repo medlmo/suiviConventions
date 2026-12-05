@@ -5,6 +5,100 @@
  * Suivi des conventions de partenariat de la Région Souss Massa. Le statut d'alerte n'est jamais stocké : il est recalculé à chaque requête par rapport à la date du jour.
  * OpenAPI spec version: 0.1.0
  */
+export interface OverviewTerritory {
+  code: string;
+  /** @minimum 0 */
+  nombreConventions: number;
+}
+
+export interface Overview {
+  /** @minimum 0 */
+  nombreConventions: number;
+  /** @minimum 0 */
+  investissementGlobal: number;
+  /** @minimum 0 */
+  contributionRegion: number;
+  /** @minimum 0 */
+  communesBeneficiaires: number;
+  /** @minimum 0 */
+  communesSansContour: number;
+  /** @minimum 0 */
+  conventionsSansCommune: number;
+  communes: OverviewTerritory[];
+  provinces: OverviewTerritory[];
+}
+
+export interface OverviewOptions {
+  annees: number[];
+  secteurs: string[];
+  statuts: string[];
+  partenaires: string[];
+}
+
+export interface OverviewConvention {
+  id: number;
+  nomConvention: string;
+  /** @nullable */
+  objetConventionFr: string | null;
+  /** @nullable */
+  statutConvention: string | null;
+}
+
+export interface OverviewConventionPage {
+  total: number;
+  page: number;
+  pageSize: number;
+  conventions: OverviewConvention[];
+}
+
+export type OverviewGeographyType = typeof OverviewGeographyType[keyof typeof OverviewGeographyType];
+
+
+export const OverviewGeographyType = {
+  FeatureCollection: 'FeatureCollection',
+} as const;
+
+export type OverviewGeoFeatureType = typeof OverviewGeoFeatureType[keyof typeof OverviewGeoFeatureType];
+
+
+export const OverviewGeoFeatureType = {
+  Feature: 'Feature',
+} as const;
+
+export interface OverviewGeoProperties {
+  code: string;
+  name: string;
+  provinceCode: string;
+  provinceName: string;
+  /**
+     * @minItems 2
+     * @maxItems 2
+     */
+  center: number[];
+}
+
+export type OverviewGeoGeometry = {
+  type: 'Polygon';
+  coordinates: number[][][];
+} | {
+  type: 'MultiPolygon';
+  coordinates: number[][][][];
+};
+
+export interface OverviewGeoFeature {
+  type: OverviewGeoFeatureType;
+  properties: OverviewGeoProperties;
+  geometry: OverviewGeoGeometry;
+}
+
+export interface OverviewGeography {
+  type: OverviewGeographyType;
+  attribution: string;
+  source: string;
+  license: string;
+  features: OverviewGeoFeature[];
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -1296,6 +1390,68 @@ export const ListConventionsOrdre = {
   asc: 'asc',
   desc: 'desc',
 } as const;
+
+export type GetOverviewParams = {
+/**
+ * @pattern ^[0-9]{5}$
+ */
+province?: string;
+/**
+ * @pattern ^[0-9]{9}$
+ */
+commune?: string;
+/**
+ * Année de session avant visa, année de visa pour les autres conventions.
+ * @minimum 1900
+ * @maximum 2200
+ */
+annee?: number;
+/**
+ * @maxLength 500
+ */
+secteur?: string;
+/**
+ * @maxLength 500
+ */
+statut?: string;
+/**
+ * @maxLength 500
+ */
+partenaire?: string;
+};
+
+export type GetOverviewConventionsParams = {
+/**
+ * @pattern ^[0-9]{5}$
+ */
+province?: string;
+/**
+ * @pattern ^[0-9]{9}$
+ */
+commune?: string;
+/**
+ * @minimum 1900
+ * @maximum 2200
+ */
+annee?: number;
+/**
+ * @maxLength 500
+ */
+secteur?: string;
+/**
+ * @maxLength 500
+ */
+statut?: string;
+/**
+ * @maxLength 500
+ */
+partenaire?: string;
+/**
+ * @minimum 1
+ * @maximum 100000
+ */
+page?: number;
+};
 
 export type ListAlertesParams = {
 /**

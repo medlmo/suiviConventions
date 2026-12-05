@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect } from 'react';
 import { QueryClient, QueryClientProvider, QueryCache } from '@tanstack/react-query';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
@@ -16,6 +16,8 @@ import AdminReferentiel from '@/pages/admin-referentiel';
 import AdminOperations from '@/pages/admin-operations';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
+
+const Overview = lazy(() => import('@/pages/overview'));
 
 import {
   Route,
@@ -47,6 +49,7 @@ function Router() {
       <RoutedErrorBoundary>
         <Switch>
           <Route path="/" component={Dashboard} />
+          <Route path="/overview">{() => <Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Chargement de la vue territoriale...</div>}><Overview /></Suspense>}</Route>
           <Route path="/conventions" component={ConventionsList} />
           <Route path="/conventions/nouvelle" component={ConventionCreate} />
           <Route path="/conventions/:id" component={ConventionDetail} />

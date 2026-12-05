@@ -7,6 +7,8 @@ Elle décrit l’architecture et les procédures courantes de développement et 
 
 - [Vue d’ensemble technique](architecture.md) — composants, flux d’authentification,
   accès aux conventions, cycle de vie des fichiers et rappels e-mail.
+- [Cartographie Overview](overview-cartography.md) — source des contours, calculs
+  sans double comptage, filtres, droits d’accès et politique OpenStreetMap.
 - [Développement et vérification](development-and-testing.md) — prérequis, commandes,
   tests et précautions pour les changements de schéma.
 - [Rappels de comité par e-mail](../artifacts/api-server/MAIL-REMINDERS.md) — configuration,

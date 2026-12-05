@@ -10,6 +10,7 @@ import {
   FolderTree,
   Activity,
   AlertTriangle,
+  Map as MapIcon,
 } from "lucide-react";
 import { useAuth, roleLabels } from "@/hooks/use-auth";
 import { useOperationsSnapshot, useServiceReadiness } from "@/hooks/use-operational-health";
@@ -27,6 +28,7 @@ import mosaicRibbon from "@/assets/mosaic-ribbon-reference.png";
 
 const navigation = [
   { name: "Tableau de bord", href: "/", icon: LayoutDashboard },
+  { name: "Overview", href: "/overview", icon: MapIcon },
   { name: "Toutes les conventions", href: "/conventions", icon: FileText },
   {
     name: "Nouvelle convention",

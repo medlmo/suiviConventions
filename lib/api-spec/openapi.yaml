@@ -649,6 +649,103 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Erreur" }
 
+  /overview:
+    get:
+      operationId: getOverview
+      tags: [conventions]
+      summary: Indicateurs territoriaux distincts et répartition, limités au périmètre de l'utilisateur
+      parameters: &overviewParameters
+        - name: province
+          in: query
+          schema: { type: string, pattern: '^[0-9]{5}$' }
+        - name: commune
+          in: query
+          schema: { type: string, pattern: '^[0-9]{9}$' }
+        - name: annee
+          in: query
+          description: Année de session avant visa, année de visa pour les autres conventions.
+          schema: { type: integer, minimum: 1900, maximum: 2200 }
+        - name: secteur
+          in: query
+          schema: { type: string, maxLength: 500 }
+        - name: statut
+          in: query
+          schema: { type: string, maxLength: 500 }
+        - name: partenaire
+          in: query
+          schema: { type: string, maxLength: 500 }
+      responses:
+        "200":
+          description: Agrégats calculés sans dédoublement des montants, avant toute ventilation territoriale.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Overview" }
+        "400":
+          description: Filtres invalides
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erreur" }
+  /overview/geography:
+    get:
+      operationId: getOverviewGeography
+      tags: [conventions]
+      summary: Contours communaux locaux de Souss-Massa, issus d'OpenStreetMap, sous licence ODbL
+      responses:
+        "200":
+          description: GeoJSON et centres indicatifs des communes
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OverviewGeography" }
+  /overview/options:
+    get:
+      operationId: getOverviewOptions
+      tags: [conventions]
+      summary: Options des filtres issues des seules conventions accessibles
+      responses:
+        "200":
+          description: Options disponibles
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OverviewOptions" }
+  /overview/conventions:
+    get:
+      operationId: getOverviewConventions
+      tags: [conventions]
+      summary: Dossiers accessibles correspondant aux filtres de la carte
+      parameters:
+        - name: province
+          in: query
+          schema: { type: string, pattern: '^[0-9]{5}$' }
+        - name: commune
+          in: query
+          schema: { type: string, pattern: '^[0-9]{9}$' }
+        - name: annee
+          in: query
+          schema: { type: integer, minimum: 1900, maximum: 2200 }
+        - name: secteur
+          in: query
+          schema: { type: string, maxLength: 500 }
+        - name: statut
+          in: query
+          schema: { type: string, maxLength: 500 }
+        - name: partenaire
+          in: query
+          schema: { type: string, maxLength: 500 }
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100000, default: 1 }
+      responses:
+        "200":
+          description: Dossiers paginés, au maximum vingt par page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OverviewConventionPage" }
+        "400":
+          description: Filtres invalides
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erreur" }
+
   /conventions/resume:
     get:
       operationId: getResumeAlertes
@@ -836,6 +933,113 @@ components:
       in: cookie
       name: region_session
   schemas:
+    Overview:
+      type: object
+      required: [nombreConventions, investissementGlobal, contributionRegion, communesBeneficiaires, communesSansContour, conventionsSansCommune, communes, provinces]
+      properties:
+        nombreConventions: { type: integer, minimum: 0 }
+        investissementGlobal: { type: number, minimum: 0 }
+        contributionRegion: { type: number, minimum: 0 }
+        communesBeneficiaires: { type: integer, minimum: 0 }
+        communesSansContour: { type: integer, minimum: 0 }
+        conventionsSansCommune: { type: integer, minimum: 0 }
+        communes:
+          type: array
+          items: { $ref: "#/components/schemas/OverviewTerritory" }
+        provinces:
+          type: array
+          items: { $ref: "#/components/schemas/OverviewTerritory" }
+    OverviewTerritory:
+      type: object
+      required: [code, nombreConventions]
+      properties:
+        code: { type: string }
+        nombreConventions: { type: integer, minimum: 0 }
+    OverviewOptions:
+      type: object
+      required: [annees, secteurs, statuts, partenaires]
+      properties:
+        annees: { type: array, items: { type: integer } }
+        secteurs: { type: array, items: { type: string } }
+        statuts: { type: array, items: { type: string } }
+        partenaires: { type: array, items: { type: string } }
+    OverviewConventionPage:
+      type: object
+      required: [total, page, pageSize, conventions]
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        conventions:
+          type: array
+          items: { $ref: "#/components/schemas/OverviewConvention" }
+    OverviewConvention:
+      type: object
+      required: [id, nomConvention, objetConventionFr, statutConvention]
+      properties:
+        id: { type: integer }
+        nomConvention: { type: string }
+        objetConventionFr: { type: [string, "null"] }
+        statutConvention: { type: [string, "null"] }
+    OverviewGeography:
+      type: object
+      required: [type, features, attribution, source, license]
+      properties:
+        type: { type: string, enum: [FeatureCollection] }
+        attribution: { type: string }
+        source: { type: string }
+        license: { type: string }
+        features:
+          type: array
+          items: { $ref: "#/components/schemas/OverviewGeoFeature" }
+    OverviewGeoFeature:
+      type: object
+      required: [type, properties, geometry]
+      properties:
+        type: { type: string, enum: [Feature] }
+        properties:
+          $ref: "#/components/schemas/OverviewGeoProperties"
+        geometry:
+          $ref: "#/components/schemas/OverviewGeoGeometry"
+    OverviewGeoProperties:
+      type: object
+      required: [code, name, provinceCode, provinceName, center]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        provinceCode: { type: string }
+        provinceName: { type: string }
+        center:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items: { type: number }
+    OverviewGeoGeometry:
+      oneOf:
+        - type: object
+          required: [type, coordinates]
+          properties:
+            type: { type: string, enum: [Polygon] }
+            coordinates:
+              type: array
+              items:
+                type: array
+                items:
+                  type: array
+                  items: { type: number }
+        - type: object
+          required: [type, coordinates]
+          properties:
+            type: { type: string, enum: [MultiPolygon] }
+            coordinates:
+              type: array
+              items:
+                type: array
+                items:
+                  type: array
+                  items:
+                    type: array
+                    items: { type: number }
     HealthStatus:
       type: object
       properties:

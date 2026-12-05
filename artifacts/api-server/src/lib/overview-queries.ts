@@ -1,0 +1,145 @@
+import { and, eq, sql, type SQL } from "drizzle-orm";
+import { db, conventionsTable } from "@workspace/db";
+import type { OpenApiTypes } from "@workspace/api-zod";
+import type { SessionUser } from "./auth";
+import type { ReferenceData } from "./reference-data";
+import { buildVisibleConventionConditions } from "./convention-access";
+import { dashboardReferenceDateSql } from "./dashboard-convention-filters";
+import {
+  communeValuesSql, provinceValuesSql, territoryKeySql, communeByCode, provinceByCode,
+} from "./overview-geography";
+
+type OverviewFilters = OpenApiTypes.GetOverviewParams;
+type QueryExecutor = Pick<typeof db, "execute">;
+export function validTerritoryFilters(filters: OverviewFilters): boolean {
+  const commune = filters.commune ? communeByCode.get(filters.commune) : undefined;
+  return (!filters.commune || !!commune)
+    && (!filters.province || provinceByCode.has(filters.province))
+    && (!commune || !filters.province || commune.provinceCode === filters.province);
+}
+
+const geographyCtes = sql`
+  geo(alias, code, province_code) AS (VALUES ${communeValuesSql}),
+  provinces_geo(alias, code) AS (VALUES ${provinceValuesSql})`;
+
+/**
+ * Each filtered row is one convention. Territory expansion only happens AFTER
+ * this set is established: never sum financial amounts after an unnest/join.
+ */
+function filteredCtes(user: SessionUser, reference: ReferenceData, filters: OverviewFilters): SQL {
+  const predicates: SQL[] = [];
+  if (filters.commune) predicates.push(sql`EXISTS (
+    SELECT 1 FROM unnest(${conventionsTable.communes}) AS cm(name)
+    JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
+    WHERE geo.code = ${filters.commune}
+  )`);
+  if (filters.province) predicates.push(sql`(
+    EXISTS (SELECT 1 FROM unnest(${conventionsTable.provincesPrefectures}) AS pv(name)
+      JOIN provinces_geo ON provinces_geo.alias = ${territoryKeySql(sql`pv.name`)}
+      WHERE provinces_geo.code = ${filters.province})
+    OR EXISTS (SELECT 1 FROM unnest(${conventionsTable.communes}) AS cm(name)
+      JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
+      WHERE geo.province_code = ${filters.province})
+  )`);
+  if (filters.annee !== undefined) {
+    predicates.push(sql`${dashboardReferenceDateSql} >= ${`${filters.annee}-01-01`}::date
+      AND ${dashboardReferenceDateSql} < ${`${filters.annee + 1}-01-01`}::date`);
+  }
+  if (filters.secteur) predicates.push(eq(conventionsTable.secteur, filters.secteur));
+  if (filters.statut) predicates.push(eq(conventionsTable.statutConvention, filters.statut));
+  if (filters.partenaire) predicates.push(sql`${filters.partenaire} = ANY(${conventionsTable.partenaires})`);
+  const visible = buildVisibleConventionConditions(user, reference, and(...predicates));
+  return sql`WITH ${geographyCtes}, filtered AS MATERIALIZED (
+    SELECT ${conventionsTable.id} AS id, ${conventionsTable.nomConvention} AS name,
+      ${conventionsTable.objetConventionFr} AS object_fr, ${conventionsTable.statutConvention} AS status,
+      ${conventionsTable.enveloppeBudgetaire} AS investment,
+      ${conventionsTable.contributionRegion} AS regional_contribution,
+      ${conventionsTable.communes} AS communes, ${conventionsTable.provincesPrefectures} AS provinces
+    FROM ${conventionsTable} WHERE ${visible}
+  )`;
+}
+
+export async function queryOverview(
+  user: SessionUser, reference: ReferenceData, filters: OverviewFilters, executor: QueryExecutor = db,
+) {
+  const communeScope = and(
+    filters.commune ? sql`geo.code = ${filters.commune}` : undefined,
+    filters.province ? sql`geo.province_code = ${filters.province}` : undefined,
+  ) ?? sql`TRUE`;
+  const result = await executor.execute<{ payload: OpenApiTypes.Overview }>(sql`
+    ${filteredCtes(user, reference, filters)},
+    all_coverage AS MATERIALIZED (
+      SELECT DISTINCT f.id, COALESCE(geo.code, 'unknown:' ||
+        coalesce(nullif(${territoryKeySql(sql`cm.name`)}, ''), lower(btrim(cm.name)))) AS code,
+        geo.province_code, geo.code IS NOT NULL AS known
+      FROM filtered f CROSS JOIN LATERAL unnest(f.communes) AS cm(name)
+      LEFT JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
+      WHERE btrim(cm.name) <> ''
+    ),
+    coverage AS MATERIALIZED (
+      SELECT * FROM all_coverage geo WHERE ${communeScope}
+    ),
+    province_coverage AS (
+      SELECT id, province_code AS code FROM coverage WHERE known
+      UNION
+      SELECT f.id, pg.code FROM filtered f
+        CROSS JOIN LATERAL unnest(f.provinces) AS pv(name)
+        JOIN provinces_geo pg ON pg.alias = ${territoryKeySql(sql`pv.name`)}
+      WHERE ${filters.province ? sql`pg.code = ${filters.province}` : sql`TRUE`}
+        AND ${filters.commune ? sql`EXISTS (SELECT 1 FROM coverage c WHERE c.id = f.id AND c.province_code = pg.code)` : sql`TRUE`}
+    )
+    SELECT json_build_object(
+      'nombreConventions', (SELECT count(*) FROM filtered),
+      'investissementGlobal', (SELECT coalesce(sum(investment), 0) FROM filtered),
+      'contributionRegion', (SELECT coalesce(sum(regional_contribution), 0) FROM filtered),
+      'communesBeneficiaires', (SELECT count(DISTINCT code) FROM coverage),
+      'communesSansContour', (SELECT count(DISTINCT code) FROM all_coverage WHERE NOT known),
+      'conventionsSansCommune', (SELECT count(*) FROM filtered f
+        WHERE NOT EXISTS (SELECT 1 FROM unnest(f.communes) cm(name) WHERE btrim(cm.name) <> '')),
+      'communes', (SELECT coalesce(json_agg(x ORDER BY x.code), '[]') FROM
+        (SELECT code, count(DISTINCT id)::integer AS "nombreConventions" FROM coverage WHERE known GROUP BY code) x),
+      'provinces', (SELECT coalesce(json_agg(x ORDER BY x.code), '[]') FROM
+        (SELECT code, count(DISTINCT id)::integer AS "nombreConventions" FROM province_coverage GROUP BY code) x)
+    ) AS payload
+  `);
+  return result.rows[0]!.payload;
+}
+
+export async function queryOverviewConventions(
+  user: SessionUser, reference: ReferenceData, filters: OverviewFilters, page: number, executor: QueryExecutor = db,
+) {
+  const result = await executor.execute<{ payload: OpenApiTypes.OverviewConventionPage }>(sql`
+    ${filteredCtes(user, reference, filters)}
+    SELECT json_build_object(
+      'total', (SELECT count(*) FROM filtered), 'page', ${page}::integer, 'pageSize', 20,
+      'conventions', (SELECT coalesce(json_agg(x ORDER BY x.id), '[]') FROM (
+        SELECT id, name AS "nomConvention", object_fr AS "objetConventionFr", status AS "statutConvention"
+        FROM filtered ORDER BY id LIMIT 20 OFFSET ${(page - 1) * 20}
+      ) x)
+    ) AS payload
+  `);
+  return result.rows[0]!.payload;
+}
+
+export async function queryOverviewOptions(user: SessionUser, reference: ReferenceData, executor: QueryExecutor = db) {
+  const visible = buildVisibleConventionConditions(user, reference);
+  const result = await executor.execute<{ payload: OpenApiTypes.OverviewOptions }>(sql`
+    WITH visible AS MATERIALIZED (
+      SELECT extract(year FROM ${dashboardReferenceDateSql})::integer AS year,
+        ${conventionsTable.secteur} AS sector, ${conventionsTable.statutConvention} AS status,
+        ${conventionsTable.partenaires} AS partners
+      FROM ${conventionsTable} WHERE ${visible}
+    )
+    SELECT json_build_object(
+      'annees', (SELECT coalesce(json_agg(year ORDER BY year DESC), '[]')
+        FROM (SELECT DISTINCT year FROM visible WHERE year IS NOT NULL) x),
+      'secteurs', (SELECT coalesce(json_agg(sector ORDER BY sector), '[]')
+        FROM (SELECT DISTINCT sector FROM visible WHERE btrim(sector) <> '') x),
+      'statuts', (SELECT coalesce(json_agg(status ORDER BY status), '[]')
+        FROM (SELECT DISTINCT status FROM visible WHERE btrim(status) <> '') x),
+      'partenaires', (SELECT coalesce(json_agg(partner ORDER BY partner), '[]')
+        FROM (SELECT DISTINCT unnest(partners) AS partner FROM visible) x WHERE btrim(partner) <> '')
+    ) AS payload
+  `);
+  return result.rows[0]!.payload;
+}

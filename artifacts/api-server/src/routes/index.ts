@@ -6,6 +6,7 @@ import adminRouter from "./admin";
 import storageRouter from "./storage";
 import notificationsRouter from "./notifications";
 import operationsRouter from "./operations";
+import overviewRouter from "./overview";
 import { sessionMiddleware } from "../lib/auth";
 
 const router: IRouter = Router();
@@ -16,6 +17,7 @@ router.use(sessionMiddleware);
 router.use(storageRouter);
 router.use(notificationsRouter);
 router.use(operationsRouter);
+router.use(overviewRouter);
 router.use(conventionsRouter);
 router.use(adminRouter);
 

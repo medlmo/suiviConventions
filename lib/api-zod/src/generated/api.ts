@@ -959,6 +959,153 @@ export const CreateConventionResponse = zod.object({
 
 
 /**
+ * @summary Indicateurs territoriaux distincts et répartition, limités au périmètre de l'utilisateur
+ */
+export const getOverviewQueryProvinceRegExp = new RegExp('^[0-9]{5}$');
+export const getOverviewQueryCommuneRegExp = new RegExp('^[0-9]{9}$');
+export const getOverviewQueryAnneeMin = 1900;
+export const getOverviewQueryAnneeMax = 2200;
+
+export const getOverviewQuerySecteurMax = 500;
+
+export const getOverviewQueryStatutMax = 500;
+
+export const getOverviewQueryPartenaireMax = 500;
+
+
+
+export const GetOverviewQueryParams = zod.object({
+  "province": zod.coerce.string().regex(getOverviewQueryProvinceRegExp).optional(),
+  "commune": zod.coerce.string().regex(getOverviewQueryCommuneRegExp).optional(),
+  "annee": zod.coerce.number().int().min(getOverviewQueryAnneeMin).max(getOverviewQueryAnneeMax).optional().describe('Année de session avant visa, année de visa pour les autres conventions.'),
+  "secteur": zod.coerce.string().max(getOverviewQuerySecteurMax).optional(),
+  "statut": zod.coerce.string().max(getOverviewQueryStatutMax).optional(),
+  "partenaire": zod.coerce.string().max(getOverviewQueryPartenaireMax).optional()
+})
+
+export const getOverviewResponseNombreConventionsMin = 0;
+
+export const getOverviewResponseInvestissementGlobalMin = 0;
+
+export const getOverviewResponseContributionRegionMin = 0;
+
+export const getOverviewResponseCommunesBeneficiairesMin = 0;
+
+export const getOverviewResponseCommunesSansContourMin = 0;
+
+export const getOverviewResponseConventionsSansCommuneMin = 0;
+
+export const getOverviewResponseCommunesItemNombreConventionsMin = 0;
+
+export const getOverviewResponseProvincesItemNombreConventionsMin = 0;
+
+
+
+export const GetOverviewResponse = zod.object({
+  "nombreConventions": zod.int().min(getOverviewResponseNombreConventionsMin),
+  "investissementGlobal": zod.number().min(getOverviewResponseInvestissementGlobalMin),
+  "contributionRegion": zod.number().min(getOverviewResponseContributionRegionMin),
+  "communesBeneficiaires": zod.int().min(getOverviewResponseCommunesBeneficiairesMin),
+  "communesSansContour": zod.int().min(getOverviewResponseCommunesSansContourMin),
+  "conventionsSansCommune": zod.int().min(getOverviewResponseConventionsSansCommuneMin),
+  "communes": zod.array(zod.object({
+  "code": zod.string(),
+  "nombreConventions": zod.int().min(getOverviewResponseCommunesItemNombreConventionsMin)
+})),
+  "provinces": zod.array(zod.object({
+  "code": zod.string(),
+  "nombreConventions": zod.int().min(getOverviewResponseProvincesItemNombreConventionsMin)
+}))
+})
+
+
+/**
+ * @summary Contours communaux locaux de Souss-Massa, issus d'OpenStreetMap, sous licence ODbL
+ */
+export const getOverviewGeographyResponseFeaturesItemPropertiesCenterMin = 2;
+export const getOverviewGeographyResponseFeaturesItemPropertiesCenterMax = 2;
+
+
+
+export const GetOverviewGeographyResponse = zod.object({
+  "type": zod.enum(['FeatureCollection']),
+  "attribution": zod.string(),
+  "source": zod.string(),
+  "license": zod.string(),
+  "features": zod.array(zod.object({
+  "type": zod.enum(['Feature']),
+  "properties": zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "provinceCode": zod.string(),
+  "provinceName": zod.string(),
+  "center": zod.array(zod.number()).min(getOverviewGeographyResponseFeaturesItemPropertiesCenterMin).max(getOverviewGeographyResponseFeaturesItemPropertiesCenterMax)
+}),
+  "geometry": zod.union([zod.object({
+  "type": zod.enum(['Polygon']),
+  "coordinates": zod.array(zod.array(zod.array(zod.number())))
+}),zod.object({
+  "type": zod.enum(['MultiPolygon']),
+  "coordinates": zod.array(zod.array(zod.array(zod.array(zod.number()))))
+})])
+}))
+})
+
+
+/**
+ * @summary Options des filtres issues des seules conventions accessibles
+ */
+export const GetOverviewOptionsResponse = zod.object({
+  "annees": zod.array(zod.int()),
+  "secteurs": zod.array(zod.string()),
+  "statuts": zod.array(zod.string()),
+  "partenaires": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Dossiers accessibles correspondant aux filtres de la carte
+ */
+export const getOverviewConventionsQueryProvinceRegExp = new RegExp('^[0-9]{5}$');
+export const getOverviewConventionsQueryCommuneRegExp = new RegExp('^[0-9]{9}$');
+export const getOverviewConventionsQueryAnneeMin = 1900;
+export const getOverviewConventionsQueryAnneeMax = 2200;
+
+export const getOverviewConventionsQuerySecteurMax = 500;
+
+export const getOverviewConventionsQueryStatutMax = 500;
+
+export const getOverviewConventionsQueryPartenaireMax = 500;
+
+export const getOverviewConventionsQueryPageDefault = 1;
+export const getOverviewConventionsQueryPageMax = 100000;
+
+
+
+export const GetOverviewConventionsQueryParams = zod.object({
+  "province": zod.coerce.string().regex(getOverviewConventionsQueryProvinceRegExp).optional(),
+  "commune": zod.coerce.string().regex(getOverviewConventionsQueryCommuneRegExp).optional(),
+  "annee": zod.coerce.number().int().min(getOverviewConventionsQueryAnneeMin).max(getOverviewConventionsQueryAnneeMax).optional(),
+  "secteur": zod.coerce.string().max(getOverviewConventionsQuerySecteurMax).optional(),
+  "statut": zod.coerce.string().max(getOverviewConventionsQueryStatutMax).optional(),
+  "partenaire": zod.coerce.string().max(getOverviewConventionsQueryPartenaireMax).optional(),
+  "page": zod.coerce.number().int().min(1).max(getOverviewConventionsQueryPageMax).default(getOverviewConventionsQueryPageDefault)
+})
+
+export const GetOverviewConventionsResponse = zod.object({
+  "total": zod.int(),
+  "page": zod.int(),
+  "pageSize": zod.int(),
+  "conventions": zod.array(zod.object({
+  "id": zod.int(),
+  "nomConvention": zod.string(),
+  "objetConventionFr": zod.string().nullable(),
+  "statutConvention": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary Compteurs par niveau d'alerte et indicateurs de pilotage
  */
 export const GetResumeAlertesResponse = zod.object({

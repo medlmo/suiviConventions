@@ -37,6 +37,8 @@ import type {
   DownloadConventionDocumentParams,
   Erreur,
   GetAgendaParams,
+  GetOverviewConventionsParams,
+  GetOverviewParams,
   HealthStatus,
   ListAlertesParams,
   ListAuditParams,
@@ -47,6 +49,10 @@ import type {
   NotificationPage,
   NotificationReadInput,
   OptionsFiltres,
+  Overview,
+  OverviewConventionPage,
+  OverviewGeography,
+  OverviewOptions,
   PasswordInput,
   ReferenceData,
   ReferenceDataInput,
@@ -2273,6 +2279,328 @@ export const useCreateConvention = <TError = ErrorType<Erreur>,
       > => {
       return useMutation(getCreateConventionMutationOptions(options));
     }
+
+export const getGetOverviewUrl = (params?: GetOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/overview?${stringifiedParams}` : `/api/overview`
+}
+
+/**
+ * @summary Indicateurs territoriaux distincts et répartition, limités au périmètre de l'utilisateur
+ */
+export const getOverview = async (params?: GetOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<Overview> => {
+
+  return customFetch<Overview>(getGetOverviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOverviewQueryKey = (params?: GetOverviewParams,) => {
+    return [
+    `/api/overview`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getOverview>>, TError = ErrorType<Erreur>>(params?: GetOverviewParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOverviewQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOverview>>> = ({ signal }) => getOverview(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getOverview>>>
+export type GetOverviewQueryError = ErrorType<Erreur>
+
+
+/**
+ * @summary Indicateurs territoriaux distincts et répartition, limités au périmètre de l'utilisateur
+ */
+
+export function useGetOverview<TData = Awaited<ReturnType<typeof getOverview>>, TError = ErrorType<Erreur>>(
+ params?: GetOverviewParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOverviewQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOverviewGeographyUrl = () => {
+
+
+
+
+  return `/api/overview/geography`
+}
+
+/**
+ * @summary Contours communaux locaux de Souss-Massa, issus d'OpenStreetMap, sous licence ODbL
+ */
+export const getOverviewGeography = async ( options?: Parameters<typeof customFetch>[1]): Promise<OverviewGeography> => {
+
+  return customFetch<OverviewGeography>(getGetOverviewGeographyUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOverviewGeographyQueryKey = () => {
+    return [
+    `/api/overview/geography`
+    ] as const;
+    }
+
+
+export const getGetOverviewGeographyQueryOptions = <TData = Awaited<ReturnType<typeof getOverviewGeography>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewGeography>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOverviewGeographyQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOverviewGeography>>> = ({ signal }) => getOverviewGeography({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOverviewGeography>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOverviewGeographyQueryResult = NonNullable<Awaited<ReturnType<typeof getOverviewGeography>>>
+export type GetOverviewGeographyQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Contours communaux locaux de Souss-Massa, issus d'OpenStreetMap, sous licence ODbL
+ */
+
+export function useGetOverviewGeography<TData = Awaited<ReturnType<typeof getOverviewGeography>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewGeography>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOverviewGeographyQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOverviewOptionsUrl = () => {
+
+
+
+
+  return `/api/overview/options`
+}
+
+/**
+ * @summary Options des filtres issues des seules conventions accessibles
+ */
+export const getOverviewOptions = async ( options?: Parameters<typeof customFetch>[1]): Promise<OverviewOptions> => {
+
+  return customFetch<OverviewOptions>(getGetOverviewOptionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOverviewOptionsQueryKey = () => {
+    return [
+    `/api/overview/options`
+    ] as const;
+    }
+
+
+export const getGetOverviewOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getOverviewOptions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOverviewOptionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOverviewOptions>>> = ({ signal }) => getOverviewOptions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOverviewOptions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOverviewOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getOverviewOptions>>>
+export type GetOverviewOptionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Options des filtres issues des seules conventions accessibles
+ */
+
+export function useGetOverviewOptions<TData = Awaited<ReturnType<typeof getOverviewOptions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOverviewOptionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetOverviewConventionsUrl = (params?: GetOverviewConventionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/overview/conventions?${stringifiedParams}` : `/api/overview/conventions`
+}
+
+/**
+ * @summary Dossiers accessibles correspondant aux filtres de la carte
+ */
+export const getOverviewConventions = async (params?: GetOverviewConventionsParams, options?: Parameters<typeof customFetch>[1]): Promise<OverviewConventionPage> => {
+
+  return customFetch<OverviewConventionPage>(getGetOverviewConventionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOverviewConventionsQueryKey = (params?: GetOverviewConventionsParams,) => {
+    return [
+    `/api/overview/conventions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOverviewConventionsQueryOptions = <TData = Awaited<ReturnType<typeof getOverviewConventions>>, TError = ErrorType<Erreur>>(params?: GetOverviewConventionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewConventions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOverviewConventionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOverviewConventions>>> = ({ signal }) => getOverviewConventions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOverviewConventions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOverviewConventionsQueryResult = NonNullable<Awaited<ReturnType<typeof getOverviewConventions>>>
+export type GetOverviewConventionsQueryError = ErrorType<Erreur>
+
+
+/**
+ * @summary Dossiers accessibles correspondant aux filtres de la carte
+ */
+
+export function useGetOverviewConventions<TData = Awaited<ReturnType<typeof getOverviewConventions>>, TError = ErrorType<Erreur>>(
+ params?: GetOverviewConventionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOverviewConventions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOverviewConventionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
 
 export const getGetResumeAlertesUrl = () => {
 
