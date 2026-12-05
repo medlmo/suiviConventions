@@ -27,8 +27,8 @@ import { NotificationCenter } from "@/components/notification-center";
 import mosaicRibbon from "@/assets/mosaic-ribbon-reference.png";
 
 const navigation = [
-  { name: "Tableau de bord", href: "/", icon: LayoutDashboard },
   { name: "Overview", href: "/overview", icon: MapIcon },
+  { name: "Tableau de bord", href: "/", icon: LayoutDashboard },
   { name: "Toutes les conventions", href: "/conventions", icon: FileText },
   {
     name: "Nouvelle convention",
