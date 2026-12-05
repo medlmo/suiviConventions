@@ -606,7 +606,7 @@ export const ExportConventionsExcelBody = zod.object({
   "partenaires": zod.array(zod.string()).optional(),
   "alerte": zod.enum(['EN_RETARD', 'A_DECLENCHER', 'A_PREPARER', 'TENU', 'A_JOUR', 'A_SURVEILLER', 'A_QUALIFIER']).optional().describe('Niveau d\'alerte recalculé par rapport à la date du jour.\nEN_RETARD : échéance dépassée (libellé affiché : « Hors échéance »).\nA_DECLENCHER : échéance dans 0 à 30 jours (libellé affiché : « À tenir entre 0 et 30 jours »).\nA_PREPARER : échéance dans 31 à 60 jours (libellé affiché : « À tenir entre 31 et 60 jours »).\nTENU : dernière échéance respectée d\'après l\'historique avant/après de la date du comité.\nA_JOUR : échéance au-delà de 60 jours sans preuve historique d\'une échéance respectée (libellé affiché : « Sans échéance prioritaire »); non compté dans les indicateurs du dashboard.\nA_SURVEILLER : pas d\'échéance, fréquence conditionnelle (libellé affiché : « Fréquence conditionnelle »).\nA_QUALIFIER : pas d\'échéance, donnée manquante (libellé affiché : « Échéance non renseignée »).\n'),
   "statutConvention": zod.string().optional(),
-  "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature']).optional(),
+  "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature', 'ensemble']).optional(),
   "periode": zod.enum(['avant2021', 'de2021A2026']).optional(),
   "rattachement": zod.string().optional(),
   "responsableProjet": zod.string().optional(),

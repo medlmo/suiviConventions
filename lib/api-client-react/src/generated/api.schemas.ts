@@ -812,6 +812,7 @@ export const ConventionExportFiltersEtape = {
   visees: 'visees',
   enCoursDeVisa: 'enCoursDeVisa',
   enCoursDeSignature: 'enCoursDeSignature',
+  ensemble: 'ensemble',
 } as const;
 
 export type ConventionExportFiltersPeriode = typeof ConventionExportFiltersPeriode[keyof typeof ConventionExportFiltersPeriode];
