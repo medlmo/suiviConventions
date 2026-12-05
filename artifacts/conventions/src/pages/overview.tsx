@@ -35,11 +35,6 @@ function FilterSelect({ id, label, value, onChange, options, disabled }: { id: s
   );
 }
 
-function ExtLink({ href, label }: { href: string; label: string }) {
-  if (!/^https?:\/\//.test(href)) return <span>{label === "Source" ? href : label}</span>;
-  return <a href={href} target="_blank" rel="noopener noreferrer" className="underline hover:text-foreground">{label}</a>;
-}
-
 function ConventionsPanel({ params, title, onClose }: { params: GetOverviewParams; title: string; onClose?: () => void }) {
   const [page, setPage] = useState(1);
   const p = { ...params, page };
@@ -231,8 +226,6 @@ export default function OverviewPage() {
             {mode === "geolocalisation" && <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-full inline-block" style={{ background: "hsl(30 70% 45%)" }} />Centre approximatif de commune (taille selon nombre)</span>}
           </div>
           <p className="text-xs text-muted-foreground flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" />Non couverte signifie aucune convention dans la sélection filtrée qui vous est accessible, pas nécessairement une absence d’action régionale.</p>
-          {geo.data && <p className="text-[11px] text-muted-foreground break-words">Contours : {geo.data.attribution}
-            {" "}— <ExtLink href={geo.data.source} label="Source" /> · <ExtLink href={geo.data.license} label={geo.data.license.startsWith("http") ? "Licence" : geo.data.license} />. Carte régionale locale, sans fond mondial.</p>}
         </Card>
 
         <div className="min-w-0">
