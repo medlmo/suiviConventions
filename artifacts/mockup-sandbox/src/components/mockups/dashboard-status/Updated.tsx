@@ -130,6 +130,8 @@ function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes | undefi
   );
   const ratioGlobal = global.montantGlobal > 0 ? global.contributionRegionTotale / global.montantGlobal : null;
   const libelle = FILTRES.find((f) => f.key === filtre)?.libelle;
+  const globalParams = new URLSearchParams({ etape: "ensemble" });
+  if (filtre !== "toutes") globalParams.set("periode", filtre);
   const kpi = "min-w-0 border-border py-1 lg:px-5 lg:first:pl-0 lg:last:pr-0 lg:[&:not(:first-child)]:border-l";
   const valeurKpi = "mt-1 text-2xl font-bold leading-tight xl:text-[1.75rem]";
 
@@ -165,7 +167,14 @@ function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes | undefi
           <div className={kpi}>
             <dt className="text-xs text-muted-foreground">Nombre total</dt>
             <dd className={cn(valeurKpi, "flex flex-wrap items-baseline gap-x-2")}>
-              <span className="tabular-nums" data-testid="text-total-global">{fmtNombre(global.total)}</span>
+              <Link
+                href={`/conventions?${globalParams.toString()}`}
+                aria-label={`Voir les ${fmtNombre(global.total)} conventions de l'ensemble des trois statuts, ${libelle}`}
+                data-testid="link-total-global"
+                className="rounded-sm tabular-nums hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span data-testid="text-total-global">{fmtNombre(global.total)}</span>
+              </Link>
               <span className="text-sm font-normal text-muted-foreground">{global.total === 1 ? "convention" : "conventions"}</span>
             </dd>
           </div>

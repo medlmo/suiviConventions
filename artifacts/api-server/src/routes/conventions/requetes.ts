@@ -54,7 +54,11 @@ export function buildConventionFilters(filtres: FiltresListe): SQL | undefined {
     conditions.push(eq(conventionsTable.statutConvention, filtres.statutConvention));
   }
   if (filtres.etape) {
-    conditions.push(sql`${dashboardStageSql} = ${filtres.etape}`);
+    if (filtres.etape === "ensemble") {
+      conditions.push(sql`${dashboardStageSql} IN ('visees', 'enCoursDeVisa', 'enCoursDeSignature')`);
+    } else {
+      conditions.push(sql`${dashboardStageSql} = ${filtres.etape}`);
+    }
   }
   if (filtres.periode === "avant2021") {
     conditions.push(sql`${dashboardReferenceDateSql} < DATE '2021-01-01'`);

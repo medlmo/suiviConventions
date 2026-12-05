@@ -13,4 +13,5 @@ export const ListConventionsEtape = {
   visees: 'visees',
   enCoursDeVisa: 'enCoursDeVisa',
   enCoursDeSignature: 'enCoursDeSignature',
+  ensemble: 'ensemble',
 } as const;

@@ -572,8 +572,8 @@ paths:
           schema: { type: string }
         - name: etape
           in: query
-          description: Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.
-          schema: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature] }
+          description: Statut du tableau de bord à filtrer, ou ensemble des trois statuts suivis.
+          schema: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature, ensemble] }
         - name: periode
           in: query
           description: Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
@@ -1560,7 +1560,7 @@ components:
           items: { type: string }
         alerte: { $ref: "#/components/schemas/NiveauAlerte" }
         statutConvention: { type: string }
-        etape: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature] }
+        etape: { type: string, enum: [visees, enCoursDeVisa, enCoursDeSignature, ensemble] }
         periode: { type: string, enum: [avant2021, de2021A2026] }
         rattachement: { type: string }
         responsableProjet: { type: string }

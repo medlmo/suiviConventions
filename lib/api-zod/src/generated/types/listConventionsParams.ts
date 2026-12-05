@@ -26,7 +26,7 @@ partenaires?: string[];
 alerte?: NiveauAlerte;
 statutConvention?: string;
 /**
- * Groupe du tableau de bord, y compris les valeurs historiques des conventions visées.
+ * Statut du tableau de bord à filtrer, ou ensemble des trois statuts suivis.
  */
 etape?: ListConventionsEtape;
 /**

@@ -37,7 +37,7 @@ export default function ConventionsList() {
   const statutConvention = statutRetireFiltre ? undefined : searchParams.get("statutConvention") || undefined;
   const etape = Object.values(ListConventionsEtape).find(value => value === searchParams.get("etape"));
   const periode = Object.values(ListConventionsPeriode).find(value => value === searchParams.get("periode"));
-  const etapeLabel = etape === "visees" ? "Visées" : etape === "enCoursDeVisa" ? "En cours de visa" : "En cours de signature";
+  const etapeLabel = etape === "ensemble" ? "Ensemble des trois statuts" : etape === "visees" ? "Visées" : etape === "enCoursDeVisa" ? "En cours de visa" : "En cours de signature";
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
   useEffect(() => { setPage(1); }, [alerte, statutConvention, etape, periode]);
