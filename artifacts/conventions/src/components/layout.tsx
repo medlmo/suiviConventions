@@ -108,11 +108,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             })}
           </nav>
         </div>
-        <div className="flex-1 min-h-48 flex items-center justify-center px-6 py-8">
+        <div className="flex-1 min-h-32 flex items-center justify-center px-6 py-8">
           <img
             src="/logo-crsm-blanc.png"
             alt="Région Souss Massa"
-            className="w-44 max-h-72 object-contain opacity-95"
+            className="w-32 max-h-48 object-contain opacity-95"
           />
         </div>
         {account}
