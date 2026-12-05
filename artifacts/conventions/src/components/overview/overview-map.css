@@ -24,6 +24,12 @@
   display: none;
 }
 
+.overview-regional-map .overview-territory-tooltip {
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 @media (min-width: 1024px) {
   .overview-regional-map .overview-province-label.leaflet-tooltip {
     font-size: 11px;

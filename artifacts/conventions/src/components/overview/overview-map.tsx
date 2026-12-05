@@ -107,9 +107,18 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           style={style}
           onEachFeature={(f, layer) => {
             const p = (f as unknown as OverviewGeoFeature).properties;
+            const t: Territory = byProvince ? { kind: "province", code: p.provinceCode, name: p.provinceName } : { kind: "commune", code: p.code, name: p.name };
+            const count = byProvince ? provinceCounts.get(p.provinceCode) ?? 0 : communeCounts.get(p.code) ?? 0;
+            // Use text nodes: territory names are data, not trusted HTML.
+            const tooltip = document.createElement("div");
+            const name = document.createElement("strong");
+            name.textContent = t.name;
+            const total = document.createElement("div");
+            total.textContent = `${count.toLocaleString("fr-FR")} convention${count > 1 ? "s" : ""}`;
+            tooltip.append(name, total);
+            layer.bindTooltip(tooltip, { sticky: true, direction: "top", className: "overview-territory-tooltip" });
             layer.on("click", (e: L.LeafletMouseEvent) => {
-              const t: Territory = byProvince ? { kind: "province", code: p.provinceCode, name: p.provinceName } : { kind: "commune", code: p.code, name: p.name };
-              const count = byProvince ? provinceCounts.get(p.provinceCode) ?? 0 : communeCounts.get(p.code) ?? 0;
+              layer.closeTooltip();
               setPopup({ t, count, at: e.latlng });
             });
           }}
@@ -141,6 +150,10 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           const [lng, lat] = f.properties.center;
           return (
             <CircleMarker key={f.properties.code} center={[lat, lng]} radius={Math.min(16, 5 + Math.sqrt(c) * 2)} pathOptions={{ color: "#fff", weight: 1.5, fillColor: "hsl(30 70% 45%)", fillOpacity: 0.95 }}>
+              <Tooltip direction="top">
+                <strong>{f.properties.name}</strong>
+                <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
+              </Tooltip>
               <Popup>
                 <div className="text-sm space-y-1 min-w-44">
                   <p className="font-semibold">{f.properties.name}</p>
@@ -171,6 +184,25 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           Recentrer la région
         </Button>
       </div>
+      {mode === "repartition" && (
+        <div className="pointer-events-none absolute bottom-14 right-2 z-[500] w-[260px] max-w-[calc(100%-1rem)] rounded-lg border bg-card/95 p-3 shadow-sm" aria-label="Légende du nombre de conventions">
+          <p className="mb-2 text-xs font-medium">Conventions par {byProvince ? "province / préfecture" : "commune"}</p>
+          {max > 0 && (
+            <div className="mb-2 flex">
+              {legendBins(max).map(bin => (
+                <div key={bin.label} className="min-w-0 flex-1 text-center">
+                  <div className="h-3" style={{ backgroundColor: bin.color }} />
+                  <span className="mt-1 block text-[10px] tabular-nums text-muted-foreground">{bin.label}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+            <i className="h-3 w-3 rounded-sm border" style={{ backgroundColor: NONE }} />
+            Aucune convention
+          </div>
+        </div>
+      )}
       <div className="absolute left-2 bottom-2 z-[500] max-w-[70%] rounded bg-card/90 px-2 py-1 text-[10px] text-muted-foreground">
         <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Provinces / Préfectures</div>
         <div>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</div>

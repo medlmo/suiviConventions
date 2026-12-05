@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { legendBins, type MapMode, type Territory } from "@/components/overview/overview-map";
+import { type MapMode, type Territory } from "@/components/overview/overview-map";
 
 const OverviewMap = lazy(() => import("@/components/overview/overview-map"));
 const ALL = "__all";
@@ -115,7 +115,6 @@ export default function OverviewPage() {
   const communeCounts = useMemo(() => new Map((overview.data?.communes ?? []).map((c) => [c.code, c.nombreConventions])), [overview.data]);
   const provinceCounts = useMemo(() => new Map((overview.data?.provinces ?? []).map((c) => [c.code, c.nombreConventions])), [overview.data]);
 
-  const legendMax = useMemo(() => Math.max(0, ...(level === "province" ? provinceCounts : communeCounts).values()), [level, provinceCounts, communeCounts]);
   const set = (k: keyof typeof f) => (v: string) => { setBrowse(null); setF((o) => ({ ...o, [k]: v, ...(k === "province" ? { commune: "" } : {}) })); };
   const active = Object.values(f).some(Boolean);
   const o = options.data;
@@ -221,9 +220,6 @@ export default function OverviewPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Légende">
-            {mode === "repartition" && <><span className="font-medium">Conventions :</span><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block border" style={{ background: "#e9ecef" }} />Aucune</span>
-              {legendBins(legendMax).map((b) => <span key={b.label} className="flex items-center gap-1 tabular-nums"><i className="w-4 h-3 inline-block rounded-sm" style={{ background: b.color }} />{b.label}</span>)}
-              {data && <span className="text-muted-foreground">max. {legendMax} par {level === "province" ? "province" : "commune"}</span>}</>}
             {mode === "couverture" && <><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block" style={{ background: "hsl(215 60% 35%)" }} />Bénéficiaire</span><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block border" style={{ background: "#e9ecef" }} />Non couverte</span></>}
             {mode === "geolocalisation" && <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-full inline-block" style={{ background: "hsl(30 70% 45%)" }} />Centre approximatif de commune (taille selon nombre)</span>}
           </div>
