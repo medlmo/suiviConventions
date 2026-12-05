@@ -12,7 +12,7 @@ Les parcours couvrent la connexion, la création et la modification d’une conv
 
 `dashboard-status.spec.ts` vérifie la synthèse globale des trois statuts du tableau
 de bord : sommes financières et effectifs, exclusion des statuts historiques,
-indépendance des filtres de période, destination des liens, budget nul et absence
+synchronisation du filtre global de période, destination des liens, budget nul et absence
 de débordement à 360, 768, 1024 et 1440 pixels. Les conventions sont fictives et
 créées uniquement dans la base temporaire du lanceur.
 

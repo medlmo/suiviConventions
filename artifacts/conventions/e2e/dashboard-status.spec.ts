@@ -9,7 +9,7 @@ const fixtures = [
   { statutConvention: "En cours de signature", montantGlobal: 210000, contributionRegion: 45000 },
 ];
 
-test("la synthèse globale additionne les trois statuts sans modifier les filtres et reste lisible à toutes les résolutions", async ({ page }, testInfo) => {
+test("le filtre global synchronise les trois statuts et leur synthèse à toutes les résolutions", async ({ page }, testInfo) => {
   await page.goto("/");
   await page.getByLabel("Nom d'utilisateur").fill("admin");
   await page.locator("#password").fill(process.env.E2E_ADMIN_PASSWORD!);
@@ -73,19 +73,27 @@ test("la synthèse globale additionne les trois statuts sans modifier les filtre
   await expect(page.getByTestId("text-contribution-global")).toHaveText(money(expected.contribution));
   await expect(page.getByTestId("text-autres-statuts")).toContainText("7 conventions");
 
-  for (const stage of stages) {
-    await page.getByTestId(`button-filtre-${stage}-avant2021`).click();
-    await expect(page.getByTestId(`link-total-${stage}`))
-      .toHaveText(number.format(summary.parEtape[stage].parPeriode.avant2021.total));
-    await expect(page.getByTestId(`link-total-${stage}`))
-      .toHaveAttribute("href", `/conventions?etape=${stage}&periode=avant2021`);
-    await expect(page.getByTestId("text-total-global")).toHaveText(number.format(expected.total));
-    await expect(page.getByTestId("text-budget-global")).toHaveText(money(expected.budget));
-    for (const other of stages.filter(key => key !== stage)) {
-      await expect(page.getByTestId(`button-filtre-${other}-toutes`)).toHaveAttribute("aria-pressed", "true");
+  for (const period of ["avant2021", "de2021A2026"] as const) {
+    await page.getByTestId(`button-filtre-global-${period}`).click();
+    const selected = { total: 0, budget: 0, contribution: 0 };
+    for (const stage of stages) {
+      const values = summary.parEtape[stage].parPeriode[period];
+      selected.total += values.total;
+      selected.budget += values.montantGlobal;
+      selected.contribution += values.contributionRegionTotale;
+      await expect(page.getByTestId(`link-total-${stage}`)).toHaveText(number.format(values.total));
+      await expect(page.getByTestId(`text-budget-${stage}`)).toHaveText(money(values.montantGlobal));
+      await expect(page.getByTestId(`text-contribution-${stage}`)).toHaveText(money(values.contributionRegionTotale));
+      await expect(page.getByTestId(`link-total-${stage}`))
+        .toHaveAttribute("href", `/conventions?etape=${stage}&periode=${period}`);
     }
-    await page.getByTestId(`button-filtre-${stage}-toutes`).click();
+    await expect(page.getByTestId("text-total-global")).toHaveText(number.format(selected.total));
+    await expect(page.getByTestId("text-budget-global")).toHaveText(money(selected.budget));
+    await expect(page.getByTestId("text-contribution-global")).toHaveText(money(selected.contribution));
+    await expect(page.getByTestId(`button-filtre-global-${period}`)).toHaveAttribute("aria-pressed", "true");
   }
+  await page.getByTestId("button-filtre-global-toutes").click();
+  await expect(page.getByTestId("text-total-global")).toHaveText(number.format(expected.total));
 
   const section = page.getByRole("region", { name: "Synthèse des conventions" });
   for (const width of [360, 768, 1024, 1440]) {
@@ -99,7 +107,7 @@ test("la synthèse globale additionne les trois statuts sans modifier les filtre
     await page.screenshot({ path: testInfo.outputPath(`statuts-${width}.png`) });
   }
 
-  await page.getByTestId("button-filtre-enCoursDeSignature-de2021A2026").click();
+  await page.getByTestId("button-filtre-global-de2021A2026").click();
   await page.getByTestId("link-total-enCoursDeSignature").click();
   await expect(page).toHaveURL(/\/conventions\?etape=enCoursDeSignature&periode=de2021A2026$/);
 
