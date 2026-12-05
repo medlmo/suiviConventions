@@ -108,6 +108,13 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   }
 
   await page.getByTestId("button-filtre-global-de2021A2026").click();
+  await expect(page.getByTestId("link-total-global"))
+    .toHaveAttribute("href", "/conventions?etape=ensemble&periode=de2021A2026");
+  await page.getByTestId("link-total-global").click();
+  await expect(page).toHaveURL(/\/conventions\?etape=ensemble&periode=de2021A2026$/);
+
+  await page.goto("/");
+  await page.getByTestId("button-filtre-global-de2021A2026").click();
   await page.getByTestId("link-total-enCoursDeSignature").click();
   await expect(page).toHaveURL(/\/conventions\?etape=enCoursDeSignature&periode=de2021A2026$/);
 

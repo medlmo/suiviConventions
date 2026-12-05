@@ -22,7 +22,7 @@ const lignes = {
     { id: 200, divisionId: 20, nom: "Service B1" },
   ],
   servicesDgs: [{ id: 300, nom: "Service Coopération" }],
-  maitrisesOuvrage: [{ id: 400, nom: "Commune A" }],
+  maitrisesOuvrage: [{ id: 400, nom: "Commune A", provincePrefectureId: null }],
   secteurs: [{ id: 500, nom: "Tourisme" }],
 };
 
@@ -54,7 +54,7 @@ test("construireReferentiel relie chaque division à sa direction et chaque serv
         }],
       },
     ],
-    maitrisesOuvrage: [{ id: 400, nom: "Commune A" }],
+    maitrisesOuvrage: [{ id: 400, nom: "Commune A", provincePrefectureId: null }],
     servicesDgs: [{ id: 300, nom: "Service Coopération" }],
     secteurs: [{ id: 500, nom: "Tourisme" }],
   });

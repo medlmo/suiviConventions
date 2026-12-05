@@ -30,7 +30,7 @@ async function signIn(
   await page.getByLabel("Nom d'utilisateur").fill(username);
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Pilotage des Conventions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
 }
 
 async function postAsCurrentUser(
@@ -61,6 +61,7 @@ async function createPermissionFixtures(
 
   const ownResponse = await postAsCurrentUser(page, "/conventions", {
     nomConvention: ownTitle,
+    objetConventionFr: "Convention fictive du périmètre autorisé",
     rattachement: dgsScope,
     responsableProjet: "Service Coopération",
     session,
@@ -70,6 +71,7 @@ async function createPermissionFixtures(
 
   const outsideResponse = await postAsCurrentUser(page, "/conventions", {
     nomConvention: outsideTitle,
+    objetConventionFr: "Convention fictive hors périmètre",
     rattachement: division,
     responsableProjet: "Service des Moyens Généraux",
     session,
@@ -100,9 +102,12 @@ async function createPermissionFixtures(
 }
 
 async function exportTitles(page: import("@playwright/test").Page): Promise<string[]> {
+  await page.getByRole("button", { name: "Exporter", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Export Excel (.xlsx)" })).toBeVisible();
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    page.getByRole("button", { name: "Export Excel (.xlsx)" }).click(),
+    dialog.getByRole("button", { name: "Télécharger", exact: true }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/^conventions-\d{4}-\d{2}-\d{2}\.xlsx$/);
 
@@ -146,6 +151,7 @@ test("un administrateur crée une convention, la retrouve et se déconnecte", as
   await expect(page.getByRole("heading", { name: "Nouvelle Convention", exact: true })).toBeVisible();
 
   await page.locator('textarea[name="nomConvention"]').fill(initialTitle);
+  await page.locator('textarea[name="objetConventionFr"]').fill("Convention fictive créée par le test E2E");
   await page.getByTestId("select-rattachement").click();
   await page.getByRole("option", { name: "Direction Générale des Services" }).click();
   await page.getByTestId("select-responsable-projet").click();
@@ -173,7 +179,7 @@ test("le tableau de bord et la liste restent consultables sur mobile", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Pilotage des Conventions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
 
   const noHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -202,6 +208,7 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
 
   const deniedCreation = await postAsCurrentUser(page, "/conventions", {
     nomConvention: `E2E création refusée ${Date.now()}`,
+    objetConventionFr: "Tentative de création hors périmètre",
     ...fixtures.outsideAssignment,
     session: new Date().toISOString().slice(0, 10),
   });
@@ -227,6 +234,7 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
 
   const deniedCreation = await postAsCurrentUser(page, "/conventions", {
     nomConvention: `E2E création directeur refusée ${Date.now()}`,
+    objetConventionFr: "Tentative de création par un directeur",
     rattachement: fixtures.outsideAssignment.rattachement,
     responsableProjet: fixtures.outsideAssignment.responsableProjet,
     session: new Date().toISOString().slice(0, 10),
