@@ -14,6 +14,8 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   await page.getByLabel("Nom d'utilisateur").fill("admin");
   await page.locator("#password").fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Se connecter" }).click();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await page.goto("/");
   await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
 
   // The runner provides an isolated, disposable database: no business rows are touched.

@@ -38,7 +38,7 @@ const queryClient = new QueryClient({
 function Router() {
   const { user } = useAuth();
   const [location, navigate] = useLocation();
-  useEffect(() => { if (user && location === '/sign-in') navigate('/'); }, [user, location, navigate]);
+  useEffect(() => { if (user && location === '/sign-in') navigate('/overview'); }, [user, location, navigate]);
   if (!user) return <SignIn />;
   if (location === '/sign-in') return null;
   const adminRoute = location.startsWith('/admin');

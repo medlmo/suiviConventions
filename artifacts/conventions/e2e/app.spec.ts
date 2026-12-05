@@ -30,7 +30,7 @@ async function signIn(
   await page.getByLabel("Nom d'utilisateur").fill(username);
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 }
 
 async function postAsCurrentUser(
@@ -179,7 +179,7 @@ test("le tableau de bord et la liste restent consultables sur mobile", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await signIn(page);
-  await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
 
   const noHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= window.innerWidth,
