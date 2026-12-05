@@ -75,24 +75,29 @@ décimales. Il refuse un jeu ne contenant pas exactement 175 codes communaux
 distincts. Une évolution réelle du découpage impose de revoir ce contrôle, le
 référentiel et les variantes de noms ensemble.
 
-## Fond de carte OpenStreetMap
+## Carte limitée à Souss Massa
 
-Le navigateur demande directement les tuiles HTTPS de
-`https://tile.openstreetmap.org/{z}/{x}/{y}.png`.
-L’attribution est visible, le navigateur conserve son cache HTTP normal et
-transmet uniquement l’origine comme Referer. Les filtres, noms des conventions
-et montants ne sont pas envoyés à OpenStreetMap. Le fournisseur voit néanmoins
-l’adresse IP, l’origine du site et les tuiles consultées.
-La politique CSP de l’interface autorise ce seul hôte supplémentaire dans
-`img-src`, sans élargir les autorisations de scripts.
+La carte affiche uniquement les géométries locales de la région, sur un fond
+neutre. Il n’y a plus de couche de tuiles mondiale ni d’appel à un fournisseur
+de fond cartographique. Les données dérivées d’OpenStreetMap restent attribuées
+sous ODbL ; l’autorisation CSP pour l’ancien serveur de tuiles a été retirée.
 
-Aucun téléchargement massif, mode hors ligne, préchargement régional ou proxy
-de tuiles n’est ajouté. Respecter la
-[politique OSM](https://operations.osmfoundation.org/policies/tiles/).
-Le service communautaire n’offre pas de garantie de disponibilité : en cas
-d’indisponibilité, un message apparaît et les contours locaux restent disponibles.
-Pour un trafic important, choisir un fournisseur adapté, sans retirer
-l’attribution.
+Les limites régionales et les frontières entre provinces/préfectures sont
+extraites des segments partagés des 175 contours communaux : les segments internes
+à une même province sont éliminés, sans approximation par rectangle ou enveloppe
+convexe. Une double ligne contrastée distingue ces frontières des limites
+communales et les noms des six territoires sont affichés. Ces couches ne capturent
+pas les clics destinés aux communes.
+
+Le déplacement et le dézoom sont contraints à l’emprise régionale. La carte
+s’adapte au redimensionnement ; les filtres conservent leur zoom territorial et
+un bouton permet de revenir à la vue régionale complète.
+
+Le HCP publie une carte du découpage administratif dans sa
+[monographie régionale, édition 2025, figure 1 page 19](https://www.hcp.ma/region-agadir/docs/docs/Monographie%20regionale%20Souss%20Massa%202024.pdf).
+Les pages HCP consultées ne proposaient pas de GeoJSON ni de service de tuiles
+réutilisable. Cette publication est une référence documentaire, pas la source
+des géométries interactives actuellement embarquées.
 
 ## API et exploitation
 

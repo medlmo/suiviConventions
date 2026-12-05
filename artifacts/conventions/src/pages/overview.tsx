@@ -139,7 +139,6 @@ export default function OverviewPage() {
     <div className="space-y-5">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
-        <p className="text-sm text-muted-foreground mt-1">Où les investissements de partenariat atteignent le territoire de Souss Massa, dans votre périmètre d’accès.</p>
       </div>
 
       <Card className="p-4">
@@ -233,7 +232,7 @@ export default function OverviewPage() {
           </div>
           <p className="text-xs text-muted-foreground flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" />Non couverte signifie aucune convention dans la sélection filtrée qui vous est accessible, pas nécessairement une absence d’action régionale.</p>
           {geo.data && <p className="text-[11px] text-muted-foreground break-words">Contours : {geo.data.attribution}
-            {" "}— <ExtLink href={geo.data.source} label="Source" /> · <ExtLink href={geo.data.license} label={geo.data.license.startsWith("http") ? "Licence" : geo.data.license} />. Fond : © OpenStreetMap contributors.</p>}
+            {" "}— <ExtLink href={geo.data.source} label="Source" /> · <ExtLink href={geo.data.license} label={geo.data.license.startsWith("http") ? "Licence" : geo.data.license} />. Carte régionale locale, sans fond mondial.</p>}
         </Card>
 
         <div className="min-w-0">

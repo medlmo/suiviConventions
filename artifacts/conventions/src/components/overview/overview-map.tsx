@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { CircleMarker, GeoJSON, MapContainer, Popup, TileLayer, useMap } from "react-leaflet";
+import { CircleMarker, GeoJSON, MapContainer, Pane, Popup, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { OverviewGeography, OverviewGeoFeature } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
+import { buildRegionBoundaries } from "./region-boundaries";
+import "./overview-map.css";
 
 export type MapMode = "repartition" | "couverture" | "geolocalisation";
 export type Territory = { kind: "commune" | "province"; code: string; name: string };
@@ -35,13 +37,38 @@ export function legendBins(max: number): { color: string; label: string }[] {
 
 const entriesKey = (m: Map<string, number>) => [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`).join(",");
 
-function FitBounds({ features }: { features: OverviewGeoFeature[] }) {
+function FitBounds({ features, allFeatures, resetView }: {
+  features: OverviewGeoFeature[]; allFeatures: OverviewGeoFeature[]; resetView: number;
+}) {
   const map = useMap();
   useEffect(() => {
     if (!features.length) { map.fitBounds(SOUSS_MASSA); return; }
     const b = L.geoJSON({ type: "FeatureCollection", features } as never).getBounds();
     if (b.isValid()) map.fitBounds(b, { padding: [16, 16] });
   }, [features, map]);
+  useEffect(() => {
+    if (resetView === 0) return;
+    const bounds = L.geoJSON({ type: "FeatureCollection", features: allFeatures } as never).getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [16, 16] });
+  }, [resetView, allFeatures, map]);
+  return null;
+}
+
+function RegionViewport({ geography }: { geography: OverviewGeography }) {
+  const map = useMap();
+  useEffect(() => {
+    const bounds = L.geoJSON(geography as never).getBounds();
+    if (!bounds.isValid()) return;
+    const constrain = () => {
+      map.invalidateSize({ pan: false });
+      map.setMinZoom(map.getBoundsZoom(bounds, false, L.point(24, 24)));
+      map.setMaxBounds(bounds.pad(0.12));
+    };
+    constrain();
+    const observer = new ResizeObserver(constrain);
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [geography, map]);
   return null;
 }
 
@@ -56,8 +83,9 @@ type Props = {
 };
 
 export default function OverviewMap({ geography, mode, level, communeCounts, provinceCounts, focus, onBrowse }: Props) {
-  const [tileError, setTileError] = useState(false);
+  const [resetView, setResetView] = useState(0);
   const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng } | null>(null);
+  const boundaries = useMemo(() => buildRegionBoundaries(geography.features), [geography.features]);
   const byProvince = level === "province" && mode === "repartition";
   const max = useMemo(() => Math.max(0, ...(byProvince ? provinceCounts : communeCounts).values()), [byProvince, provinceCounts, communeCounts]);
   const styleKey = `${mode}|${level}|${max}|${entriesKey(communeCounts)}|${entriesKey(provinceCounts)}`;
@@ -67,19 +95,12 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
     const p = (f as unknown as OverviewGeoFeature).properties;
     const c = byProvince ? provinceCounts.get(p.provinceCode) ?? 0 : communeCounts.get(p.code) ?? 0;
     const fill = mode === "couverture" ? (c > 0 ? COVERED : NONE) : mode === "geolocalisation" ? "#f4f1ea" : colorFor(c, max);
-    return { color: byProvince ? fill : "#ffffff", weight: byProvince ? 0.3 : 0.7, fillColor: fill, fillOpacity: mode === "geolocalisation" ? 0.4 : 0.85 };
+    return { color: byProvince ? fill : "#ffffff", weight: byProvince ? 0.3 : 0.6, fillColor: fill, fillOpacity: mode === "geolocalisation" ? 0.65 : 0.95 };
   };
 
   return (
     <div className="relative h-full w-full">
-      <MapContainer bounds={SOUSS_MASSA} className="h-full w-full rounded-lg z-0" scrollWheelZoom={false}>
-        <TileLayer
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
-          referrerPolicy="strict-origin-when-cross-origin"
-          maxZoom={19}
-          eventHandlers={{ tileerror: () => setTileError(true), tileload: () => setTileError(false) }}
-        />
+      <MapContainer bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} maxZoom={14} maxBoundsViscosity={1}>
         <GeoJSON
           key={styleKey}
           data={{ type: "FeatureCollection", features: geography.features } as never}
@@ -93,6 +114,27 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             });
           }}
         />
+        <Pane name="province-boundaries" style={{ zIndex: 450, pointerEvents: "none" }}>
+          <GeoJSON data={boundaries.region} interactive={false}
+            style={{ color: "#ffffff", weight: 5, opacity: 1 }} />
+          <GeoJSON data={boundaries.region} interactive={false}
+            style={{ color: "#243d55", weight: 2.5, opacity: 1 }} />
+          <GeoJSON data={boundaries.provinces} interactive={false}
+            style={{ color: "#ffffff", weight: 4.5, opacity: 1 }} />
+          <GeoJSON data={boundaries.provinces} interactive={false}
+            style={{ color: "#243d55", weight: 1.8, opacity: 1 }} />
+        </Pane>
+        <Pane name="province-labels" style={{ zIndex: 460, pointerEvents: "none" }}>
+          {boundaries.labels.map(p => (
+            <CircleMarker key={p.code} center={[p.center[1], p.center[0]]} radius={0}
+              interactive={false} pathOptions={{ stroke: false, fill: false }}>
+              <Tooltip permanent direction="center" className="overview-province-label"
+                offset={p.code === "09001" ? [0, -15] : p.code === "09273" ? [26, 7] : [0, 0]}>
+                {p.name}
+              </Tooltip>
+            </CircleMarker>
+          ))}
+        </Pane>
         {mode === "geolocalisation" && geography.features.map((f) => {
           const c = communeCounts.get(f.properties.code) ?? 0;
           if (c <= 0 || f.properties.center.length < 2) return null;
@@ -120,13 +162,19 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             </div>
           </Popup>
         )}
-        <FitBounds features={focus} />
+        <FitBounds features={focus} allFeatures={geography.features} resetView={resetView} />
+        <RegionViewport geography={geography} />
       </MapContainer>
-      {tileError && (
-        <div role="status" className="absolute top-2 left-1/2 -translate-x-1/2 z-[500] rounded-md border bg-card px-3 py-1.5 text-xs shadow">
-          Fond de carte indisponible. Les contours locaux restent consultables.
-        </div>
-      )}
+      <div className="absolute right-2 top-2 z-[500]">
+        <Button size="sm" variant="outline" className="h-8 bg-card text-xs shadow-sm"
+          onClick={() => setResetView(value => value + 1)}>
+          Recentrer la région
+        </Button>
+      </div>
+      <div className="absolute left-2 bottom-2 z-[500] max-w-[70%] rounded bg-card/90 px-2 py-1 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Provinces / Préfectures</div>
+        <div>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</div>
+      </div>
     </div>
   );
 }

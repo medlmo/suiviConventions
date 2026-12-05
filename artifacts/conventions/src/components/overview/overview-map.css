@@ -1,0 +1,32 @@
+.overview-regional-map.leaflet-container {
+  background: #f5f3ed;
+  font-family: inherit;
+}
+
+.overview-regional-map .overview-province-label.leaflet-tooltip {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: #16324c;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  width: 85px;
+  text-shadow: 0 1px 2px #fff, 1px 0 2px #fff, -1px 0 2px #fff, 0 -1px 2px #fff;
+  pointer-events: none;
+}
+
+.overview-regional-map .overview-province-label::before {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .overview-regional-map .overview-province-label.leaflet-tooltip {
+    font-size: 11px;
+    width: 95px;
+  }
+}
