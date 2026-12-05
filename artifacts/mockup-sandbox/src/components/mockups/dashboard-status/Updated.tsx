@@ -146,17 +146,17 @@ function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes | undefi
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">Nombre total</dt>
             <dd className="mt-1 flex items-baseline gap-2">
-              <span className="text-xl font-bold tabular-nums" data-testid="text-total-global">{nombre.format(global.total)}</span>
+              <span className="text-xl font-bold tabular-nums xl:text-2xl" data-testid="text-total-global">{nombre.format(global.total)}</span>
               <span className="text-sm text-muted-foreground">{global.total === 1 ? "convention" : "conventions"}</span>
             </dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">Budget global</dt>
-            <dd className="mt-1 text-xl font-bold tabular-nums" data-testid="text-budget-global">{mad(global.montantGlobal)}</dd>
+            <dd className="mt-1 text-xl font-bold tabular-nums xl:text-2xl" data-testid="text-budget-global">{mad(global.montantGlobal)}</dd>
           </div>
           <div className="min-w-0">
             <dt className="text-xs text-muted-foreground">Contribution Région</dt>
-            <dd className="mt-1 text-xl font-bold tabular-nums text-emerald-700" data-testid="text-contribution-global">{mad(global.contributionRegionTotale)}</dd>
+            <dd className="mt-1 text-xl font-bold tabular-nums text-emerald-700 xl:text-2xl" data-testid="text-contribution-global">{mad(global.contributionRegionTotale)}</dd>
             <p className="mt-1 text-xs text-muted-foreground tabular-nums" data-testid="text-global-ratio">
               {ratioGlobal === null ? "Aucune donnée financière" : `${pct.format(ratioGlobal)} du budget financé par la Région`}
             </p>
