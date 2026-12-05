@@ -10,6 +10,12 @@ La commande crée une base PostgreSQL temporaire, démarre l’API et l’interf
 
 Les parcours couvrent la connexion, la création et la modification d’une convention, la consultation mobile, les limites d’un chef de service et les droits de lecture seule d’un directeur. Ils vérifient également que les exports Excel respectent le périmètre du compte connecté et contiennent des classeurs lisibles.
 
+`dashboard-status.spec.ts` vérifie la synthèse globale des trois statuts du tableau
+de bord : sommes financières et effectifs, exclusion des statuts historiques,
+indépendance des filtres de période, destination des liens, budget nul et absence
+de débordement à 360, 768, 1024 et 1440 pixels. Les conventions sont fictives et
+créées uniquement dans la base temporaire du lanceur.
+
 Sur une machine locale ou en CI, installer une fois Chromium pour Playwright :
 
 ```sh
