@@ -184,25 +184,6 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           Recentrer la région
         </Button>
       </div>
-      {mode === "repartition" && (
-        <div className="pointer-events-none absolute bottom-14 right-2 z-[500] w-[260px] max-w-[calc(100%-1rem)] rounded-lg border bg-card/95 p-3 shadow-sm" aria-label="Légende du nombre de conventions">
-          <p className="mb-2 text-xs font-medium">Conventions par {byProvince ? "province / préfecture" : "commune"}</p>
-          {max > 0 && (
-            <div className="mb-2 flex">
-              {legendBins(max).map(bin => (
-                <div key={bin.label} className="min-w-0 flex-1 text-center">
-                  <div className="h-3" style={{ backgroundColor: bin.color }} />
-                  <span className="mt-1 block text-[10px] tabular-nums text-muted-foreground">{bin.label}</span>
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
-            <i className="h-3 w-3 rounded-sm border" style={{ backgroundColor: NONE }} />
-            Aucune convention
-          </div>
-        </div>
-      )}
       <div className="absolute left-2 bottom-2 z-[500] max-w-[70%] rounded bg-card/90 px-2 py-1 text-[10px] text-muted-foreground">
         <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Provinces / Préfectures</div>
         <div>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</div>
