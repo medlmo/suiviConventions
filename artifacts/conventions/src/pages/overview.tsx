@@ -82,7 +82,7 @@ export default function OverviewPage() {
     document.title = "Overview — Vue territoriale — Région Souss Massa";
     return () => { document.title = previousTitle; };
   }, []);
-  const [f, setF] = useState({ province: "", commune: "", annee: "", secteur: "", statut: "", partenaire: "" });
+  const [f, setF] = useState({ province: "", commune: "", annee: "", secteur: "", statut: "" });
   const [mode, setMode] = useState<MapMode>("repartition");
   const [level, setLevel] = useState<"commune" | "province">("commune");
   const [browse, setBrowse] = useState<Territory | null>(null);
@@ -94,7 +94,6 @@ export default function OverviewPage() {
     if (f.annee) p.annee = Number(f.annee);
     if (f.secteur) p.secteur = f.secteur;
     if (f.statut) p.statut = f.statut;
-    if (f.partenaire) p.partenaire = f.partenaire;
     return p;
   }, [f]);
 
@@ -146,13 +145,12 @@ export default function OverviewPage() {
           <FilterSelect id="annee" label="Année" value={f.annee} onChange={set("annee")} options={(o?.annees ?? []).map((a) => ({ value: String(a), label: String(a) }))} disabled={!o} />
           <FilterSelect id="secteur" label="Secteur d’intervention" value={f.secteur} onChange={set("secteur")} options={(o?.secteurs ?? []).map((v) => ({ value: v, label: v }))} disabled={!o} />
           <FilterSelect id="statut" label="Statut" value={f.statut} onChange={set("statut")} options={(o?.statuts ?? []).map((v) => ({ value: v, label: v }))} disabled={!o} />
-          <FilterSelect id="partenaire" label="Partenaire" value={f.partenaire} onChange={set("partenaire")} options={(o?.partenaires ?? []).map((v) => ({ value: v, label: v }))} disabled={!o} />
         </div>
         <p className="text-xs text-muted-foreground mt-3">Année : date de session pour les conventions en cours de visa ou de signature, date de visa pour les autres. Les conventions sans date n’apparaissent que dans « Tous ».</p>
         <div className="flex items-center justify-between mt-2 min-h-8">
           <span className="text-xs text-muted-foreground" aria-live="polite">{updating ? "Mise à jour des indicateurs..." : ""}
             {options.isError && <span className="text-destructive">Options de filtres indisponibles. <Button size="sm" variant="outline" className="h-7 ml-1" onClick={() => void options.refetch()} data-testid="button-retry-options">Réessayer</Button></span>}</span>
-          {active && <Button size="sm" variant="ghost" onClick={() => { setBrowse(null); setF({ province: "", commune: "", annee: "", secteur: "", statut: "", partenaire: "" }); }} data-testid="button-reset-filters"><RotateCcw className="w-3.5 h-3.5 mr-1" />Réinitialiser</Button>}
+          {active && <Button size="sm" variant="ghost" onClick={() => { setBrowse(null); setF({ province: "", commune: "", annee: "", secteur: "", statut: "" }); }} data-testid="button-reset-filters"><RotateCcw className="w-3.5 h-3.5 mr-1" />Réinitialiser</Button>}
         </div>
       </Card>
 
