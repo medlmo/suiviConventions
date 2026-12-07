@@ -81,9 +81,6 @@ export function ConventionsAssistant() {
                   {question}
                 </Button>
               ))}
-              <p className="text-xs text-muted-foreground">
-                Les questions reconnues sont traitées sans appel à un modèle externe. L’interprétation IA avancée reste désactivée tant qu’elle n’est pas autorisée.
-              </p>
             </div>
           )}
           {exchanges.map(({ id, question, answer, error }) => (
