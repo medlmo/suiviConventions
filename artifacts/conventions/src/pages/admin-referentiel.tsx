@@ -170,7 +170,6 @@ export default function AdminReferentiel() {
             {estCommune(item.nom) && <div className="grid gap-2 px-4 pb-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
               <span className="hidden sm:block" />
               <div className="max-w-xl space-y-1.5">
-                <label className="text-xs font-medium text-muted-foreground" htmlFor={`territory-parent-${item.id}`}>Rattachement HCP (modifiable si nécessaire)</label>
                 <Select
                   value={item.provincePrefectureId == null ? "none" : String(item.provincePrefectureId)}
                   onValueChange={value => {
@@ -187,7 +186,7 @@ export default function AdminReferentiel() {
                   }}
                   disabled={mutation.isPending || provincesPrefectures.length === 0}
                 >
-                  <SelectTrigger id={`territory-parent-${item.id}`} data-testid={`select-territory-parent-${item.id}`}>
+                  <SelectTrigger id={`territory-parent-${item.id}`} data-testid={`select-territory-parent-${item.id}`} aria-label={`Province ou préfecture de ${item.nom}`}>
                     <SelectValue placeholder="Choisir une province ou préfecture" />
                   </SelectTrigger>
                   <SelectContent>
