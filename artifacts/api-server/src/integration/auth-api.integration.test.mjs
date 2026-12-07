@@ -828,6 +828,20 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
         budget: 1000,
       }], "deux communes dans une province ne doublent pas le montant de la convention");
 
+      const repartition = await apiRequest(baseUrl, "/assistant/conventions", {
+        cookie: cookies.chef_service,
+        origin,
+        method: "POST",
+        body: { question: "répartition des conventions par province" },
+      });
+      assert.equal(repartition.status, 200);
+      const repartitionAnswer = await repartition.json();
+      assert.deepEqual(repartitionAnswer.groups, [{
+        label: "Agadir-Ida-Ou-Tanane",
+        nombre: 1,
+      }]);
+      assert.doesNotMatch(repartitionAnswer.message, /budget alloué/u);
+
       const divisionAnswer = await ask(cookies.chef_division);
       assert.deepEqual(
         divisionAnswer.groups.map(group => group.label).sort(),

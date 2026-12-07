@@ -68,7 +68,7 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
 
   plan.metric = /\bcontributions?\b/u.test(value) ? "contribution"
     : /\b(budget|budgets|investissement|montants?)\b/u.test(value) ? "budget"
-      : /\b(combien|nombre)\b/u.test(value) ? "nombre" : null;
+      : /\b(combien|nombre|repartitions?)\b/u.test(value) ? "nombre" : null;
   plan.stage = matchingStages[0]?.[0] ?? null;
   if (/\b(en retard|hors echeance|echeances? depassees?)\b/u.test(value)) plan.alert = "EN_RETARD";
   else if (/\b(31 a 60 jours|a preparer)\b/u.test(value)) plan.alert = "A_PREPARER";
@@ -109,7 +109,7 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
   }
   const allowedWords = new Set((
     "quel quelle quels quelles est sont le la les du de des d l un une et en a au aux " +
-    "combien nombre total totaux toutes tous convention conventions budget budgets global globale " +
+    "combien nombre repartition repartitions total totaux toutes tous convention conventions budget budgets global globale " +
     "alloue allouee alloues allouees investissement investissements montant montants contribution contributions " +
     "region regional regionale regionales regionaux pour par province provinces commune communes secteur secteurs " +
     "partenaire partenaires statut statuts annee annees " +

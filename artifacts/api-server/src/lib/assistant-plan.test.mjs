@@ -16,6 +16,13 @@ test("le parseur local reconnaît les indicateurs, regroupements et années expl
   assert.equal(plan.toYear, 2026);
 });
 
+test("une demande de répartition des conventions par province donne le nombre par province", () => {
+  const plan = planAssistantQuestionLocally("répartition des conventions par province");
+  assert.equal(plan.supported, true);
+  assert.equal(plan.group, "province");
+  assert.equal(plan.metric, "nombre");
+});
+
 test("les alertes reconnues sont converties en filtres métier existants", () => {
   const plan = planAssistantQuestionLocally("Combien de conventions sont en retard ?");
   assert.equal(plan.supported, true);
