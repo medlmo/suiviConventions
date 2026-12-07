@@ -139,7 +139,7 @@ export default function OverviewPage() {
       </div>
 
       <Card className="p-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <FilterSelect id="province" label="Province / Préfecture" value={f.province} onChange={set("province")} options={provinces} disabled={!geo.data} />
           <FilterSelect id="commune" label="Commune" value={f.commune} onChange={set("commune")} options={communes} disabled={!geo.data} />
           <FilterSelect id="annee" label="Année" value={f.annee} onChange={set("annee")} options={(o?.annees ?? []).map((a) => ({ value: String(a), label: String(a) }))} disabled={!o} />
