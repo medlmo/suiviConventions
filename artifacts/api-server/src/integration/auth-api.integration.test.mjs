@@ -782,8 +782,9 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
           contributionRegion: 50000,
         },
       ];
+      const fixtureIds = [];
       for (const fixture of fixtures) {
-        await createConvention(baseUrl, cookie, origin, {
+        const created = await createConvention(baseUrl, cookie, origin, {
           nomConvention: fixture.name,
           rattachement: fixture.rattachement,
           responsableProjet: fixture.responsableProjet,
@@ -795,6 +796,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
             : {}),
           session: "2026-01-15",
         });
+        fixtureIds.push(Number(created.id));
       }
 
       async function ask(cookieForRole) {
@@ -856,6 +858,10 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
         body: { question: "x" },
       });
       assert.equal(invalid.status, 400);
+      run("psql", [
+        "--no-psqlrc", "-qAt", databaseUrl, "-v", "ON_ERROR_STOP=1",
+        "-c", `DELETE FROM conventions WHERE id IN (${fixtureIds.join(",")})`,
+      ]);
     });
 
     await t.test("des connexions concurrentes conservent trois sessions et révoquent la plus ancienne", async () => {
@@ -1862,6 +1868,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       method: "POST",
       body: {
         nomConvention: "Test périmètre — création interdite",
+        objetConventionFr: "Convention fictive hors périmètre",
         session: "2026-01-01",
         rattachement: division,
         responsableProjet: peerService,
@@ -1931,6 +1938,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       method: "POST",
       body: {
         nomConvention: "Test périmètre — création hors division",
+        objetConventionFr: "Convention fictive hors division",
         session: "2026-01-01",
         rattachement: otherDivision,
         responsableProjet: otherDivisionService,

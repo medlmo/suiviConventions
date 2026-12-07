@@ -189,12 +189,13 @@ test("l’assistant répond sur les pages de pilotage sans conserver la conversa
     page.getByRole("button", { name: "Combien de conventions sont en retard ?" }).click(),
   ]);
   expect(response.status()).toBe(200);
-  await expect(page.getByText(/conventions? · budget alloué/)).toBeVisible();
+  const answer = await response.json();
+  await expect(page.getByRole("log").getByText(answer.message, { exact: true })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();
   await page.getByRole("button", { name: "Assistant IA" }).click();
-  await expect(page.getByRole("log").getByText(/conventions? · budget alloué/)).toHaveCount(0);
+  await expect(page.getByRole("log").getByText(answer.message, { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("link", { name: "Toutes les conventions" }).click();
   await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();

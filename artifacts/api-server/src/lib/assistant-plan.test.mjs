@@ -30,6 +30,9 @@ test("les demandes ambiguës, de liste ou de modification restent hors périmèt
     "Compare les échéances mensuelles",
     "Combien de conventions par province et par secteur ?",
     "Combien de conventions en 2026 et 2025 ?",
+    "Quel est le budget des infrastructures ?",
+    "Combien de conventions sans partenaire ?",
+    "Combien de conventions non approuvées ?",
   ]) {
     assert.equal(planAssistantQuestionLocally(question).supported, false, question);
   }

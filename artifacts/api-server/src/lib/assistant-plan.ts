@@ -63,7 +63,7 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
     ["autres", /\bapprouvees?(?: par le conseil)?\b/u],
   ] as const;
   const matchingStages = stages.filter(([, pattern]) => pattern.test(value));
-  if (matchingStages.length > 1 || /\b(?:non visees?|annulees?|rejetees?|resiliees?|cloturees?)\b/u.test(value)) return plan;
+  if (matchingStages.length > 1 || /\b(?:non (?:visees?|approuvees?)|annulees?|rejetees?|resiliees?|cloturees?)\b/u.test(value)) return plan;
   plan.group = groups[0] ? assistantGroup.parse(groups[0][1]) : null;
 
   plan.metric = /\bcontributions?\b/u.test(value) ? "contribution"
@@ -101,6 +101,24 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
   // A place introduced only by a preposition is ambiguous in the local parser.
   if (/\b(?:a|dans)\s+(?!terme\b|declencher\b|preparer\b|tenir\b|la province\b|la commune\b|les \d+ jours\b)(?:[a-z]|la |le )/u.test(value)
       && !plan.commune && !plan.province && !plan.alert) return plan;
+
+  // Fail closed rather than silently ignoring an unrecognised business criterion.
+  let remaining = value;
+  for (const field of ["province", "commune", "secteur", "partenaire", "statut"] as const) {
+    if (plan[field]) remaining = remaining.replace(normalizeAssistantText(plan[field]!), "");
+  }
+  const allowedWords = new Set((
+    "quel quelle quels quelles est sont le la les du de des d l un une et en a au aux " +
+    "combien nombre total totaux toutes tous convention conventions budget budgets global globale " +
+    "alloue allouee alloues allouees investissement investissements montant montants contribution contributions " +
+    "region regional regionale regionales regionaux pour par province provinces commune communes secteur secteurs " +
+    "partenaire partenaires statut statuts annee annees " +
+    "fais faire donne donner moi une synthese bilan cours visa signature vise visee visees vises approuve approuvee approuvees approuves conseil " +
+    "avant apres depuis entre jusqu jusquen retard hors echeance echeances depassee depassees " +
+    "sous dans jours preparer declencher comite comites suivi tenu tenus frequence conditionnelle non renseignee renseignees"
+  ).split(" "));
+  if (remaining.replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/u)
+    .some(word => !/^\d{4}$|^0$|^30$|^31$|^60$/u.test(word) && !allowedWords.has(word))) return emptyPlan;
 
   plan.supported = /\b(?:conventions?|budget|contributions?|synthese|bilan|montant|investissement)\b/u.test(value)
     && !/\bnon visees?\b/u.test(value);
