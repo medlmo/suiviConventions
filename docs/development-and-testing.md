@@ -122,6 +122,29 @@ données fictives de démonstration.
 
 ## Diagnostic rapide
 
+### Assistant IA des conventions
+
+Le panneau d’assistance apparaît sur le tableau de bord, Overview et la liste des
+conventions. `POST /api/assistant/conventions` exige une session active. La
+requête est convertie en filtres strictement validés ; le modèle ne génère ni SQL
+ni accès direct à PostgreSQL. Les sommes sont calculées côté serveur en lecture
+seule, avec `buildVisibleConventionConditions`, un délai SQL de quatre secondes
+et les habilitations du compte courant. Les réponses ne contiennent que des
+agrégats, au plus douze groupes ; les conversations ne sont pas persistées.
+
+Par défaut, les questions reconnues sont interprétées localement. Le fournisseur
+IA est désactivé : les questions non reconnues demandent une précision et aucun
+appel facturé n’est envoyé. Son activation nécessite d’abord l’accord explicite
+sur la facturation en crédits, puis la connexion OpenAI gérée par Replit et le
+paramètre serveur `CONVENTIONS_ASSISTANT_AI_ENABLED=true`. L’interprétation
+utilise alors `gpt-6-luna` et transmet uniquement le texte de la question, sans
+historique de conversation ni résultats PostgreSQL. Les erreurs de fournisseur
+sont signalées, pas transformées en réponses vides.
+
+Vérifications ciblées : `pnpm --filter @workspace/api-server run test:unit`,
+`pnpm --filter @workspace/api-server run test:integration` et
+`pnpm --filter @workspace/conventions run test:e2e`.
+
 1. Vérifier que les workflows API et interface sont démarrés.
 2. Vérifier les journaux de l’API pour l’événement et le code d’erreur, sans
    copier de contenu sensible dans un rapport.

@@ -959,6 +959,33 @@ export const CreateConventionResponse = zod.object({
 
 
 /**
+ * @summary Interroger les indicateurs agrégés du périmètre de l’utilisateur
+ */
+export const askConventionsAssistantBodyQuestionMin = 3;
+export const askConventionsAssistantBodyQuestionMax = 450;
+
+
+
+export const AskConventionsAssistantBody = zod.object({
+  "question": zod.string().min(askConventionsAssistantBodyQuestionMin).max(askConventionsAssistantBodyQuestionMax)
+})
+
+export const askConventionsAssistantResponseGroupsMax = 12;
+
+
+
+export const AskConventionsAssistantResponse = zod.object({
+  "message": zod.string(),
+  "groups": zod.array(zod.object({
+  "label": zod.string(),
+  "nombre": zod.int(),
+  "budget": zod.number().optional(),
+  "contribution": zod.number().optional()
+})).max(askConventionsAssistantResponseGroupsMax)
+})
+
+
+/**
  * @summary Indicateurs territoriaux distincts et répartition, limités au périmètre de l'utilisateur
  */
 export const getOverviewQueryProvinceRegExp = new RegExp('^[0-9]{5}$');

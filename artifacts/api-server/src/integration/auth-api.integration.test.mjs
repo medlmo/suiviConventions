@@ -373,10 +373,15 @@ async function createConvention(baseUrl, cookie, origin, body) {
     cookie,
     origin,
     method: "POST",
-    body: { session: "2026-01-01", ...body },
+    body: {
+      objetConventionFr: "Convention fictive de test",
+      session: "2026-01-01",
+      ...body,
+    },
   });
-  assert.equal(response.status, 201, `la convention « ${body.nomConvention} » doit être créée`);
-  return response.json();
+  const payload = await response.json();
+  assert.equal(response.status, 201, `la convention « ${body.nomConvention} » doit être créée : ${JSON.stringify(payload)}`);
+  return payload;
 }
 
 function assertConventionNames(payload, expectedNames, message) {
@@ -483,6 +488,12 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     assert.equal(unauthenticated.status, 401);
     const notificationsUnauthenticated = await apiRequest(baseUrl, "/notifications");
     assert.equal(notificationsUnauthenticated.status, 401);
+    const assistantUnauthenticated = await apiRequest(baseUrl, "/assistant/conventions", {
+      origin: `http://127.0.0.1:${port}`,
+      method: "POST",
+      body: { question: "Combien de conventions ?" },
+    });
+    assert.equal(assistantUnauthenticated.status, 401, "l’assistant exige une session active");
 
     const origin = `http://127.0.0.1:${port}`;
     const forbiddenOrigin = await fetch(`${baseUrl}/auth/login`, {
@@ -729,6 +740,123 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.equal(creation.status, 201, `le compte ${account.username} doit être créé`);
       cookies[account.key] = await loginAs(baseUrl, origin, account.username);
     }
+
+    await t.test("l’assistant agrège uniquement les conventions visibles selon le rôle", async () => {
+      for (const nom of [
+        "Province de Agadir-Ida-Ou-Tanane",
+        "Commune de Agadir",
+        "Commune d'Aourir",
+      ]) {
+        const reference = await apiRequest(baseUrl, "/admin/reference-data/maitrises-ouvrage", {
+          cookie,
+          origin,
+          method: "POST",
+          body: { nom },
+        });
+        assert.equal(reference.status, 200, `le territoire « ${nom} » doit être ajouté au référentiel de test`);
+      }
+
+      const fixtures = [
+        {
+          name: `Assistant — service ${Date.now()}`,
+          rattachement: division,
+          responsableProjet: service,
+          secteur: "Assistant secteur service",
+          enveloppeBudgetaire: 1000,
+          contributionRegion: 400,
+        },
+        {
+          name: `Assistant — division ${Date.now()}`,
+          rattachement: division,
+          responsableProjet: peerService,
+          secteur: "Assistant secteur division",
+          enveloppeBudgetaire: 2000,
+          contributionRegion: 800,
+        },
+        {
+          name: `Assistant — hors division ${Date.now()}`,
+          rattachement: otherDivision,
+          responsableProjet: otherDivisionService,
+          secteur: "Assistant secteur hors périmètre",
+          enveloppeBudgetaire: 100000,
+          contributionRegion: 50000,
+        },
+      ];
+      for (const fixture of fixtures) {
+        await createConvention(baseUrl, cookie, origin, {
+          nomConvention: fixture.name,
+          rattachement: fixture.rattachement,
+          responsableProjet: fixture.responsableProjet,
+          secteur: fixture.secteur,
+          enveloppeBudgetaire: fixture.enveloppeBudgetaire,
+          contributionRegion: fixture.contributionRegion,
+          ...(fixture.secteur === "Assistant secteur service"
+            ? { communes: ["Commune de Agadir", "Commune d'Aourir"] }
+            : {}),
+          session: "2026-01-15",
+        });
+      }
+
+      async function ask(cookieForRole) {
+        const response = await apiRequest(baseUrl, "/assistant/conventions", {
+          cookie: cookieForRole,
+          origin,
+          method: "POST",
+          body: { question: "Quel est le budget alloué par secteur ?" },
+        });
+        assert.equal(response.status, 200);
+        return response.json();
+      }
+
+      const serviceAnswer = await ask(cookies.chef_service);
+      assert.deepEqual(serviceAnswer.groups.map(group => group.label), ["Assistant secteur service"]);
+      assert.equal(serviceAnswer.groups[0].budget, 1000);
+
+      const territorial = await apiRequest(baseUrl, "/assistant/conventions", {
+        cookie: cookies.chef_service,
+        origin,
+        method: "POST",
+        body: { question: "Quel est le budget alloué par province ?" },
+      });
+      assert.equal(territorial.status, 200);
+      const territorialAnswer = await territorial.json();
+      assert.deepEqual(territorialAnswer.groups, [{
+        label: "Agadir-Ida-Ou-Tanane",
+        nombre: 1,
+        budget: 1000,
+      }], "deux communes dans une province ne doublent pas le montant de la convention");
+
+      const divisionAnswer = await ask(cookies.chef_division);
+      assert.deepEqual(
+        divisionAnswer.groups.map(group => group.label).sort(),
+        ["Assistant secteur division", "Assistant secteur service"],
+      );
+      assert.equal(divisionAnswer.groups.reduce((sum, group) => sum + group.budget, 0), 3000);
+
+      const globalAnswer = await ask(cookies.directeur_general_services);
+      assert.deepEqual(
+        globalAnswer.groups.map(group => group.label).sort(),
+        ["Assistant secteur division", "Assistant secteur hors périmètre", "Assistant secteur service"],
+      );
+      assert.equal(globalAnswer.groups.reduce((sum, group) => sum + group.budget, 0), 103000);
+
+      const unsupported = await apiRequest(baseUrl, "/assistant/conventions", {
+        cookie: cookies.chef_service,
+        origin,
+        method: "POST",
+        body: { question: "Donne moi la liste des conventions de mon service" },
+      });
+      assert.equal(unsupported.status, 200);
+      assert.deepEqual((await unsupported.json()).groups, [], "les demandes de dossiers individuels sont refusées");
+
+      const invalid = await apiRequest(baseUrl, "/assistant/conventions", {
+        cookie: cookies.chef_service,
+        origin,
+        method: "POST",
+        body: { question: "x" },
+      });
+      assert.equal(invalid.status, 400);
+    });
 
     await t.test("des connexions concurrentes conservent trois sessions et révoquent la plus ancienne", async () => {
       const accountResponse = await apiRequest(baseUrl, "/admin/users", {

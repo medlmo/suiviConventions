@@ -16,6 +16,7 @@ import AdminReferentiel from '@/pages/admin-referentiel';
 import AdminOperations from '@/pages/admin-operations';
 import { AuthProvider, useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
+import { ConventionsAssistant } from '@/components/conventions-assistant';
 
 const Overview = lazy(() => import('@/pages/overview'));
 
@@ -60,6 +61,7 @@ function Router() {
           <Route component={NotFound} />
         </Switch>
       </RoutedErrorBoundary>
+      {['/', '/overview', '/conventions'].includes(location) && <ConventionsAssistant key={user.id} />}
     </AppLayout>
   );
 }

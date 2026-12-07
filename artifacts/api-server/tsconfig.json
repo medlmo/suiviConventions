@@ -18,6 +18,9 @@
     },
     {
       "path": "../../lib/organisation"
+    },
+    {
+      "path": "../../lib/integrations-openai-ai-server"
     }
   ]
 }

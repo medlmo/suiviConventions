@@ -1393,6 +1393,27 @@ export const ListConventionsOrdre = {
   desc: 'desc',
 } as const;
 
+export type AskConventionsAssistantBody = {
+  /**
+     * @minLength 3
+     * @maxLength 450
+     */
+  question: string;
+};
+
+export type AskConventionsAssistant200GroupsItem = {
+  label: string;
+  nombre: number;
+  budget?: number;
+  contribution?: number;
+};
+
+export type AskConventionsAssistant200 = {
+  message: string;
+  /** @maxItems 12 */
+  groups: AskConventionsAssistant200GroupsItem[];
+};
+
 export type GetOverviewParams = {
 /**
  * @pattern ^[0-9]{5}$

@@ -649,6 +649,53 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/Erreur" }
 
+  /assistant/conventions:
+    post:
+      operationId: askConventionsAssistant
+      tags: [conventions]
+      summary: Interroger les indicateurs agrégés du périmètre de l’utilisateur
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [question]
+              properties:
+                question: { type: string, minLength: 3, maxLength: 450 }
+      responses:
+        "200":
+          description: Réponse calculée ou demande de précision
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message, groups]
+                properties:
+                  message: { type: string }
+                  groups:
+                    type: array
+                    maxItems: 12
+                    items:
+                      type: object
+                      required: [label, nombre]
+                      properties:
+                        label: { type: string }
+                        nombre: { type: integer }
+                        budget: { type: number }
+                        contribution: { type: number }
+        "400":
+          description: Question invalide
+        "401":
+          description: Session requise
+        "403":
+          description: Accès refusé
+        "429":
+          description: Limite temporaire de questions atteinte
+        "503":
+          description: Service IA indisponible ou non autorisé
+
   /overview:
     get:
       operationId: getOverview

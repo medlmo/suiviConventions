@@ -175,6 +175,31 @@ test("un administrateur crée une convention, la retrouve et se déconnecte", as
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
 });
 
+test("l’assistant répond sur les pages de pilotage sans conserver la conversation", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();
+  await page.getByRole("button", { name: "Assistant IA" }).click();
+  await expect(page.getByRole("heading", { name: "Assistant des conventions" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Votre question" })).toBeVisible();
+
+  const [response] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url().includes("/api/assistant/conventions") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Combien de conventions sont en retard ?" }).click(),
+  ]);
+  expect(response.status()).toBe(200);
+  await expect(page.getByText(/conventions? · budget alloué/)).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();
+  await page.getByRole("button", { name: "Assistant IA" }).click();
+  await expect(page.getByRole("log").getByText(/conventions? · budget alloué/)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("link", { name: "Toutes les conventions" }).click();
+  await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();
+});
+
 test("le tableau de bord et la liste restent consultables sur mobile", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

@@ -4,7 +4,9 @@ import type { OpenApiTypes } from "@workspace/api-zod";
 import type { SessionUser } from "./auth";
 import type { ReferenceData } from "./reference-data";
 import { buildVisibleConventionConditions } from "./convention-access";
-import { dashboardReferenceDateSql } from "./dashboard-convention-filters";
+import { dashboardReferenceDateSql, dashboardStageSql } from "./dashboard-convention-filters";
+import { niveauAlerteSql } from "./alertes";
+import type { AssistantPlan } from "./assistant-plan";
 import {
   communeValuesSql, provinceValuesSql, territoryKeySql, communeByCode, provinceByCode,
 } from "./overview-geography";
@@ -26,7 +28,7 @@ const geographyCtes = sql`
  * Each filtered row is one convention. Territory expansion only happens AFTER
  * this set is established: never sum financial amounts after an unnest/join.
  */
-function filteredCtes(user: SessionUser, reference: ReferenceData, filters: OverviewFilters): SQL {
+function filteredCtes(user: SessionUser, reference: ReferenceData, filters: OverviewFilters, assistant?: AssistantPlan): SQL {
   const predicates: SQL[] = [];
   if (filters.commune) predicates.push(sql`EXISTS (
     SELECT 1 FROM unnest(${conventionsTable.communes}) AS cm(name)
@@ -48,15 +50,90 @@ function filteredCtes(user: SessionUser, reference: ReferenceData, filters: Over
   if (filters.secteur) predicates.push(eq(conventionsTable.secteur, filters.secteur));
   if (filters.statut) predicates.push(eq(conventionsTable.statutConvention, filters.statut));
   if (filters.partenaire) predicates.push(sql`${filters.partenaire} = ANY(${conventionsTable.partenaires})`);
+  if (assistant?.stage) predicates.push(sql`${dashboardStageSql} = ${assistant.stage}`);
+  if (assistant?.alert) predicates.push(sql`${niveauAlerteSql} = ${assistant.alert}`);
+  if (assistant?.fromYear) predicates.push(sql`${dashboardReferenceDateSql} >= ${`${assistant.fromYear}-01-01`}::date`);
+  if (assistant?.toYear) predicates.push(sql`${dashboardReferenceDateSql} < ${`${assistant.toYear + 1}-01-01`}::date`);
   const visible = buildVisibleConventionConditions(user, reference, and(...predicates));
+  const projectionAssistant = assistant
+    ? sql`, ${conventionsTable.secteur} AS sector, ${conventionsTable.partenaires} AS partners,
+          extract(year FROM ${dashboardReferenceDateSql})::integer AS reference_year`
+    : sql``;
   return sql`WITH ${geographyCtes}, filtered AS MATERIALIZED (
     SELECT ${conventionsTable.id} AS id, ${conventionsTable.nomConvention} AS name,
       ${conventionsTable.objetConventionFr} AS object_fr, ${conventionsTable.statutConvention} AS status,
       ${conventionsTable.enveloppeBudgetaire} AS investment,
       ${conventionsTable.contributionRegion} AS regional_contribution,
       ${conventionsTable.communes} AS communes, ${conventionsTable.provincesPrefectures} AS provinces
+      ${projectionAssistant}
     FROM ${conventionsTable} WHERE ${visible}
   )`;
+}
+
+type AssistantTotals = { nombre: number; budget: number; contribution: number };
+type AssistantGroupRow = AssistantTotals & { label: string };
+type AssistantResult = { total: AssistantTotals; groups: AssistantGroupRow[]; groupCount: number };
+
+export async function queryAssistantSummary(
+  user: SessionUser, reference: ReferenceData, filters: OverviewFilters, plan: AssistantPlan,
+) {
+  const groups = {
+    province: sql`
+      SELECT f.id, geo.province_code AS label FROM filtered f
+      CROSS JOIN LATERAL unnest(f.communes) AS cm(name)
+      JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
+      UNION
+      SELECT f.id, pg.code AS label FROM filtered f
+      CROSS JOIN LATERAL unnest(f.provinces) AS pv(name)
+      JOIN provinces_geo pg ON pg.alias = ${territoryKeySql(sql`pv.name`)}`,
+    commune: sql`SELECT f.id, geo.code AS label FROM filtered f
+      CROSS JOIN LATERAL unnest(f.communes) AS cm(name)
+      JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
+      ${filters.province ? sql`WHERE geo.province_code = ${filters.province}` : sql``}`,
+    secteur: sql`SELECT f.id, f.sector AS label FROM filtered f`,
+    partenaire: sql`SELECT f.id, pt.name AS label FROM filtered f
+      CROSS JOIN LATERAL unnest(f.partners) AS pt(name)`,
+    statut: sql`SELECT f.id, coalesce(nullif(btrim(f.status), ''), 'Non renseigné') AS label FROM filtered f`,
+    annee: sql`SELECT f.id, f.reference_year::text AS label FROM filtered f`,
+  };
+  const selectedGroups = plan.group ? groups[plan.group] : sql`SELECT f.id, NULL::text AS label FROM filtered f WHERE FALSE`;
+  const matchingGroup = plan.group === "province" ? filters.province
+    : plan.group === "commune" ? filters.commune
+      : plan.group === "partenaire" ? filters.partenaire : undefined;
+  const order = plan.metric === "budget" ? sql`budget DESC, nombre DESC, label`
+    : plan.metric === "contribution" ? sql`contribution DESC, nombre DESC, label`
+      : sql`nombre DESC, label`;
+
+  // Filter access and all sums before expanding convention-to-territory rows.
+  return db.transaction(async tx => {
+    await tx.execute(sql`SET LOCAL statement_timeout = '4s'`);
+    const result = await tx.execute<{ payload: AssistantResult }>(sql`
+      ${filteredCtes(user, reference, filters, plan)},
+      associations AS (${selectedGroups}),
+      grouped AS (
+        SELECT members.label, count(*)::integer AS nombre,
+          coalesce(sum(f.investment), 0) AS budget,
+          coalesce(sum(f.regional_contribution), 0) AS contribution
+        FROM (
+          SELECT DISTINCT id, btrim(label) AS label FROM associations
+          WHERE btrim(label) <> '' AND ${matchingGroup ? sql`label = ${matchingGroup}` : sql`TRUE`}
+        ) members
+        JOIN filtered f ON f.id = members.id
+        GROUP BY members.label
+      )
+      SELECT json_build_object(
+        'total', (SELECT json_build_object(
+          'nombre', count(*), 'budget', coalesce(sum(investment), 0),
+          'contribution', coalesce(sum(regional_contribution), 0)
+        ) FROM filtered),
+        'groups', (SELECT coalesce(json_agg(g ORDER BY ${order}), '[]') FROM (
+          SELECT * FROM grouped ORDER BY ${order} LIMIT 12
+        ) g),
+        'groupCount', (SELECT count(*) FROM grouped)
+      ) AS payload
+    `);
+    return result.rows[0]!.payload;
+  }, { accessMode: "read only" });
 }
 
 export async function queryOverview(
