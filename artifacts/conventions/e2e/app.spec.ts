@@ -192,6 +192,17 @@ test("l’assistant répond sur les pages de pilotage sans conserver la conversa
   const answer = await response.json();
   await expect(page.getByRole("log").getByText(answer.message, { exact: true })).toBeVisible();
 
+  await page.getByRole("textbox", { name: "Votre question" }).fill("répartition des conventions par province");
+  const [repartitionResponse] = await Promise.all([
+    page.waitForResponse(response =>
+      response.url().includes("/api/assistant/conventions") && response.request().method() === "POST"),
+    page.getByRole("button", { name: "Envoyer la question" }).click(),
+  ]);
+  expect(repartitionResponse.status()).toBe(200);
+  const repartition = await repartitionResponse.json();
+  expect(repartition.message).not.toContain("Précisez l’indicateur");
+  await expect(page.getByRole("log").getByText(repartition.message, { exact: true })).toBeVisible();
+
   await page.reload();
   await expect(page.getByRole("button", { name: "Assistant IA" })).toBeVisible();
   await page.getByRole("button", { name: "Assistant IA" }).click();
