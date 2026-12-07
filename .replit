@@ -52,6 +52,7 @@ SMTP_USER = "conventions@soussmassa.ma"
 [userenv.development]
 MAIL_DEV_ENABLED = "true"
 APP_PUBLIC_URL = "https://0812b685-7833-4a90-96ff-67728fa70575-00-2rjuse0r0udmv.riker.replit.dev"
+CONVENTIONS_ASSISTANT_AI_ENABLED = "true"
 
 [userenv.production]
 APP_PUBLIC_URL = "https://conventions-rsm.replit.app"
