@@ -147,11 +147,13 @@ export default function OverviewPage() {
           <FilterSelect id="statut" label="Statut" value={f.statut} onChange={set("statut")} options={(o?.statuts ?? []).map((v) => ({ value: v, label: v }))} disabled={!o} />
         </div>
         <p className="text-xs text-muted-foreground mt-3">Année : date de session pour les conventions en cours de visa ou de signature, date de visa pour les autres. Les conventions sans date n’apparaissent que dans « Tous ».</p>
-        <div className="flex items-center justify-between mt-2 min-h-8">
-          <span className="text-xs text-muted-foreground" aria-live="polite">{updating ? "Mise à jour des indicateurs..." : ""}
-            {options.isError && <span className="text-destructive">Options de filtres indisponibles. <Button size="sm" variant="outline" className="h-7 ml-1" onClick={() => void options.refetch()} data-testid="button-retry-options">Réessayer</Button></span>}</span>
-          {active && <Button size="sm" variant="ghost" onClick={() => { setBrowse(null); setF({ province: "", commune: "", annee: "", secteur: "", statut: "" }); }} data-testid="button-reset-filters"><RotateCcw className="w-3.5 h-3.5 mr-1" />Réinitialiser</Button>}
-        </div>
+        {(updating || options.isError || active) && (
+          <div className="flex items-center justify-between mt-2">
+            <span className="text-xs text-muted-foreground" aria-live="polite">{updating ? "Mise à jour des indicateurs..." : ""}
+              {options.isError && <span className="text-destructive">Options de filtres indisponibles. <Button size="sm" variant="outline" className="h-7 ml-1" onClick={() => void options.refetch()} data-testid="button-retry-options">Réessayer</Button></span>}</span>
+            {active && <Button size="sm" variant="ghost" onClick={() => { setBrowse(null); setF({ province: "", commune: "", annee: "", secteur: "", statut: "" }); }} data-testid="button-reset-filters"><RotateCcw className="w-3.5 h-3.5 mr-1" />Réinitialiser</Button>}
+          </div>
+        )}
       </Card>
 
       {overview.isError ? (
