@@ -103,6 +103,7 @@ router.post("/assistant/conventions", async (req, res): Promise<void> => {
     const context = [
       province?.name,
       commune?.name,
+      plan.searchTerm,
       filters.secteur,
       filters.partenaire,
       filters.statut,

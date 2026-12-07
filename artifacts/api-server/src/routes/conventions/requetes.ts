@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { conventionsTable } from "@workspace/db";
 import { niveauAlerteSql, rangUrgenceSql } from "../../lib/alertes";
-import { escapeLikeWildcards, normalizeSearchExpression } from "../../lib/conventions-mapper";
+import { buildConventionSearchPredicate } from "../../lib/conventions-mapper";
 import { dashboardStageSql, dashboardReferenceDateSql } from "../../lib/dashboard-convention-filters";
 
 interface FiltresListe {
@@ -22,29 +22,7 @@ export function buildConventionFilters(filtres: FiltresListe): SQL | undefined {
   const conditions: SQL[] = [];
 
   if (filtres.q && filtres.q.trim() !== "") {
-    const searchTerm = `%${escapeLikeWildcards(filtres.q.trim())}%`;
-    const normalizedPattern = normalizeSearchExpression(searchTerm);
-    const champsRecherchables = [
-      conventionsTable.nomConvention,
-      conventionsTable.objetConventionFr,
-      conventionsTable.responsableProjet,
-      conventionsTable.porteurProjet,
-      sql`CASE WHEN ${conventionsTable.maitrisesOuvrage} IS NULL THEN COALESCE(${conventionsTable.maitriseOuvrage}, '') ELSE '' END`,
-      sql`CASE WHEN ${conventionsTable.maitrisesOuvrageDeleguees} IS NULL THEN COALESCE(${conventionsTable.maitriseOuvrageDeleguee}, '') ELSE '' END`,
-      sql`array_to_string(${conventionsTable.maitrisesOuvrage}, ' ')`,
-      sql`array_to_string(${conventionsTable.maitrisesOuvrageDeleguees}, ' ')`,
-      sql`array_to_string(${conventionsTable.partenaires}, ' ')`,
-      sql`array_to_string(${conventionsTable.provincesPrefectures}, ' ')`,
-      sql`array_to_string(${conventionsTable.communes}, ' ')`,
-    ];
-
-    const recherche = or(
-      ...champsRecherchables.map(
-        (champ) =>
-          sql`${normalizeSearchExpression(sql`COALESCE(${champ}, '')`)} LIKE ${normalizedPattern}`,
-      ),
-    );
-    if (recherche) conditions.push(recherche);
+    conditions.push(buildConventionSearchPredicate(filtres.q));
   }
 
   if (filtres.alerte) {

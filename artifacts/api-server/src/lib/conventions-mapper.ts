@@ -1,4 +1,4 @@
-import { getTableColumns, sql, type SQL } from "drizzle-orm";
+import { getTableColumns, or, sql, type SQL } from "drizzle-orm";
 import { conventionsTable, type SituationVersementAnnuelle, type SuiviFinancier } from "@workspace/db";
 import { getConventionDocuments } from "./document-history-mapper";
 export { getConventionDocuments } from "./document-history-mapper";
@@ -276,4 +276,25 @@ export function normalizeSearchExpression(expression: SQL | string): SQL {
  */
 export function escapeLikeWildcards(term: string): string {
   return term.replace(/[\\%_]/g, "\\$&");
+}
+
+/** Search the same convention fields in the list and in assistant queries. */
+export function buildConventionSearchPredicate(term: string): SQL {
+  const pattern = normalizeSearchExpression(`%${escapeLikeWildcards(term.trim())}%`);
+  const searchableFields = [
+    conventionsTable.nomConvention,
+    conventionsTable.objetConventionFr,
+    conventionsTable.responsableProjet,
+    conventionsTable.porteurProjet,
+    sql`CASE WHEN ${conventionsTable.maitrisesOuvrage} IS NULL THEN COALESCE(${conventionsTable.maitriseOuvrage}, '') ELSE '' END`,
+    sql`CASE WHEN ${conventionsTable.maitrisesOuvrageDeleguees} IS NULL THEN COALESCE(${conventionsTable.maitriseOuvrageDeleguee}, '') ELSE '' END`,
+    sql`array_to_string(${conventionsTable.maitrisesOuvrage}, ' ')`,
+    sql`array_to_string(${conventionsTable.maitrisesOuvrageDeleguees}, ' ')`,
+    sql`array_to_string(${conventionsTable.partenaires}, ' ')`,
+    sql`array_to_string(${conventionsTable.provincesPrefectures}, ' ')`,
+    sql`array_to_string(${conventionsTable.communes}, ' ')`,
+  ];
+  return or(...searchableFields.map(field =>
+    sql`${normalizeSearchExpression(sql`COALESCE(${field}, '')`)} LIKE ${pattern}`,
+  ))!;
 }

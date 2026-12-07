@@ -7,6 +7,7 @@ import { buildVisibleConventionConditions } from "./convention-access";
 import { dashboardReferenceDateSql, dashboardStageSql } from "./dashboard-convention-filters";
 import { niveauAlerteSql } from "./alertes";
 import type { AssistantPlan } from "./assistant-plan";
+import { buildConventionSearchPredicate } from "./conventions-mapper";
 import {
   communeValuesSql, provinceValuesSql, territoryKeySql, communeByCode, provinceByCode,
 } from "./overview-geography";
@@ -50,6 +51,7 @@ function filteredCtes(user: SessionUser, reference: ReferenceData, filters: Over
   if (filters.secteur) predicates.push(eq(conventionsTable.secteur, filters.secteur));
   if (filters.statut) predicates.push(eq(conventionsTable.statutConvention, filters.statut));
   if (filters.partenaire) predicates.push(sql`${filters.partenaire} = ANY(${conventionsTable.partenaires})`);
+  if (assistant?.searchTerm) predicates.push(buildConventionSearchPredicate(assistant.searchTerm));
   if (assistant?.stage) predicates.push(sql`${dashboardStageSql} = ${assistant.stage}`);
   if (assistant?.alert) predicates.push(sql`${niveauAlerteSql} = ${assistant.alert}`);
   if (assistant?.fromYear) predicates.push(sql`${dashboardReferenceDateSql} >= ${`${assistant.fromYear}-01-01`}::date`);

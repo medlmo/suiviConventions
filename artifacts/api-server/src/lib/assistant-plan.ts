@@ -13,6 +13,7 @@ export const assistantPlan = z.strictObject({
   group: assistantGroup.nullable(),
   province: textFilter,
   commune: textFilter,
+  searchTerm: textFilter,
   secteur: textFilter,
   partenaire: textFilter,
   statut: textFilter,
@@ -33,6 +34,7 @@ const emptyPlan: AssistantPlan = {
   group: null,
   province: null,
   commune: null,
+  searchTerm: null,
   secteur: null,
   partenaire: null,
   statut: null,
@@ -65,6 +67,13 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
   const matchingStages = stages.filter(([, pattern]) => pattern.test(value));
   if (matchingStages.length > 1 || /\b(?:non (?:visees?|approuvees?)|annulees?|rejetees?|resiliees?|cloturees?)\b/u.test(value)) return plan;
   plan.group = groups[0] ? assistantGroup.parse(groups[0][1]) : null;
+
+  const relationSearch = /\b(?:en relation avec|en lien avec|liees? a|relatives? a|concernant|au sujet de|a propos de)\s+(.+?)(?=\s+(?:(?:en|depuis|avant|apres)\s+\d{4}|entre\s+\d{4})|[?.!]*$)/u.exec(value);
+  if (relationSearch) {
+    const term = relationSearch[1]!.trim().replace(/^["«]\s*|\s*["»]$/gu, "");
+    if (!term || term.length > 150) return plan;
+    plan.searchTerm = term;
+  }
 
   plan.metric = /\bcontributions?\b/u.test(value) ? "contribution"
     : /\b(budget|budgets|investissement|montants?)\b/u.test(value) ? "budget"
@@ -107,6 +116,7 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
   for (const field of ["province", "commune", "secteur", "partenaire", "statut"] as const) {
     if (plan[field]) remaining = remaining.replace(normalizeAssistantText(plan[field]!), "");
   }
+  if (plan.searchTerm) remaining = remaining.replace(plan.searchTerm, "");
   const allowedWords = new Set((
     "quel quelle quels quelles est sont le la les du de des d l un une et en a au aux " +
     "combien nombre repartition repartitions total totaux toutes tous convention conventions budget budgets global globale " +
@@ -115,7 +125,8 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
     "partenaire partenaires statut statuts annee annees " +
     "fais faire donne donner moi une synthese bilan cours visa signature vise visee visees vises approuve approuvee approuvees approuves conseil " +
     "avant apres depuis entre jusqu jusquen retard hors echeance echeances depassee depassees " +
-    "sous dans jours preparer declencher comite comites suivi tenu tenus frequence conditionnelle non renseignee renseignees"
+    "sous dans jours preparer declencher comite comites suivi tenu tenus frequence conditionnelle non renseignee renseignees " +
+    "relation relations lien liens liee liees relative relatives concernant sujet propos avec"
   ).split(" "));
   if (remaining.replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/u)
     .some(word => !/^\d{4}$|^0$|^30$|^31$|^60$/u.test(word) && !allowedWords.has(word))) return emptyPlan;
@@ -126,7 +137,7 @@ export function planAssistantQuestionLocally(question: string): AssistantPlan {
   return parsed.success ? parsed.data : emptyPlan;
 }
 
-const instructions = `Transforme la question en plan de consultation selon le schéma JSON. Déclare supported=false si la question demande des dossiers individuels, une écriture, une exclusion, un périmètre d'accès, un critère ou une comparaison impossible à représenter. Aucune requête SQL ni donnée réelle. Mets null pour les critères absents. fromYear et toYear sont inclusives. Un regroupement par dimension ne remplit pas son filtre. Recopie le nom exact demandé pour province, commune, secteur, partenaire ou statut précis. Pour les étapes visées, en cours de visa, en cours de signature utilise stage. Pour une synthèse globale laisse metric à null. EN_RETARD correspond aux échéances dépassées, A_DECLENCHER à 0–30 j, A_PREPARER à 31–60 j. Si une précision demandée ne peut être représentée, réponds supported=false.`;
+const instructions = `Transforme la question en plan de consultation selon le schéma JSON. Déclare supported=false si la question demande des dossiers individuels, une écriture, une exclusion, un périmètre d'accès, un critère ou une comparaison impossible à représenter. Aucune requête SQL ni donnée réelle. Mets null pour les critères absents. fromYear et toYear sont inclusives. Un regroupement par dimension ne remplit pas son filtre. Recopie le nom exact demandé pour province, commune, secteur, partenaire ou statut précis. Pour une demande générale « en relation avec », « concernant » ou « au sujet de », place le terme recherché dans searchTerm ; n'en fais un filtre province/commune que si la question nomme explicitement ce type de territoire. Pour les étapes visées, en cours de visa, en cours de signature utilise stage. Pour une synthèse globale laisse metric à null. EN_RETARD correspond aux échéances dépassées, A_DECLENCHER à 0–30 j, A_PREPARER à 31–60 j. Si une précision demandée ne peut être représentée, réponds supported=false.`;
 
 export class AssistantProviderUnavailableError extends Error {
   constructor() {
