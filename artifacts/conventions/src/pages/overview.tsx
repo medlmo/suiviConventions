@@ -209,7 +209,7 @@ export default function OverviewPage() {
             </div>
           )}
 
-          <div className="relative h-[460px] sm:h-[560px]">
+          <div className="relative h-[420px] sm:h-[520px]">
             {geo.isLoading ? <Skeleton className="h-full w-full" />
               : geo.isError || !geo.data ? (
                 <div className="h-full grid place-items-center rounded-lg border bg-muted/40 text-center p-6">

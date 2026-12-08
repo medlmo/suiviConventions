@@ -44,12 +44,12 @@ function FitBounds({ features, allFeatures, resetView }: {
   useEffect(() => {
     if (!features.length) { map.fitBounds(SOUSS_MASSA); return; }
     const b = L.geoJSON({ type: "FeatureCollection", features } as never).getBounds();
-    if (b.isValid()) map.fitBounds(b, { padding: [16, 16] });
+    if (b.isValid()) map.fitBounds(b, { padding: [8, 8] });
   }, [features, map]);
   useEffect(() => {
     if (resetView === 0) return;
     const bounds = L.geoJSON({ type: "FeatureCollection", features: allFeatures } as never).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [16, 16] });
+    if (bounds.isValid()) map.fitBounds(bounds, { padding: [8, 8] });
   }, [resetView, allFeatures, map]);
   return null;
 }
@@ -100,7 +100,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
 
   return (
     <div className="relative h-full w-full">
-      <MapContainer bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} maxZoom={14} maxBoundsViscosity={1}>
+      <MapContainer bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} zoomSnap={0.25} maxZoom={14} maxBoundsViscosity={1}>
         <GeoJSON
           key={styleKey}
           data={{ type: "FeatureCollection", features: geography.features } as never}
