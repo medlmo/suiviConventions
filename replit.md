@@ -20,6 +20,10 @@ Application interne de suivi des conventions de partenariat de la Région Souss-
 - Validation : Zod (`zod/v4`) ; codegen : Orval
 - Front : React + Vite + wouter + TanStack Query + shadcn/ui
 
+## Conventions de code
+
+- Utiliser l’anglais pour les noms techniques des variables, constantes, fonctions, types et propriétés ; réserver le français aux textes visibles et libellés métier. Ne pas mélanger les langues dans les nouveaux identifiants.
+
 ## Where things live
 
 - Documentation technique détaillée : `docs/README.md` (architecture, développement et vérification).

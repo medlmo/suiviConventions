@@ -18,8 +18,8 @@ import { legendBins, type MapMode, type Territory } from "@/components/overview/
 
 const OverviewMap = lazy(() => import("@/components/overview/overview-map"));
 const ALL = "__all";
-const fmtNombre = new Intl.NumberFormat("fr-MA", { maximumFractionDigits: 0 });
-const fmtMontant = new Intl.NumberFormat("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const formatNumber = new Intl.NumberFormat("fr-MA", { maximumFractionDigits: 0 });
+const formatAmount = new Intl.NumberFormat("fr-MA", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function FilterSelect({ id, label, value, onChange, options, disabled }: { id: string; label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[]; disabled?: boolean }) {
   return (
@@ -126,10 +126,10 @@ export default function OverviewPage() {
   const updating = overview.isFetching;
 
   const kpis = [
-    { label: "Nombre de conventions", value: data?.nombreConventions, format: "nombre" },
-    { label: "Investissement global (MAD)", value: data?.investissementGlobal, format: "montant" },
-    { label: "Contribution de la Région (MAD)", value: data?.contributionRegion, format: "montant" },
-    { label: "Communes bénéficiaires", value: data?.communesBeneficiaires, format: "nombre" },
+    { label: "Nombre de conventions", value: data?.nombreConventions, displayFormat: "count" },
+    { label: "Investissement global (MAD)", value: data?.investissementGlobal, displayFormat: "amount" },
+    { label: "Contribution de la Région (MAD)", value: data?.contributionRegion, displayFormat: "amount" },
+    { label: "Communes bénéficiaires", value: data?.communesBeneficiaires, displayFormat: "count" },
   ];
   const browseParams: GetOverviewParams = browse ? { ...params, ...(browse.kind === "commune" ? { commune: browse.code, province: browse.code.slice(0, 5) } : { province: browse.code, commune: undefined }) } : params;
 
@@ -164,7 +164,7 @@ export default function OverviewPage() {
           {kpis.map((k, i) => (
             <Card key={k.label} className="p-4 border-l-4" style={{ borderLeftColor: i % 2 ? "hsl(var(--secondary))" : "hsl(var(--primary))" }}>
               <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
-              {k.value === undefined ? <Skeleton className="h-7 w-24 mt-2" /> : <p className="text-xl sm:text-2xl font-bold tabular-nums mt-1 break-words" data-testid={`kpi-${i}`}>{(k.format === "montant" ? fmtMontant : fmtNombre).format(k.value)}</p>}
+              {k.value === undefined ? <Skeleton className="h-7 w-24 mt-2" /> : <p className="text-xl sm:text-2xl font-bold tabular-nums mt-1 break-words" data-testid={`kpi-${i}`}>{(k.displayFormat === "amount" ? formatAmount : formatNumber).format(k.value)}</p>}
             </Card>
           ))}
         </div>
