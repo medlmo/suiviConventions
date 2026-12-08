@@ -6,7 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 const nombre = new Intl.NumberFormat("fr-FR");
-const montant = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 });
+const montant = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = new Intl.NumberFormat("fr-FR", { style: "percent", maximumFractionDigits: 1 });
 // Séparateurs de milliers rendus en espaces ordinaires : visibles en Mona Sans et points de coupure sûrs.
 const grouper = (f: Intl.NumberFormat, v: number) =>
