@@ -57,3 +57,4 @@ CONVENTIONS_ASSISTANT_AI_ENABLED = "false"
 [userenv.production]
 APP_PUBLIC_URL = "https://conventions-rsm.replit.app"
 MAIL_ENABLED = "true"
+CONVENTIONS_ASSISTANT_AI_ENABLED = "true"
