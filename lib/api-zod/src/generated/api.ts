@@ -235,6 +235,26 @@ export const LogoutResponse = zod.void()
 
 
 /**
+ * @summary Changer son propre mot de passe
+ */
+export const changeOwnPasswordBodyCurrentPasswordMax = 1024;
+
+export const changeOwnPasswordBodyNewPasswordMin = 8;
+export const changeOwnPasswordBodyNewPasswordMax = 1024;
+
+
+export const changeOwnPasswordBodyNewPasswordRegExp = new RegExp('^(?=.*[A-Z])(?=.*[a-z])(?=.*(?:[0-9]|[\\x21-\\x2F\\x3A-\\x40\\x5B-\\x60\\x7B-\\x7E])).{8,1024}$');
+
+
+export const ChangeOwnPasswordBody = zod.object({
+  "currentPassword": zod.string().min(1).max(changeOwnPasswordBodyCurrentPasswordMax),
+  "newPassword": zod.string().min(changeOwnPasswordBodyNewPasswordMin).max(changeOwnPasswordBodyNewPasswordMax).regex(changeOwnPasswordBodyNewPasswordRegExp).describe('Au moins 8 caractères, une majuscule, une minuscule et un chiffre ou un caractère spécial ; différent de l\'identifiant.')
+})
+
+export const ChangeOwnPasswordResponse = zod.void()
+
+
+/**
  * @summary Lister les comptes (administrateur uniquement)
  */
 export const listUsersResponseTwoEmailMax = 254;

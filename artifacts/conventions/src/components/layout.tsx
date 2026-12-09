@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   LayoutDashboard,
   FileText,
   PlusCircle,
   LogOut,
+  KeyRound,
   Menu,
   Users,
   History,
@@ -24,6 +26,7 @@ import {
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { NotificationCenter } from "@/components/notification-center";
+import { ChangePasswordDialog } from "@/components/change-password-dialog";
 import mosaicRibbon from "@/assets/mosaic-ribbon-reference.png";
 
 const navigation = [
@@ -52,6 +55,7 @@ function estNavigationActive(location: string, href: string): boolean {
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const [location, setLocation] = useLocation();
   const { user, logout } = useAuth();
+  const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
   const readiness = useServiceReadiness();
   const operations = useOperationsSnapshot(user?.role === "admin");
   const handleLogout = async () => {
@@ -71,6 +75,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const allItems = [...items, ...adminItems];
   const account = <div className="border-t border-sidebar-border p-4 mt-auto">
     <div className="px-3 py-2 text-sidebar-foreground"><div className="font-semibold truncate">{user?.username}</div><div className="text-xs text-sidebar-foreground/60">{user ? roleLabels[user.role] : ""}</div></div>
+    <button type="button" onClick={() => setPasswordDialogOpen(true)} className="w-full text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent rounded-md px-3 py-2.5 flex items-center gap-3 text-sm"><KeyRound className="w-4 h-4" /> Changer le mot de passe</button>
     <button type="button" onClick={() => void handleLogout()} className="w-full text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent rounded-md px-3 py-2.5 flex items-center gap-3 text-sm"><LogOut className="w-4 h-4" /> Se déconnecter</button>
   </div>;
 
@@ -188,6 +193,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   </div>
                   <div className="mt-auto shrink-0 border-t border-sidebar-border pt-4 text-sidebar-foreground">
                     <p className="px-3 text-sm font-semibold">{user?.username}</p><p className="px-3 text-xs opacity-60">{user ? roleLabels[user.role] : ""}</p>
+                    <SheetClose asChild><button type="button" onClick={() => setPasswordDialogOpen(true)} className="mt-3 px-3 py-2 flex items-center gap-2 text-sm"><KeyRound className="w-4 h-4" /> Changer le mot de passe</button></SheetClose>
                     <button type="button" onClick={() => void handleLogout()} className="mt-3 px-3 py-2 flex items-center gap-2 text-sm"><LogOut className="w-4 h-4" /> Se déconnecter</button>
                   </div>
                 </div>
@@ -254,6 +260,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       </div>
+      <ChangePasswordDialog open={passwordDialogOpen} onOpenChange={setPasswordDialogOpen} />
     </div>
   );
 }

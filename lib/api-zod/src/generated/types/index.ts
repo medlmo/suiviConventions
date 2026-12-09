@@ -25,6 +25,7 @@ export * from './auditPage';
 export * from './authUser';
 export * from './avancementPhysiqueEntree';
 export * from './avancementPhysiqueInput';
+export * from './changeOwnPasswordInput';
 export * from './completeUploadInput';
 export * from './completeUploadResult';
 export * from './compteurAlerte';

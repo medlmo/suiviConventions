@@ -1,12 +1,14 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db, sessionsTable, usersTable } from "@workspace/db";
-import { LoginBody } from "@workspace/api-zod";
+import { ChangeOwnPasswordBody, LoginBody } from "@workspace/api-zod";
 import {
   createSession,
+  hashPassword,
   isRole,
   sessionMiddleware,
   clearSessionCookie,
+  validateNewPassword,
   verifyPassword,
   toSessionUser,
 } from "../lib/auth";
@@ -66,6 +68,87 @@ router.post("/auth/logout", sessionMiddleware, async (req, res): Promise<void> =
     await db.delete(sessionsTable).where(eq(sessionsTable.id, req.sessionId));
   }
   clearSessionCookie(req, res);
+  res.sendStatus(204);
+});
+
+router.post("/auth/password", sessionMiddleware, async (req, res): Promise<void> => {
+  const parsed = ChangeOwnPasswordBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Les mots de passe fournis sont invalides." });
+    return;
+  }
+
+  const userId = req.user?.id;
+  const sessionId = req.sessionId;
+  if (userId === undefined || sessionId === undefined) {
+    res.status(401).json({ error: "Authentification requise." });
+    return;
+  }
+
+  const [account] = await db.select({
+    username: usersTable.username,
+    passwordHash: usersTable.passwordHash,
+    active: usersTable.active,
+  }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
+
+  if (!account?.active) {
+    res.status(401).json({ error: "Session invalide ou expirée." });
+    return;
+  }
+  if (!await verifyPassword(parsed.data.currentPassword, account.passwordHash)) {
+    res.status(400).json({ error: "Le mot de passe actuel est incorrect." });
+    return;
+  }
+  if (parsed.data.currentPassword === parsed.data.newPassword) {
+    res.status(400).json({ error: "Le nouveau mot de passe doit être différent de l’actuel." });
+    return;
+  }
+
+  const passwordError = validateNewPassword(parsed.data.newPassword, account.username);
+  if (passwordError) {
+    res.status(400).json({ error: passwordError });
+    return;
+  }
+
+  const passwordHash = await hashPassword(parsed.data.newPassword);
+  const outcome = await db.transaction(async (tx) => {
+    const [current] = await tx.select({
+      username: usersTable.username,
+      passwordHash: usersTable.passwordHash,
+      active: usersTable.active,
+    }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+
+    if (!current?.active) return { kind: "missing" as const };
+    if (current.passwordHash !== account.passwordHash) return { kind: "changed" as const };
+
+    const currentPasswordError = validateNewPassword(parsed.data.newPassword, current.username);
+    if (currentPasswordError) {
+      return { kind: "invalid-password" as const, error: currentPasswordError };
+    }
+
+    await tx.update(usersTable).set({
+      passwordHash,
+      updatedAt: new Date(),
+    }).where(eq(usersTable.id, userId));
+    await tx.delete(sessionsTable).where(and(
+      eq(sessionsTable.userId, userId),
+      ne(sessionsTable.id, sessionId),
+    ));
+    return { kind: "updated" as const };
+  });
+
+  if (outcome.kind === "missing") {
+    res.status(401).json({ error: "Session invalide ou expirée." });
+    return;
+  }
+  if (outcome.kind === "changed") {
+    res.status(409).json({ error: "Le mot de passe a changé entre-temps. Réessayez avec le mot de passe actuel." });
+    return;
+  }
+  if (outcome.kind === "invalid-password") {
+    res.status(400).json({ error: outcome.error });
+    return;
+  }
   res.sendStatus(204);
 });
 
