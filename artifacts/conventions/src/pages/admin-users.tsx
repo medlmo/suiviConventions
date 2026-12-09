@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Pencil, KeyRound, UserRound, Shield, Search, Trash2 } from "lucide-react";
+import { Plus, Pencil, KeyRound, UserRound, Shield, Search, Trash2, RefreshCw, Eye, EyeOff } from "lucide-react";
 import { api, errorMessage, roleLabels, type AdminUser, type Role, useAuth } from "@/hooks/use-auth";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
@@ -23,6 +23,38 @@ type FormData = { username: string; email: string; password: string; role: Role;
 type Confirmation = { kind: "toggle" | "delete"; user: AdminUser };
 const PASSWORD_PATTERN = String.raw`(?=.*[A-Z])(?=.*[a-z])(?=.*(?:[0-9]|[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E])).{8,1024}`;
 const PASSWORD_POLICY_MESSAGE = "Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule et un chiffre ou un caractère spécial, et être différent de l'identifiant.";
+
+const PASSWORD_LENGTH = 20;
+const PASSWORD_CHARSETS = [
+  "ABCDEFGHJKLMNPQRSTUVWXYZ",
+  "abcdefghijkmnopqrstuvwxyz",
+  "23456789",
+  "!@#$%^&*()-_=+[]{}:,.?",
+] as const;
+const PASSWORD_CHARACTERS = PASSWORD_CHARSETS.join("");
+
+function secureRandomIndex(max: number): number {
+  const limit = Math.floor(0x1_0000_0000 / max) * max;
+  const buffer = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buffer);
+  } while (buffer[0] >= limit);
+  return buffer[0] % max;
+}
+
+function createRandomPassword(username: string): string {
+  const characters = PASSWORD_CHARSETS.map(charset => charset[secureRandomIndex(charset.length)]);
+  while (characters.length < PASSWORD_LENGTH) {
+    characters.push(PASSWORD_CHARACTERS[secureRandomIndex(PASSWORD_CHARACTERS.length)]);
+  }
+  for (let index = characters.length - 1; index > 0; index--) {
+    const swapIndex = secureRandomIndex(index + 1);
+    [characters[index], characters[swapIndex]] = [characters[swapIndex], characters[index]];
+  }
+  const password = characters.join("");
+  if (password.toLowerCase() === username.trim().toLowerCase()) return createRandomPassword(username);
+  return password;
+}
 
 function validatePasswordForUsername(password: string, username: string): string | null {
   if (!new RegExp(`^${PASSWORD_PATTERN}$`).test(password) || password.toLowerCase() === username.trim().toLowerCase()) {
@@ -57,6 +89,8 @@ export default function AdminUsers() {
   const [passwordFor, setPasswordFor] = useState<AdminUser | null>(null);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [password, setPassword] = useState("");
+  const [showInitialPassword, setShowInitialPassword] = useState(false);
+  const [showChangedPassword, setShowChangedPassword] = useState(false);
   const [form, setForm] = useState<FormData>(blank);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -69,7 +103,27 @@ export default function AdminUsers() {
   function begin(user?: AdminUser) {
     setEditing(user ?? null);
     setForm(user ? { username: user.username, email: user.email ?? "", password: "", role: user.role, direction: user.direction ?? (user.role === "chef_service" && !user.division && user.service ? DIRECTION_GENERALE_SERVICES : ""), division: user.division ?? "", service: user.service ?? "" } : blank);
+    setShowInitialPassword(false);
     setError(""); setOpen(true);
+  }
+  function generateInitialPassword() {
+    try {
+      setForm(previous => ({ ...previous, password: createRandomPassword(previous.username) }));
+      setShowInitialPassword(false);
+      setError("");
+    } catch {
+      setError("Le navigateur ne peut pas générer un mot de passe sécurisé.");
+    }
+  }
+  function generateChangedPassword() {
+    if (!passwordFor) return;
+    try {
+      setPassword(createRandomPassword(passwordFor.username));
+      setShowChangedPassword(false);
+      setError("");
+    } catch {
+      setError("Le navigateur ne peut pas générer un mot de passe sécurisé.");
+    }
   }
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -86,7 +140,8 @@ export default function AdminUsers() {
     try {
       if (editing) await api<AdminUser>(`/admin/users/${editing.id}`, { method: "PATCH", body: JSON.stringify({ username: form.username.trim(), email: form.email.trim() || null, role: form.role, ...scope }) });
       else await api<AdminUser>("/admin/users", { method: "POST", body: JSON.stringify({ username: form.username.trim(), email: form.email.trim() || null, password: form.password, role: form.role, ...scope }) });
-      setOpen(false); await client.invalidateQueries({ queryKey: ["admin", "users"] });
+      setOpen(false); setForm(blank); setShowInitialPassword(false);
+      await client.invalidateQueries({ queryKey: ["admin", "users"] });
     } catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -125,7 +180,7 @@ export default function AdminUsers() {
     const passwordError = validatePasswordForUsername(password, passwordFor.username);
     if (passwordError) { setError(passwordError); return; }
     setBusy(true); setError("");
-    try { await api<void>(`/admin/users/${passwordFor.id}/password`, { method: "POST", body: JSON.stringify({ password }) }); setPasswordFor(null); setPassword(""); }
+    try { await api<void>(`/admin/users/${passwordFor.id}/password`, { method: "POST", body: JSON.stringify({ password }) }); setPasswordFor(null); setPassword(""); setShowChangedPassword(false); }
     catch (cause) { setError(errorMessage(cause)); }
     finally { setBusy(false); }
   }
@@ -138,12 +193,12 @@ export default function AdminUsers() {
       : visible?.length === 0 ? <Card><CardContent className="py-16 text-center text-muted-foreground"><UserRound className="mx-auto mb-4 w-9 h-9 text-secondary" />{search ? "Aucun compte ne correspond à votre recherche." : "Aucun compte pour le moment."}</CardContent></Card>
       : <div className="border rounded-xl bg-card divide-y overflow-hidden">{visible?.map(user => <div key={user.id} className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-4">
          <div className="flex gap-4 flex-1 min-w-0"><div className="rounded-lg bg-accent text-primary w-11 h-11 shrink-0 grid place-items-center"><Shield className="w-5 h-5" /></div><div className="min-w-0"><div className="font-semibold flex flex-wrap items-center gap-2">{user.username}<span className={`text-xs rounded-full px-2 py-0.5 ${user.active ? "bg-emerald-50 text-emerald-800" : "bg-muted text-muted-foreground"}`}>{user.active ? "Actif" : "Inactif"}</span></div><div className="text-sm text-muted-foreground">{roleLabels[user.role]}{user.division ? ` · ${user.division}` : user.direction ? ` · ${user.direction}` : ""}{user.service ? ` · ${user.service}` : ""}</div><div className="mt-1 text-sm text-muted-foreground">E-mail : {user.email || "non renseigné"}</div><div className="mt-1 text-xs text-muted-foreground">Dernière connexion : {afficherDerniereConnexion(user.lastLoginAt)}</div></div></div>
-        <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => begin(user)}><Pencil className="w-3.5 h-3.5 mr-2" /> Modifier</Button><Button size="sm" variant="outline" onClick={() => { setError(""); setPassword(""); setPasswordFor(user); }}><KeyRound className="w-3.5 h-3.5 mr-2" /> Mot de passe</Button><Button size="sm" variant="ghost" disabled={busy || user.id === current?.id} onClick={() => askToggle(user)}>{user.active ? "Désactiver" : "Réactiver"}</Button>{user.role !== "admin" && <Button size="sm" variant="destructive" disabled={busy || user.id === current?.id} onClick={() => askDelete(user)}><Trash2 className="w-3.5 h-3.5 mr-2" /> Supprimer</Button>}</div>
+         <div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => begin(user)}><Pencil className="w-3.5 h-3.5 mr-2" /> Modifier</Button><Button size="sm" variant="outline" onClick={() => { setError(""); setPassword(""); setShowChangedPassword(false); setPasswordFor(user); }}><KeyRound className="w-3.5 h-3.5 mr-2" /> Mot de passe</Button><Button size="sm" variant="ghost" disabled={busy || user.id === current?.id} onClick={() => askToggle(user)}>{user.active ? "Désactiver" : "Réactiver"}</Button>{user.role !== "admin" && <Button size="sm" variant="destructive" disabled={busy || user.id === current?.id} onClick={() => askDelete(user)}><Trash2 className="w-3.5 h-3.5 mr-2" /> Supprimer</Button>}</div>
       </div>)}</div>}
-    <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{editing ? "Modifier le compte" : "Nouveau compte"}</DialogTitle><DialogDescription>Définissez le rôle et le périmètre de l'utilisateur.</DialogDescription></DialogHeader><form onSubmit={save} className="space-y-4">
+     <Dialog open={open} onOpenChange={isOpen => { setOpen(isOpen); if (!isOpen) { setForm(blank); setShowInitialPassword(false); setError(""); } }}><DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl"><DialogHeader><DialogTitle>{editing ? "Modifier le compte" : "Nouveau compte"}</DialogTitle><DialogDescription>Définissez le rôle et le périmètre de l'utilisateur.</DialogDescription></DialogHeader><form onSubmit={save} className="space-y-4">
        <div className="space-y-1.5"><label htmlFor="account-name" className="text-sm font-medium">Nom d'utilisateur</label><Input id="account-name" autoComplete="off" required value={form.username} onChange={event => setForm({ ...form, username: event.target.value })} /></div>
        <div className="space-y-1.5"><label htmlFor="account-email" className="text-sm font-medium">Adresse e-mail</label><Input id="account-email" type="email" autoComplete="email" maxLength={254} value={form.email} onChange={event => setForm({ ...form, email: event.target.value })} placeholder="nom@organisation.ma" /></div>
-       {!editing && <div className="space-y-1.5"><label htmlFor="account-password" className="text-sm font-medium">Mot de passe initial</label><Input id="account-password" type="password" autoComplete="new-password" minLength={8} maxLength={1024} pattern={PASSWORD_PATTERN} title={PASSWORD_POLICY_MESSAGE} required value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} /><p className="text-xs text-muted-foreground">8 caractères minimum, avec une majuscule, une minuscule et un chiffre ou caractère spécial. Différent de l'identifiant.</p></div>}
+        {!editing && <div className="space-y-1.5"><label htmlFor="account-password" className="text-sm font-medium">Mot de passe initial</label><div className="flex gap-2"><Input id="account-password" className="min-w-0" type={showInitialPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={1024} pattern={PASSWORD_PATTERN} title={PASSWORD_POLICY_MESSAGE} required value={form.password} onChange={event => setForm({ ...form, password: event.target.value })} /><Button type="button" size="sm" variant="outline" data-testid="button-generate-initial-password" onClick={generateInitialPassword}><RefreshCw className="mr-1.5 size-4" aria-hidden="true" />Générer</Button><Button type="button" size="icon" variant="ghost" aria-label={showInitialPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} data-testid="button-toggle-initial-password-visibility" onClick={() => setShowInitialPassword(value => !value)}>{showInitialPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}</Button></div><p className="text-xs text-muted-foreground">8 caractères minimum, avec une majuscule, une minuscule et un chiffre ou caractère spécial. Différent de l'identifiant.</p></div>}
       <div className="space-y-1.5"><label htmlFor="account-role" className="text-sm font-medium">Rôle</label><select id="account-role" className={field} value={form.role} onChange={event => setForm({ ...form, role: event.target.value as Role, direction: "", division: "", service: "" })}>{roles.map(role => <option key={role} value={role}>{roleLabels[role]}</option>)}</select></div>
        {reference.isPending && <p className="text-sm text-muted-foreground">Chargement de l’organigramme…</p>}
        {reference.isError && <p role="alert" className="text-sm text-destructive">Organigramme indisponible : {errorMessage(reference.error)} <button type="button" className="underline" onClick={() => void reference.refetch()}>Réessayer</button></p>}
@@ -155,7 +210,7 @@ export default function AdminUsers() {
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
        <div className="flex justify-end gap-2 pt-3"><Button type="button" variant="outline" onClick={() => setOpen(false)}>Annuler</Button><Button disabled={busy || !reference.data} type="submit">{busy ? "Enregistrement…" : "Enregistrer"}</Button></div>
     </form></DialogContent></Dialog>
-    <Dialog open={!!passwordFor} onOpenChange={open => { if (!open) setPasswordFor(null); }}><DialogContent><DialogHeader><DialogTitle>Changer le mot de passe</DialogTitle><DialogDescription>Nouveau mot de passe pour {passwordFor?.username}.</DialogDescription></DialogHeader><form onSubmit={changePassword} className="space-y-4"><label htmlFor="new-password" className="text-sm font-medium">Nouveau mot de passe</label><Input id="new-password" type="password" autoComplete="new-password" minLength={8} maxLength={1024} pattern={PASSWORD_PATTERN} title={PASSWORD_POLICY_MESSAGE} required value={password} onChange={event => setPassword(event.target.value)} /><p className="text-xs text-muted-foreground">8 caractères minimum, avec une majuscule, une minuscule et un chiffre ou caractère spécial. Différent de l'identifiant.</p>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPasswordFor(null)}>Annuler</Button><Button disabled={busy} type="submit">Mettre à jour</Button></div></form></DialogContent></Dialog>
+     <Dialog open={!!passwordFor} onOpenChange={isOpen => { if (!isOpen) { setPasswordFor(null); setPassword(""); setShowChangedPassword(false); } }}><DialogContent><DialogHeader><DialogTitle>Changer le mot de passe</DialogTitle><DialogDescription>Nouveau mot de passe pour {passwordFor?.username}.</DialogDescription></DialogHeader><form onSubmit={changePassword} className="space-y-4"><label htmlFor="new-password" className="text-sm font-medium">Nouveau mot de passe</label><div className="flex gap-2"><Input id="new-password" className="min-w-0" type={showChangedPassword ? "text" : "password"} autoComplete="new-password" minLength={8} maxLength={1024} pattern={PASSWORD_PATTERN} title={PASSWORD_POLICY_MESSAGE} required value={password} onChange={event => setPassword(event.target.value)} /><Button type="button" size="sm" variant="outline" data-testid="button-generate-new-password" onClick={generateChangedPassword}><RefreshCw className="mr-1.5 size-4" aria-hidden="true" />Générer</Button><Button type="button" size="icon" variant="ghost" aria-label={showChangedPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"} data-testid="button-toggle-new-password-visibility" onClick={() => setShowChangedPassword(value => !value)}>{showChangedPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}</Button></div><p className="text-xs text-muted-foreground">8 caractères minimum, avec une majuscule, une minuscule et un chiffre ou caractère spécial. Différent de l'identifiant.</p>{error && <p role="alert" className="text-sm text-destructive">{error}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setPasswordFor(null)}>Annuler</Button><Button disabled={busy} type="submit">Mettre à jour</Button></div></form></DialogContent></Dialog>
     <AlertDialog
       open={confirmation !== null}
       onOpenChange={(isOpen) => {
