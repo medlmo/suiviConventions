@@ -12,6 +12,14 @@ import { assertValidApiResponse } from "./conventions/commun";
 
 const router: IRouter = Router();
 
+router.use((req, res, next): void => {
+  if (req.user?.role === "admin" || req.user?.role === "directeur") {
+    next();
+    return;
+  }
+  res.status(req.user ? 403 : 401).json({ error: "Accès réservé aux administrateurs et aux directeurs." });
+});
+
 router.get("/overview/geography", (_req, res): void => {
   res.json(overviewGeography);
 });
