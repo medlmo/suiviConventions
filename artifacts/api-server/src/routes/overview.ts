@@ -12,7 +12,7 @@ import { assertValidApiResponse } from "./conventions/commun";
 
 const router: IRouter = Router();
 
-router.use((req, res, next): void => {
+router.use("/overview", (req, res, next): void => {
   if (req.user?.role === "admin" || req.user?.role === "directeur" || req.user?.role === "directeur_general_services") {
     next();
     return;
