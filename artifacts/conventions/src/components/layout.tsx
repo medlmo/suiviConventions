@@ -59,7 +59,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     setLocation("/sign-in");
   };
   const items = navigation.filter(item =>
-    (item.href !== "/overview" || user?.role === "admin" || user?.role === "directeur") &&
+    (item.href !== "/overview" || user?.role === "admin" || user?.role === "directeur" || user?.role === "directeur_general_services") &&
     (item.href !== "/conventions/nouvelle" || (user?.role !== "directeur" && user?.role !== "directeur_general_services"))
   );
   const adminItems = user?.role === "admin" ? [

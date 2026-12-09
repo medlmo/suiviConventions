@@ -19,7 +19,7 @@ export default function SignIn() {
     try {
       const authenticatedUser = await api<User>("/auth/login", { method: "POST", body: JSON.stringify({ username: username.trim(), password }) });
       await setUser(authenticatedUser);
-      if (location === "/") setLocation(authenticatedUser.role === "admin" || authenticatedUser.role === "directeur" ? "/overview" : "/");
+      if (location === "/") setLocation(authenticatedUser.role === "admin" || authenticatedUser.role === "directeur" || authenticatedUser.role === "directeur_general_services" ? "/overview" : "/");
     } catch (cause) {
       setError(cause instanceof ApiError && cause.status === 401 ? "Identifiant ou mot de passe incorrect." : errorMessage(cause));
       setPassword("");

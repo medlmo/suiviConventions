@@ -39,13 +39,13 @@ const queryClient = new QueryClient({
 function Router() {
   const { user } = useAuth();
   const [location, navigate] = useLocation();
-  const canViewOverview = user?.role === 'admin' || user?.role === 'directeur';
+  const canViewOverview = user?.role === 'admin' || user?.role === 'directeur' || user?.role === 'directeur_general_services';
   useEffect(() => {
     if (user && location === '/sign-in') navigate(canViewOverview ? '/overview' : '/');
   }, [user, location, navigate, canViewOverview]);
   if (!user) return <SignIn />;
   if (location === '/sign-in') return null;
-  if (location === '/overview' && !canViewOverview) return <div className="min-h-[100dvh] grid place-items-center bg-background"><div className="bg-card border rounded-xl p-8 text-center"><h1 className="text-xl font-bold">Accès réservé</h1><p className="text-muted-foreground mt-2">Cette page est réservée aux administrateurs et aux directeurs.</p><Button className="mt-5" onClick={() => navigate('/')}>Retour au tableau de bord</Button></div></div>;
+  if (location === '/overview' && !canViewOverview) return <div className="min-h-[100dvh] grid place-items-center bg-background"><div className="bg-card border rounded-xl p-8 text-center"><h1 className="text-xl font-bold">Accès réservé</h1><p className="text-muted-foreground mt-2">Cette page est réservée aux administrateurs, aux directeurs et au DGS.</p><Button className="mt-5" onClick={() => navigate('/')}>Retour au tableau de bord</Button></div></div>;
   const adminRoute = location.startsWith('/admin');
   if (adminRoute && user.role !== 'admin') return <div className="min-h-[100dvh] grid place-items-center bg-background"><div className="bg-card border rounded-xl p-8 text-center"><h1 className="text-xl font-bold">Accès réservé</h1><p className="text-muted-foreground mt-2">Cette section est réservée aux administrateurs.</p><Button className="mt-5" onClick={() => navigate('/')}>Retour au tableau de bord</Button></div></div>;
   if (location === '/conventions/nouvelle' && (user.role === 'directeur' || user.role === 'directeur_general_services')) return <div className="min-h-[100dvh] grid place-items-center bg-background"><div className="bg-card border rounded-xl p-8 text-center"><h1 className="text-xl font-bold">Consultation uniquement</h1><p className="text-muted-foreground mt-2">Votre compte ne peut pas créer de convention.</p><Button className="mt-5" onClick={() => navigate('/conventions')}>Voir les conventions</Button></div></div>;
