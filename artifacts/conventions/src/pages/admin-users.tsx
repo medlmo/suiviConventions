@@ -24,7 +24,7 @@ type Confirmation = { kind: "toggle" | "delete"; user: AdminUser };
 const PASSWORD_PATTERN = String.raw`(?=.*[A-Z])(?=.*[a-z])(?=.*(?:[0-9]|[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E])).{8,1024}`;
 const PASSWORD_POLICY_MESSAGE = "Le mot de passe doit contenir au moins 8 caractères, une majuscule, une minuscule et un chiffre ou un caractère spécial, et être différent de l'identifiant.";
 
-const PASSWORD_LENGTH = 20;
+const PASSWORD_LENGTH = 12;
 const PASSWORD_CHARSETS = [
   "ABCDEFGHJKLMNPQRSTUVWXYZ",
   "abcdefghijkmnopqrstuvwxyz",
