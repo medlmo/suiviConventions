@@ -41,8 +41,8 @@ function Router() {
   const [location, navigate] = useLocation();
   const canViewOverview = user?.role === 'admin' || user?.role === 'directeur' || user?.role === 'directeur_general_services';
   useEffect(() => {
-    if (user && location === '/sign-in') navigate(canViewOverview ? '/overview' : '/');
-  }, [user, location, navigate, canViewOverview]);
+    if (user && location === '/sign-in') navigate('/');
+  }, [user, location, navigate]);
   if (!user) return <SignIn />;
   if (location === '/sign-in') return null;
   if (location === '/overview' && !canViewOverview) return <div className="min-h-[100dvh] grid place-items-center bg-background"><div className="bg-card border rounded-xl p-8 text-center"><h1 className="text-xl font-bold">Accès réservé</h1><p className="text-muted-foreground mt-2">Cette page est réservée aux administrateurs, aux directeurs et au DGS.</p><Button className="mt-5" onClick={() => navigate('/')}>Retour au tableau de bord</Button></div></div>;
