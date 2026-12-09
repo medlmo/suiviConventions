@@ -330,6 +330,7 @@ paths:
         "204": { description: Mot de passe modifié; les autres sessions sont révoquées }
         "400": { description: Mot de passe actuel incorrect ou nouveau mot de passe invalide }
         "401": { description: Authentification requise }
+        "403": { description: Les administrateurs gèrent les mots de passe depuis la gestion des utilisateurs }
         "409": { description: Mot de passe modifié simultanément }
 
   /admin/users:

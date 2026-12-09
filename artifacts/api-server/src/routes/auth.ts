@@ -72,6 +72,11 @@ router.post("/auth/logout", sessionMiddleware, async (req, res): Promise<void> =
 });
 
 router.post("/auth/password", sessionMiddleware, async (req, res): Promise<void> => {
+  if (req.user?.role === "admin") {
+    res.status(403).json({ error: "Les administrateurs gèrent les mots de passe depuis la gestion des utilisateurs." });
+    return;
+  }
+
   const parsed = ChangeOwnPasswordBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: "Les mots de passe fournis sont invalides." });
