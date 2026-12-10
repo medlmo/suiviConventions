@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, gte, isNotNull, lte, sql } from "drizzle-orm";
+import { and, asc, count, gte, isNotNull, isNull, lte, notInArray, or, sql } from "drizzle-orm";
 import { db, conventionsTable } from "@workspace/db";
 import {
   GetAgendaQueryParams,
@@ -23,6 +23,7 @@ import { summarizeDashboardStatuses } from "../../lib/dashboard-status-summary";
 import { dashboardStageSql } from "../../lib/dashboard-convention-filters";
 
 const router: IRouter = Router();
+const STATUTS_CONVENTION_FERMES = ["Arrivée à terme", "Résiliée"];
 
 const periodeVisaSql = sql<string>`CASE
   WHEN ${conventionsTable.dateVisa} IS NULL THEN 'sansDate'
@@ -128,6 +129,10 @@ router.get("/conventions/alertes", async (req, res): Promise<void> => {
     .where(
       and(
         buildVisibleConventionConditions(req.user!, reference),
+        or(
+          isNull(conventionsTable.statutConvention),
+          notInArray(conventionsTable.statutConvention, STATUTS_CONVENTION_FERMES),
+        ),
         isNotNull(conventionsTable.prochaineEcheance),
         lte(
           conventionsTable.prochaineEcheance,
