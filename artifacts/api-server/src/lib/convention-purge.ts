@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, lt, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, lt, lte, ne, sql } from "drizzle-orm";
 import { db, conventionsTable, conventionPurgeQueueTable } from "@workspace/db";
 import { ObjectStorageService } from "./objectStorage";
 import { getConventionDocuments } from "./document-history-mapper";
@@ -9,6 +9,33 @@ const RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 50;
 const DOCUMENT_OBJECT_PATH = /^\/objects\/documents\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const storage = new ObjectStorageService();
+
+type DatabaseExecutor = Pick<typeof db, "insert">;
+
+/**
+ * Enqueue detached managed document objects in the durable purge queue with a
+ * 5-day retention window, committed atomically inside the convention edit
+ * transaction. Shared-reference checks run before any physical deletion.
+ */
+export async function enqueueDetachedDocumentsForPurge(
+  tx: DatabaseExecutor,
+  objectPaths: Iterable<string>,
+): Promise<void> {
+  const managedPaths = [...new Set(objectPaths)].filter(path => DOCUMENT_OBJECT_PATH.test(path));
+  if (managedPaths.length === 0) return;
+
+  const purgeAfter = new Date(Date.now() + RETENTION_MS);
+  for (const objectPath of managedPaths) {
+    await tx.insert(conventionPurgeQueueTable)
+      .values({ objectPath, purgeAfter })
+      .onConflictDoUpdate({
+        target: conventionPurgeQueueTable.objectPath,
+        set: {
+          purgeAfter: sql`GREATEST(${conventionPurgeQueueTable.purgeAfter}, ${purgeAfter})`,
+        },
+      });
+  }
+}
 
 export type ConventionPurgeResult = {
   conventionsDeleted: number;
@@ -155,9 +182,11 @@ async function processQueuedDocumentPurges(): Promise<{
   failures: number;
 }> {
   const result = { processed: 0, sharedRetained: 0, failures: 0 };
+  const now = new Date();
   const queuedObjects = await db.select({ objectPath: conventionPurgeQueueTable.objectPath })
     .from(conventionPurgeQueueTable)
-    .orderBy(conventionPurgeQueueTable.queuedAt, conventionPurgeQueueTable.objectPath)
+    .where(lte(conventionPurgeQueueTable.purgeAfter, now))
+    .orderBy(conventionPurgeQueueTable.purgeAfter, conventionPurgeQueueTable.queuedAt, conventionPurgeQueueTable.objectPath)
     .limit(BATCH_SIZE);
 
   for (const queued of queuedObjects) {
@@ -166,7 +195,10 @@ async function processQueuedDocumentPurges(): Promise<{
         await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
         const [current] = await tx.select()
           .from(conventionPurgeQueueTable)
-          .where(eq(conventionPurgeQueueTable.objectPath, queued.objectPath))
+          .where(and(
+            eq(conventionPurgeQueueTable.objectPath, queued.objectPath),
+            lte(conventionPurgeQueueTable.purgeAfter, new Date()),
+          ))
           .for("update");
         if (!current) return "skipped" as const;
 

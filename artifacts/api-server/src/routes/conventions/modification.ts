@@ -6,7 +6,9 @@ import { isConventionAccessible, areAssignmentsValid, canEditConventions } from 
 import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { applyAddedDocumentColumns, applyDeadlineOnUpdate } from "../../lib/convention-write-helpers";
+import { enqueueDetachedDocumentsForPurge } from "../../lib/convention-purge";
 import { prepareDocumentHistory } from "../../lib/document-history";
+import { getConventionDocuments } from "../../lib/document-history-mapper";
 import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
@@ -171,6 +173,11 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
     });
     await notifyConventionChange(tx, user, current, updated, reference);
     await attachPendingDocuments(tx, documents);
+    const remainingDocumentPaths = new Set(getConventionDocuments(updated).map(document => document.objectPath));
+    const detachedDocumentPaths = getConventionDocuments(current)
+      .map(document => document.objectPath)
+      .filter(objectPath => !remainingDocumentPaths.has(objectPath));
+    await enqueueDetachedDocumentsForPurge(tx, detachedDocumentPaths);
     const [line] = await tx.select(conventionColumns).from(conventionsTable)
       .where(eq(conventionsTable.id, updated.id));
     return line ? { status: 200 as const, line } : { status: 404 as const };
