@@ -2,7 +2,10 @@ import { expect, test } from "@playwright/test";
 
 const stages = ["visees", "enCoursDeVisa", "enCoursDeSignature"] as const;
 const number = new Intl.NumberFormat("fr-FR");
-const money = (value: number) => `${new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2 }).format(value)} MAD`;
+const money = (value: number) => `${new Intl.NumberFormat("fr-FR", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}).format(value)} MAD`;
 const fixtures = [
   { statutConvention: "En cours d'exécution", montantGlobal: 1200000.50, contributionRegion: 320000.25 },
   { statutConvention: "En cours de visa", montantGlobal: 640000, contributionRegion: 100000 },
@@ -14,7 +17,7 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   await page.getByLabel("Nom d'utilisateur").fill("admin");
   await page.locator("#password").fill(process.env.E2E_ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthèse des conventions", exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
 
@@ -34,6 +37,49 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
     });
     expect(response.status(), await response.text()).toBe(201);
   }
+
+  const baselineResumeResponse = await page.request.get("/api/conventions/resume");
+  expect(baselineResumeResponse.status()).toBe(200);
+  const baselineResume = await baselineResumeResponse.json();
+  const baselineAgendaResponse = await page.request.get("/api/conventions/agenda?mois=6");
+  expect(baselineAgendaResponse.status()).toBe(200);
+  const closedTitles: string[] = [];
+  const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  for (const status of ["Arrivée à terme", "Résiliée"]) {
+    const title = `E2E clôturée ${status} ${Date.now()}`;
+    closedTitles.push(title);
+    const response = await page.request.post("/api/conventions", {
+      headers: { origin: new URL(testInfo.project.use.baseURL!).origin },
+      data: {
+        nomConvention: title,
+        objetConventionFr: "Convention fictive clôturée pour vérifier les alertes",
+        rattachement: "Direction Générale des Services",
+        responsableProjet: "Service Coopération",
+        session: "2026-01-15",
+        statutConvention: status,
+        prochaineEcheance: nextWeek,
+      },
+    });
+    expect(response.status(), await response.text()).toBe(201);
+  }
+
+  const currentResumeResponse = await page.request.get("/api/conventions/resume");
+  expect(currentResumeResponse.status()).toBe(200);
+  const currentResume = await currentResumeResponse.json();
+  expect(currentResume.compteurs).toEqual(baselineResume.compteurs);
+  expect(currentResume.aTraiter).toBe(baselineResume.aTraiter);
+
+  const currentAgendaResponse = await page.request.get("/api/conventions/agenda?mois=6");
+  expect(currentAgendaResponse.status()).toBe(200);
+  const agendaTitles = (await currentAgendaResponse.json())
+    .flatMap((month: { conventions: { nomConvention: string }[] }) =>
+      month.conventions.map(convention => convention.nomConvention));
+  for (const title of closedTitles) expect(agendaTitles).not.toContain(title);
+
+  const alertesResponse = await page.request.get("/api/conventions/alertes?horizonJours=60&limit=50");
+  expect(alertesResponse.status()).toBe(200);
+  const alertTitles = (await alertesResponse.json()).map((convention: { nomConvention: string }) => convention.nomConvention);
+  for (const title of closedTitles) expect(alertTitles).not.toContain(title);
 
   // A historical group must never leak into the three-status aggregate.
   // Injecting this response avoids creating a status no longer offered by the form.
@@ -123,7 +169,7 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   zero = true;
   await page.goto("/");
   await expect(page.getByTestId("text-total-global")).toHaveText("0");
-  await expect(page.getByTestId("text-budget-global")).toHaveText("0 MAD");
+  await expect(page.getByTestId("text-budget-global")).toHaveText(money(0));
   await expect(page.getByTestId("text-global-ratio")).toHaveText("Aucune donnée financière");
   await expect(page.getByTestId("text-autres-statuts")).toHaveCount(0);
 });

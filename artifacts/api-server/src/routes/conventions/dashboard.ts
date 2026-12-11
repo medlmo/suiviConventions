@@ -23,7 +23,14 @@ import { summarizeDashboardStatuses } from "../../lib/dashboard-status-summary";
 import { dashboardStageSql } from "../../lib/dashboard-convention-filters";
 
 const router: IRouter = Router();
-const STATUTS_CONVENTION_FERMES = ["Arrivée à terme", "Résiliée"];
+const CLOSED_CONVENTION_STATUSES = ["Arrivée à terme", "Résiliée"];
+
+function openConventionStatusCondition() {
+  return or(
+    isNull(conventionsTable.statutConvention),
+    notInArray(conventionsTable.statutConvention, CLOSED_CONVENTION_STATUSES),
+  );
+}
 
 const periodeVisaSql = sql<string>`CASE
   WHEN ${conventionsTable.dateVisa} IS NULL THEN 'sansDate'
@@ -46,12 +53,16 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
     db
       .select({ niveau: niveauAlerteSql, nombre: count() })
       .from(conventionsTable)
-      .where(visible)
+      .where(and(visible, openConventionStatusCondition()))
       .groupBy(niveauAlerteSql),
     db
       .select({ date: conventionsTable.prochaineEcheance })
       .from(conventionsTable)
-      .where(and(visible, gte(conventionsTable.prochaineEcheance, sql`CURRENT_DATE`)))
+      .where(and(
+        visible,
+        openConventionStatusCondition(),
+        gte(conventionsTable.prochaineEcheance, sql`CURRENT_DATE`),
+      ))
       .orderBy(asc(conventionsTable.prochaineEcheance))
       .limit(1),
     db.execute<{ valeur: string }>(sql`SELECT CURRENT_DATE::text AS valeur`),
@@ -129,10 +140,7 @@ router.get("/conventions/alertes", async (req, res): Promise<void> => {
     .where(
       and(
         buildVisibleConventionConditions(req.user!, reference),
-        or(
-          isNull(conventionsTable.statutConvention),
-          notInArray(conventionsTable.statutConvention, STATUTS_CONVENTION_FERMES),
-        ),
+        openConventionStatusCondition(),
         isNotNull(conventionsTable.prochaineEcheance),
         lte(
           conventionsTable.prochaineEcheance,
@@ -164,6 +172,7 @@ router.get("/conventions/agenda", async (req, res): Promise<void> => {
     .where(
       and(
         buildVisibleConventionConditions(req.user!, reference),
+        openConventionStatusCondition(),
         gte(conventionsTable.prochaineEcheance, sql`CURRENT_DATE`),
         lte(
           conventionsTable.prochaineEcheance,
