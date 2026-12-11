@@ -11,6 +11,8 @@ export const roleLabels: Record<Role, string> = {
 };
 
 const TECHNICAL_ERROR_PATTERN = /^(?:HTTP\s+\d{3}\b|Erreur\s+\d{3}\b|Failed to (?:fetch|parse response))/i;
+const UNREADABLE_RESPONSE_CODE = "INVALID_RESPONSE";
+const UNREADABLE_RESPONSE_MESSAGE = "Le serveur a répondu, mais les données reçues sont illisibles. Veuillez réessayer. Si le problème persiste, contactez l’administrateur.";
 
 function defaultStatusMessage(status: number): string {
   if (status === 401) return "Votre session a expiré. Veuillez vous reconnecter.";
@@ -27,7 +29,7 @@ function defaultStatusMessage(status: number): string {
 function extractHttpStatus(error: unknown): number | undefined {
   if (error && typeof error === "object" && "status" in error) {
     const status = (error as { status?: unknown }).status;
-    if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599) {
+    if (typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599) {
       return status;
     }
   }
@@ -54,7 +56,17 @@ function extractServerMessage(error: unknown): string | null {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) { super(message); }
+  constructor(
+    public status: number,
+    message: string,
+    public code?: string,
+    public cause?: unknown,
+  ) { super(message); }
+}
+
+function isUnreadableResponseError(error: unknown): boolean {
+  if (error instanceof ApiError && error.code === UNREADABLE_RESPONSE_CODE) return true;
+  return error instanceof Error && error.name === "ResponseParseError";
 }
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -73,14 +85,29 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
     } catch { /* The response may not contain JSON. */ }
     throw new ApiError(response.status, message || defaultStatusMessage(response.status), code);
   }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>;
+  if (response.status === 204) return undefined as T;
+
+  // Keep response-stream failures as transport errors, but distinguish a
+  // successfully received body that cannot be decoded as JSON.
+  const rawBody = await response.text();
+  try {
+    return JSON.parse(rawBody) as T;
+  } catch (cause) {
+    throw new ApiError(
+      response.status,
+      UNREADABLE_RESPONSE_MESSAGE,
+      UNREADABLE_RESPONSE_CODE,
+      cause,
+    );
+  }
 }
 
 export function isNetworkError(error: unknown): boolean {
-  return extractHttpStatus(error) === undefined;
+  return !isUnreadableResponseError(error) && extractHttpStatus(error) === undefined;
 }
 
 export function errorMessage(error: unknown): string {
+  if (isUnreadableResponseError(error)) return UNREADABLE_RESPONSE_MESSAGE;
   const status = extractHttpStatus(error);
   if (status !== undefined) {
     if (status === 401) return defaultStatusMessage(401);
