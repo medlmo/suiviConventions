@@ -179,7 +179,7 @@ export async function sendCommitteeReminders(options: { dryRun?: boolean } = {})
   }
 }
 
-const REMINDER_WORKER_INTERVAL_MS = 5 * 60_000;
+const REMINDER_WORKER_INTERVAL_MS = 8 * 60 * 60_000;
 let reminderWorkerStarted = false;
 
 /** Process reminder batches independently from requests that read in-app notifications. */
