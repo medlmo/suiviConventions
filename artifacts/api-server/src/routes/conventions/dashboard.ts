@@ -50,10 +50,12 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
   const reference = await loadReferenceData();
   const visible = buildVisibleConventionConditions(req.user!, reference);
   const [repartition, [prochaine], jourCourant, synthesesParStatut] = await Promise.all([
+    // Les compteurs reflètent tout le portefeuille, y compris les conventions
+    // clôturées. Les priorités et l'agenda, eux, restent limités aux conventions ouvertes.
     db
       .select({ niveau: niveauAlerteSql, nombre: count() })
       .from(conventionsTable)
-      .where(and(visible, openConventionStatusCondition()))
+      .where(visible)
       .groupBy(niveauAlerteSql),
     db
       .select({ date: conventionsTable.prochaineEcheance })
@@ -95,8 +97,7 @@ router.get("/conventions/resume", async (req, res): Promise<void> => {
     nombre: parNiveau.get(niveau) ?? 0,
   }));
 
-  // Le total garde aussi les conventions au-delà de l'horizon prioritaire,
-  // même si elles ne sont plus présentées comme un indicateur du dashboard.
+  // Le total inclut toutes les conventions et tous les niveaux d'alerte.
   const total = repartition.reduce((somme, ligne) => somme + ligne.nombre, 0);
   const aTraiter =
     (parNiveau.get("EN_RETARD") ?? 0) +

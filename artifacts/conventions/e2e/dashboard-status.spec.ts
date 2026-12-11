@@ -66,8 +66,12 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   const currentResumeResponse = await page.request.get("/api/conventions/resume");
   expect(currentResumeResponse.status()).toBe(200);
   const currentResume = await currentResumeResponse.json();
-  expect(currentResume.compteurs).toEqual(baselineResume.compteurs);
-  expect(currentResume.aTraiter).toBe(baselineResume.aTraiter);
+  const countAtLevel = (resume: typeof currentResume, level: string) =>
+    resume.compteurs.find((counter: { niveau: string }) => counter.niveau === level)?.nombre ?? 0;
+  expect(countAtLevel(currentResume, "A_DECLENCHER"))
+    .toBe(countAtLevel(baselineResume, "A_DECLENCHER") + closedTitles.length);
+  expect(currentResume.total).toBe(baselineResume.total + closedTitles.length);
+  expect(currentResume.aTraiter).toBe(baselineResume.aTraiter + closedTitles.length);
 
   const currentAgendaResponse = await page.request.get("/api/conventions/agenda?mois=6");
   expect(currentAgendaResponse.status()).toBe(200);
