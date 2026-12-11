@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
-import { api, canEditConvention, errorMessage, useAuth, type ApiError } from "@/hooks/use-auth";
+import { api, canEditConvention, errorMessage, isNetworkError, useAuth, type ApiError } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
 import { SuiviFinancierEditor, parseMontant, versApi, versBrouillon } from "@/components/suivi-financier-editor";
 import type { FieldErrors } from "react-hook-form";
@@ -320,6 +320,7 @@ export default function ConventionDetail() {
   if (isError || !convention) {
     const statut = (error as { status?: number } | null)?.status;
     const introuvable = statut === 404 || (!isError && !convention);
+    const networkFailure = isNetworkError(error);
 
     return (
       <div className="space-y-6">
@@ -332,8 +333,10 @@ export default function ConventionDetail() {
             <div className="flex items-start gap-3">
               {introuvable ? (
                 <Info className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
-              ) : (
+              ) : networkFailure ? (
                 <WifiOff className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+              ) : (
+                <AlertTriangle className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
               )}
               <div className="flex-1">
                 <p className="font-semibold text-destructive">
@@ -344,7 +347,7 @@ export default function ConventionDetail() {
                 <p className="mt-1 text-sm text-muted-foreground">
                   {introuvable
                     ? "Elle a peut-être été supprimée, ou le lien utilisé n’est plus valide."
-                    : `La requête au serveur a échoué${statut ? ` (erreur ${statut})` : ""}. Vérifiez votre connexion, puis réessayez.`}
+                    : errorMessage(error)}
                 </p>
                 {!introuvable && (
                   <Button variant="outline" size="sm" className="mt-3" onClick={() => void refetch()}>

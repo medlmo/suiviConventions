@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { ApiError, errorMessage } from "@/hooks/use-auth";
 
 type Props = { href: string; name?: string; className?: string; children: ReactNode };
 
@@ -15,11 +16,11 @@ export function DocumentDownloadLink({ href, name, className, children }: Props)
       if (!response.ok) {
         if (response.status === 401) window.dispatchEvent(new Event("conventions-session-expired"));
         const details = await response.json().catch(() => null);
-        throw new Error(details?.error || "Le document n'est pas disponible au téléchargement.");
+        throw new ApiError(response.status, details?.error || "Le document n’est pas disponible au téléchargement.");
       }
       if (!["application/pdf", "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"]
         .some(type => response.headers.get("Content-Type")?.startsWith(type))) {
-        throw new Error("Le serveur n'a pas retourné un document valide.");
+        throw new ApiError(502, "Le serveur n’a pas retourné un document valide.");
       }
       const disposition = response.headers.get("Content-Disposition") ?? "";
       const encodedName = /filename\*=UTF-8''([^;]+)/iu.exec(disposition)?.[1];
@@ -34,7 +35,7 @@ export function DocumentDownloadLink({ href, name, className, children }: Props)
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Téléchargement impossible.");
+      setError(errorMessage(cause));
     } finally { setBusy(false); }
   };
   return <div>

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format } from "date-fns";
 import { fr } from "date-fns/locale";
+import { errorMessage, isNetworkError } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
 
 const FORMAT_POURCENTAGE = new Intl.NumberFormat("fr-FR", {
@@ -64,17 +65,16 @@ function ErreurChargement({
   erreur: unknown;
   onReessayer: () => void;
 }) {
-  const statut = (erreur as { status?: number } | null)?.status;
+  const Icon = isNetworkError(erreur) ? WifiOff : AlertCircle;
 
   return (
     <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-5">
       <div className="flex items-start gap-3">
-        <WifiOff className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
+        <Icon className="w-5 h-5 text-destructive shrink-0 mt-0.5" />
         <div className="flex-1">
           <p className="font-semibold text-destructive">{titre}</p>
           <p className="mt-1 text-sm text-muted-foreground">
-            La requête au serveur a échoué{statut ? ` (erreur ${statut})` : ""}. Vérifiez votre
-            connexion, puis réessayez.
+            {errorMessage(erreur)}
           </p>
           <Button variant="outline" size="sm" className="mt-3" onClick={onReessayer}>
             <RefreshCw className="w-4 h-4 mr-2" />

@@ -10,6 +10,49 @@ export const roleLabels: Record<Role, string> = {
   chef_division: "Chef de division", chef_service: "Chef de service",
 };
 
+const TECHNICAL_ERROR_PATTERN = /^(?:HTTP\s+\d{3}\b|Erreur\s+\d{3}\b|Failed to (?:fetch|parse response))/i;
+
+function defaultStatusMessage(status: number): string {
+  if (status === 401) return "Votre session a expiré. Veuillez vous reconnecter.";
+  if (status === 403) return "Vous n’avez pas accès à cette opération.";
+  if (status === 404) return "La ressource demandée est introuvable.";
+  if (status === 409) return "Cette donnée a changé depuis son ouverture. Actualisez avant de réessayer.";
+  if (status === 413) return "Le fichier ou les données envoyés dépassent la taille maximale autorisée.";
+  if (status === 423) return "Ce document est temporairement indisponible pendant son contrôle.";
+  if (status === 429) return "Trop de tentatives en peu de temps. Patientez quelques instants avant de réessayer.";
+  if (status >= 500) return "Le serveur rencontre une erreur temporaire. Veuillez réessayer dans quelques instants.";
+  return "La demande n’a pas pu être traitée. Vérifiez les informations saisies, puis réessayez.";
+}
+
+function extractHttpStatus(error: unknown): number | undefined {
+  if (error && typeof error === "object" && "status" in error) {
+    const status = (error as { status?: unknown }).status;
+    if (typeof status === "number" && Number.isInteger(status) && status >= 400 && status <= 599) {
+      return status;
+    }
+  }
+  return undefined;
+}
+
+function extractServerMessage(error: unknown): string | null {
+  if (error instanceof ApiError) {
+    const trimmed = error.message.trim();
+    return trimmed && !TECHNICAL_ERROR_PATTERN.test(trimmed) ? trimmed : null;
+  }
+  if (error && typeof error === "object" && "data" in error) {
+    const data = (error as { data?: unknown }).data;
+    if (data && typeof data === "object") {
+      const candidate = (data as { error?: unknown; message?: unknown }).error
+        ?? (data as { message?: unknown }).message;
+      if (typeof candidate === "string") {
+        const trimmed = candidate.trim();
+        return trimmed && !TECHNICAL_ERROR_PATTERN.test(trimmed) ? trimmed : null;
+      }
+    }
+  }
+  return null;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string) { super(message); }
 }
@@ -28,19 +71,28 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
       message = body.message || body.error || "";
       code = typeof body.code === "string" ? body.code : undefined;
     } catch { /* The response may not contain JSON. */ }
-    throw new ApiError(response.status, message || `Erreur ${response.status}`, code);
+    throw new ApiError(response.status, message || defaultStatusMessage(response.status), code);
   }
   return response.status === 204 ? undefined as T : response.json() as Promise<T>;
 }
 
+export function isNetworkError(error: unknown): boolean {
+  return extractHttpStatus(error) === undefined;
+}
+
 export function errorMessage(error: unknown): string {
-  if (error instanceof ApiError) {
-    if (error.status === 401) return "Votre session a expiré. Veuillez vous reconnecter.";
-    if (error.status === 403) return "Vous n'avez pas accès à cette opération.";
-    if (error.status === 409) return "Cette donnée a changé depuis son ouverture. Actualisez avant de réessayer.";
-    return error.message;
+  const status = extractHttpStatus(error);
+  if (status !== undefined) {
+    if (status === 401) return defaultStatusMessage(401);
+    if (status === 403) return defaultStatusMessage(403);
+    if (status >= 500) {
+      return status === 503
+        ? (extractServerMessage(error) ?? defaultStatusMessage(503))
+        : defaultStatusMessage(status);
+    }
+    return extractServerMessage(error) ?? defaultStatusMessage(status);
   }
-  return "Le serveur est momentanément indisponible. Réessayez.";
+  return "Impossible de joindre le serveur. Vérifiez votre connexion, puis réessayez.";
 }
 
 type AuthContextValue = { user: User | null; setUser: (user: User) => Promise<void>; logout: () => Promise<void> };

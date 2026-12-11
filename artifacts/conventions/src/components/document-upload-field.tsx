@@ -148,7 +148,7 @@ export function DocumentUploadField({
       });
       if (!response.ok) {
         const failure = await response.json().catch(() => null);
-        throw new Error(failure?.error ?? "Le téléversement du fichier a échoué.");
+        throw new ApiError(response.status, failure?.error ?? "Le téléversement du fichier a échoué.");
       }
 
       const completion = {
@@ -160,8 +160,7 @@ export function DocumentUploadField({
       if (mounted.current) setRetryCompletion(completion);
       await finaliserTeleversement(completion);
     } catch (uploadError) {
-      if (mounted.current) setError(uploadError instanceof ApiError ? errorMessage(uploadError) :
-        uploadError instanceof Error ? uploadError.message : "Le téléversement du fichier a échoué.");
+      if (mounted.current) setError(errorMessage(uploadError));
     } finally {
       uploadActive.current = false;
       if (mounted.current) {
