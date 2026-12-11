@@ -90,71 +90,82 @@ router.post("/auth/password", sessionMiddleware, async (req, res): Promise<void>
     return;
   }
 
-  const [account] = await db.select({
-    username: usersTable.username,
-    passwordHash: usersTable.passwordHash,
-    active: usersTable.active,
-  }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
-
-  if (!account?.active) {
-    res.status(401).json({ error: "Session invalide ou expirée." });
-    return;
-  }
-  if (!await verifyPassword(parsed.data.currentPassword, account.passwordHash)) {
-    res.status(400).json({ error: "Le mot de passe actuel est incorrect." });
-    return;
-  }
-  if (parsed.data.currentPassword === parsed.data.newPassword) {
-    res.status(400).json({ error: "Le nouveau mot de passe doit être différent de l’actuel." });
+  const releaseVerification = reserveLoginVerification();
+  if (!releaseVerification) {
+    res.setHeader("Retry-After", "1");
+    res.status(429).json({ error: "Le service d’authentification est occupé. Réessayez dans quelques instants." });
     return;
   }
 
-  const passwordError = validateNewPassword(parsed.data.newPassword, account.username);
-  if (passwordError) {
-    res.status(400).json({ error: passwordError });
-    return;
-  }
-
-  const passwordHash = await hashPassword(parsed.data.newPassword);
-  const outcome = await db.transaction(async (tx) => {
-    const [current] = await tx.select({
+  try {
+    const [account] = await db.select({
       username: usersTable.username,
       passwordHash: usersTable.passwordHash,
       active: usersTable.active,
-    }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+    }).from(usersTable).where(eq(usersTable.id, userId)).limit(1);
 
-    if (!current?.active) return { kind: "missing" as const };
-    if (current.passwordHash !== account.passwordHash) return { kind: "changed" as const };
-
-    const currentPasswordError = validateNewPassword(parsed.data.newPassword, current.username);
-    if (currentPasswordError) {
-      return { kind: "invalid-password" as const, error: currentPasswordError };
+    if (!account?.active) {
+      res.status(401).json({ error: "Session invalide ou expirée." });
+      return;
+    }
+    if (!await verifyPassword(parsed.data.currentPassword, account.passwordHash)) {
+      res.status(400).json({ error: "Le mot de passe actuel est incorrect." });
+      return;
+    }
+    if (parsed.data.currentPassword === parsed.data.newPassword) {
+      res.status(400).json({ error: "Le nouveau mot de passe doit être différent de l’actuel." });
+      return;
     }
 
-    await tx.update(usersTable).set({
-      passwordHash,
-      updatedAt: new Date(),
-    }).where(eq(usersTable.id, userId));
-    await tx.delete(sessionsTable).where(and(
-      eq(sessionsTable.userId, userId),
-      ne(sessionsTable.id, sessionId),
-    ));
-    return { kind: "updated" as const };
-  });
+    const passwordError = validateNewPassword(parsed.data.newPassword, account.username);
+    if (passwordError) {
+      res.status(400).json({ error: passwordError });
+      return;
+    }
 
-  if (outcome.kind === "missing") {
-    res.status(401).json({ error: "Session invalide ou expirée." });
-    return;
+    const passwordHash = await hashPassword(parsed.data.newPassword);
+    const outcome = await db.transaction(async (tx) => {
+      const [current] = await tx.select({
+        username: usersTable.username,
+        passwordHash: usersTable.passwordHash,
+        active: usersTable.active,
+      }).from(usersTable).where(eq(usersTable.id, userId)).for("update");
+
+      if (!current?.active) return { kind: "missing" as const };
+      if (current.passwordHash !== account.passwordHash) return { kind: "changed" as const };
+
+      const currentPasswordError = validateNewPassword(parsed.data.newPassword, current.username);
+      if (currentPasswordError) {
+        return { kind: "invalid-password" as const, error: currentPasswordError };
+      }
+
+      await tx.update(usersTable).set({
+        passwordHash,
+        updatedAt: new Date(),
+      }).where(eq(usersTable.id, userId));
+      await tx.delete(sessionsTable).where(and(
+        eq(sessionsTable.userId, userId),
+        ne(sessionsTable.id, sessionId),
+      ));
+      return { kind: "updated" as const };
+    });
+
+    if (outcome.kind === "missing") {
+      res.status(401).json({ error: "Session invalide ou expirée." });
+      return;
+    }
+    if (outcome.kind === "changed") {
+      res.status(409).json({ error: "Le mot de passe a changé entre-temps. Réessayez avec le mot de passe actuel." });
+      return;
+    }
+    if (outcome.kind === "invalid-password") {
+      res.status(400).json({ error: outcome.error });
+      return;
+    }
+    res.sendStatus(204);
+  } finally {
+    releaseVerification();
   }
-  if (outcome.kind === "changed") {
-    res.status(409).json({ error: "Le mot de passe a changé entre-temps. Réessayez avec le mot de passe actuel." });
-    return;
-  }
-  if (outcome.kind === "invalid-password") {
-    res.status(400).json({ error: outcome.error });
-    return;
-  }
-  res.sendStatus(204);
 });
 
 export default router;

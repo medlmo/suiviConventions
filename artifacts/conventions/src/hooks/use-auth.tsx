@@ -124,14 +124,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
     client.setQueryData(["auth", "me"], user);
   };
+  const clearSessionState = async () => {
+    await client.cancelQueries();
+    client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
+    client.setQueryData(["auth", "me"], null);
+  };
   const logout = async () => {
-    try { await api<void>("/auth/logout", { method: "POST" }); }
-    catch { /* A failed network logout must not leave protected cached data visible. */ }
-    finally {
-      await client.cancelQueries();
-      client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
-      client.setQueryData(["auth", "me"], null);
+    try {
+      await api<void>("/auth/logout", { method: "POST" });
+    } catch (error) {
+      // If the server already considers the session invalid, clear local state.
+      // Otherwise keep the user signed in and let the UI report that logout failed.
+      if (error instanceof ApiError && error.status === 401) {
+        await clearSessionState();
+        return;
+      }
+      throw error;
     }
+    await clearSessionState();
   };
   if (query.isPending) return <div className="min-h-[100dvh] bg-background p-8" aria-label="Chargement de la session"><div className="mx-auto max-w-5xl animate-pulse space-y-6"><div className="h-14 w-64 rounded bg-muted" /><div className="h-40 rounded bg-muted" /><div className="h-64 rounded bg-muted" /></div></div>;
   if (query.isError) return <div className="min-h-[100dvh] bg-background grid place-items-center p-6"><div className="bg-card border rounded-xl p-8 max-w-md space-y-4"><h1 className="text-xl font-bold">Connexion au serveur impossible</h1><p className="text-muted-foreground">{errorMessage(query.error)}</p><button className="text-primary underline" onClick={() => void query.refetch()}>Réessayer</button></div></div>;
