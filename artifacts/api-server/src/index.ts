@@ -5,6 +5,7 @@ import { safeErrorFields } from "./lib/error-logging";
 import { purgeDeletedConventions } from "./lib/convention-purge";
 import { startQuarantinedUploadWorker } from "./lib/document-quarantine";
 import { startPendingUploadCleanup } from "./lib/pending-document-uploads";
+import { startCommitteeMailReminderWorker } from "./lib/committee-mail-reminders";
 
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CONVENTION_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +31,7 @@ async function start(): Promise<void> {
     // Continue any uploads that were in the old quarantine flow across deployment.
     startQuarantinedUploadWorker();
     startPendingUploadCleanup();
+    startCommitteeMailReminderWorker();
 
     const cleanupSessions = async (): Promise<void> => {
       try {

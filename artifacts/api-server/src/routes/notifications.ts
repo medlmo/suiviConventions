@@ -6,7 +6,6 @@ import { buildScopeSqlFilter } from "../lib/convention-access";
 import { loadReferenceData } from "../lib/reference-data";
 import { buildNotificationSummary } from "../lib/notifications";
 import { createDeadlineReminders, isDeadlineReminderVisible, buildDeadlineReminderSummary } from "../lib/deadline-reminders";
-import { checkMailReminders } from "../lib/committee-mail-reminders";
 
 const router: IRouter = Router();
 
@@ -23,7 +22,6 @@ router.get("/notifications", async (req, res) => {
   const reference = await loadReferenceData();
   const user = req.user!;
   await createDeadlineReminders(user, reference);
-  await checkMailReminders();
   const asOf = new Date();
   const visible = and(
     eq(notificationsTable.recipientId, user.id),

@@ -7,6 +7,7 @@ import { getMailConfiguration, createSmtpTransport, getSmtpErrorCode } from "./s
 import { buildCommitteeReminderContent } from "./committee-mail-content";
 import { isReminderRecipient } from "./notifications-domain";
 import { logger } from "./logger";
+import { safeErrorFields } from "./error-logging";
 
 const daysRemainingSql = sql<number>`(${conventionsTable.prochaineEcheance} - CURRENT_DATE)::int`;
 const reminderThresholdSql = sql<number>`CASE WHEN ${daysRemainingSql} <= 14 THEN 14 ELSE 30 END`;
@@ -178,23 +179,27 @@ export async function sendCommitteeReminders(options: { dryRun?: boolean } = {})
   }
 }
 
-let nextVerificationAt = 0;
-let verificationInProgress: Promise<void> | undefined;
+const REMINDER_WORKER_INTERVAL_MS = 5 * 60_000;
+let reminderWorkerStarted = false;
 
-/** Activity-triggered check, not a timer. Await SMTP work before ending the request. */
-export async function checkMailReminders(): Promise<void> {
-  if (!isAutomaticMailSendingEnabled()) return;
-  if (verificationInProgress) return verificationInProgress;
-  if (Date.now() < nextVerificationAt) return;
-  nextVerificationAt = Date.now() + 60 * 60_000;
-  verificationInProgress = sendCommitteeReminders()
-    .then(() => undefined)
-    .catch(() => {
+/** Process reminder batches independently from requests that read in-app notifications. */
+export function startCommitteeMailReminderWorker(): void {
+  if (reminderWorkerStarted) return;
+  reminderWorkerStarted = true;
+
+  const tick = async (): Promise<void> => {
+    if (!isAutomaticMailSendingEnabled()) return;
+    try {
+      await sendCommitteeReminders();
+    } catch (error) {
       logger.error({
         event: "mail.reminders.failed", operation: "mail.reminders",
-        errorCode: "MAIL_REMINDERS_FAILED",
-      }, "Committee email reminder check failed; in-app notifications remain available");
-    })
-    .finally(() => { verificationInProgress = undefined; });
-  return verificationInProgress;
+        errorCode: "MAIL_REMINDERS_FAILED", ...safeErrorFields(error),
+      }, "Committee email reminder worker failed; in-app notifications remain available");
+    }
+  };
+
+  void tick();
+  const timer = setInterval(() => void tick(), REMINDER_WORKER_INTERVAL_MS);
+  timer.unref();
 }
