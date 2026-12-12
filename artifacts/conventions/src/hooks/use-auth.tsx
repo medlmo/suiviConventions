@@ -1,6 +1,8 @@
-import { createContext, useContext, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
+import { useLocation } from "wouter";
+import { clearToasts } from "@/hooks/use-toast";
 
 export type Role = "admin" | "directeur" | "directeur_general_services" | "chef_division" | "chef_service";
 export type User = { id: number; username: string; role: Role; direction: string | null; division: string | null; service: string | null; active: boolean };
@@ -124,9 +126,28 @@ export function errorMessage(error: unknown): string {
 
 type AuthContextValue = { user: User | null; setUser: (user: User) => Promise<void>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
+const LOGOUT_PENDING_KEY = "conventions.logout.pending";
+type LogoutState = "idle" | "pending" | "locked";
+
+function hasPendingLogout(): boolean {
+  try {
+    return window.localStorage.getItem(LOGOUT_PENDING_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const client = useQueryClient();
+  const [, navigate] = useLocation();
+  const [logoutState, setLogoutState] = useState<LogoutState>(() => hasPendingLogout() ? "locked" : "idle");
+  const logoutInProgress = useRef(false);
+  const clearSessionState = async () => {
+    await client.cancelQueries();
+    client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
+    client.setQueryData(["auth", "me"], null);
+  };
+
   useEffect(() => {
     const expire = () => {
       void (async () => {
@@ -138,6 +159,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("conventions-session-expired", expire);
     return () => window.removeEventListener("conventions-session-expired", expire);
   }, [client]);
+  useEffect(() => {
+    const syncLogout = (event: StorageEvent) => {
+      if (event.key !== LOGOUT_PENDING_KEY && event.key !== null) return;
+      if (event.key === null) {
+        setLogoutState("locked");
+        clearToasts();
+        void clearSessionState();
+        return;
+      }
+      if (hasPendingLogout()) {
+        setLogoutState("locked");
+        clearToasts();
+        void clearSessionState();
+      } else if (!logoutInProgress.current) {
+        void (async () => {
+          await clearSessionState();
+          setLogoutState("idle");
+          navigate("/sign-in");
+        })();
+      }
+    };
+    window.addEventListener("storage", syncLogout);
+    return () => window.removeEventListener("storage", syncLogout);
+  }, [client, navigate]);
+
   const query = useQuery({
     queryKey: ["auth", "me"],
     queryFn: async () => {
@@ -145,31 +191,67 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       catch (error) { if (error instanceof ApiError && error.status === 401) return null; throw error; }
     },
     retry: false, staleTime: 30_000, refetchOnWindowFocus: true,
+    enabled: logoutState === "idle",
   });
   const setUser = async (user: User) => {
     await client.cancelQueries();
     client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
     client.setQueryData(["auth", "me"], user);
   };
-  const clearSessionState = async () => {
-    await client.cancelQueries();
-    client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
-    client.setQueryData(["auth", "me"], null);
-  };
   const logout = async () => {
+    if (logoutInProgress.current) return;
+    logoutInProgress.current = true;
+    setLogoutState("pending");
     try {
-      await api<void>("/auth/logout", { method: "POST" });
-    } catch (error) {
-      // If the server already considers the session invalid, clear local state.
-      // Otherwise keep the user signed in and let the UI report that logout failed.
-      if (error instanceof ApiError && error.status === 401) {
-        await clearSessionState();
-        return;
+      try {
+        window.localStorage.setItem(LOGOUT_PENDING_KEY, "true");
+      } catch {
+        // The current tab remains locked even when cross-tab storage is unavailable.
       }
-      throw error;
+      clearToasts();
+      await clearSessionState();
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.status !== 204 && response.status !== 401) {
+        throw new Error("Logout was not confirmed");
+      }
+      try {
+        window.localStorage.removeItem(LOGOUT_PENDING_KEY);
+      } catch {
+        // Keep this tab signed out even if the browser blocks storage cleanup.
+      }
+      setLogoutState("idle");
+      navigate("/sign-in");
+    } catch {
+      setLogoutState("locked");
+    } finally {
+      logoutInProgress.current = false;
     }
-    await clearSessionState();
   };
+  if (logoutState !== "idle") {
+    return (
+      <div className="min-h-[100dvh] bg-background grid place-items-center p-6">
+        <div className="bg-card border rounded-xl p-8 max-w-md space-y-4">
+          <h1 className="text-xl font-bold">
+            {logoutState === "pending" ? "Déconnexion en cours" : "Déconnexion non confirmée"}
+          </h1>
+          <p className="text-muted-foreground">
+            {logoutState === "pending"
+              ? "Vos données ont été masquées. Veuillez patienter pendant la confirmation du serveur."
+              : "La session peut encore être active. Réessayez pour confirmer la déconnexion avant de fermer cette page."}
+          </p>
+          {logoutState === "locked" && (
+            <button className="text-primary underline" onClick={() => void logout()}>
+              Réessayer la déconnexion
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
   if (query.isPending) return <div className="min-h-[100dvh] bg-background p-8" aria-label="Chargement de la session"><div className="mx-auto max-w-5xl animate-pulse space-y-6"><div className="h-14 w-64 rounded bg-muted" /><div className="h-40 rounded bg-muted" /><div className="h-64 rounded bg-muted" /></div></div>;
   if (query.isError) return <div className="min-h-[100dvh] bg-background grid place-items-center p-6"><div className="bg-card border rounded-xl p-8 max-w-md space-y-4"><h1 className="text-xl font-bold">Connexion au serveur impossible</h1><p className="text-muted-foreground">{errorMessage(query.error)}</p><button className="text-primary underline" onClick={() => void query.refetch()}>Réessayer</button></div></div>;
   return <AuthContext.Provider value={{ user: query.data ?? null, setUser, logout }}>{children}</AuthContext.Provider>;

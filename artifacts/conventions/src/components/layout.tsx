@@ -14,9 +14,8 @@ import {
   AlertTriangle,
   Map as MapIcon,
 } from "lucide-react";
-import { errorMessage, useAuth, roleLabels } from "@/hooks/use-auth";
+import { useAuth, roleLabels } from "@/hooks/use-auth";
 import { useOperationsSnapshot, useServiceReadiness } from "@/hooks/use-operational-health";
-import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   Sheet,
@@ -54,29 +53,11 @@ function estNavigationActive(location: string, href: string): boolean {
 }
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
-  const [location, setLocation] = useLocation();
+  const [location] = useLocation();
   const { user, logout } = useAuth();
-  const { toast } = useToast();
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
   const readiness = useServiceReadiness();
   const operations = useOperationsSnapshot(user?.role === "admin");
-  const handleLogout = async () => {
-    if (loggingOut) return;
-    setLoggingOut(true);
-    try {
-      await logout();
-      setLocation("/sign-in");
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        title: "Déconnexion impossible",
-        description: `${errorMessage(error)} Votre session peut encore être active.`,
-      });
-    } finally {
-      setLoggingOut(false);
-    }
-  };
   const items = navigation.filter(item =>
     (item.href !== "/overview" || user?.role === "admin" || user?.role === "directeur" || user?.role === "directeur_general_services") &&
     (item.href !== "/conventions/nouvelle" || (user?.role !== "directeur" && user?.role !== "directeur_general_services"))
@@ -91,7 +72,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const account = <div className="border-t border-sidebar-border p-4 mt-auto">
     <div className="px-3 py-2 text-sidebar-foreground"><div className="font-semibold truncate">{user?.username}</div><div className="text-xs text-sidebar-foreground/60">{user ? roleLabels[user.role] : ""}</div></div>
     {user?.role !== "admin" && <button type="button" onClick={() => setPasswordDialogOpen(true)} className="w-full text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent rounded-md px-3 py-2.5 flex items-center gap-3 text-sm"><KeyRound className="w-4 h-4" /> Changer le mot de passe</button>}
-    <button type="button" disabled={loggingOut} onClick={() => void handleLogout()} className="w-full text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent disabled:opacity-50 rounded-md px-3 py-2.5 flex items-center gap-3 text-sm"><LogOut className="w-4 h-4" /> {loggingOut ? "Déconnexion…" : "Se déconnecter"}</button>
+    <button type="button" onClick={() => void logout()} className="w-full text-sidebar-foreground/75 hover:text-sidebar-foreground hover:bg-sidebar-accent rounded-md px-3 py-2.5 flex items-center gap-3 text-sm"><LogOut className="w-4 h-4" /> Se déconnecter</button>
   </div>;
 
   return (
@@ -209,7 +190,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <div className="mt-auto shrink-0 border-t border-sidebar-border pt-4 text-sidebar-foreground">
                     <p className="px-3 text-sm font-semibold">{user?.username}</p><p className="px-3 text-xs opacity-60">{user ? roleLabels[user.role] : ""}</p>
                     {user?.role !== "admin" && <SheetClose asChild><button type="button" onClick={() => setPasswordDialogOpen(true)} className="mt-3 px-3 py-2 flex items-center gap-2 text-sm"><KeyRound className="w-4 h-4" /> Changer le mot de passe</button></SheetClose>}
-                    <button type="button" onClick={() => void handleLogout()} className="mt-3 px-3 py-2 flex items-center gap-2 text-sm"><LogOut className="w-4 h-4" /> Se déconnecter</button>
+                    <button type="button" onClick={() => void logout()} className="mt-3 px-3 py-2 flex items-center gap-2 text-sm"><LogOut className="w-4 h-4" /> Se déconnecter</button>
                   </div>
                 </div>
               </SheetContent>

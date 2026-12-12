@@ -164,6 +164,12 @@ function toast({ ...props }: Toast) {
   };
 }
 
+function clearToasts() {
+  toastTimeouts.forEach(clearTimeout);
+  toastTimeouts.clear();
+  dispatch({ type: 'REMOVE_TOAST' });
+}
+
 function useToast() {
   const [state, setState] = React.useState<State>(memoryState);
 
@@ -184,4 +190,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast };
+export { clearToasts, useToast, toast };

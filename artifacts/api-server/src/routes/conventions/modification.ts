@@ -4,13 +4,14 @@ import { db, conventionsTable, conventionAuditTable } from "@workspace/db";
 import { UpdateConventionBody, UpdateConventionParams, UpdateConventionResponse } from "@workspace/api-zod";
 import { isConventionAccessible, areAssignmentsValid, canEditConventions } from "../../lib/convention-access";
 import { notifyConventionChange } from "../../lib/notifications";
-import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
+import { conventionColumns, mapPaymentsToApi, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { applyAddedDocumentColumns, applyDeadlineOnUpdate } from "../../lib/convention-write-helpers";
 import { enqueueDetachedDocumentsForPurge } from "../../lib/convention-purge";
 import { prepareDocumentHistory } from "../../lib/document-history";
 import { getConventionDocuments } from "../../lib/document-history-mapper";
 import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
+import { getPaymentSituationChangeError } from "../../lib/situation-versements";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData, loadReferenceDataFrom } from "../../lib/reference-data";
@@ -95,12 +96,21 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
     const anciennesMoDeleguees = current.maitrisesOuvrageDeleguees ??
       (current.maitriseOuvrageDeleguee ? [current.maitriseOuvrageDeleguee] : []);
     const anciensPartenaires = current.partenaires ?? [];
+    const finalPartners = valeurs.partenaires ?? anciensPartenaires;
     const ancienInitiateur = current.initiateur;
     const erreurFinanciere = getFinancialPartnerValidationError(
       parsed.data.suiviFinancier ?? current.suiviFinancier,
-      (valeurs.partenaires as string[] | undefined) ?? anciensPartenaires,
+      finalPartners,
     );
     if (erreurFinanciere) return { status: 400 as const, error: erreurFinanciere };
+    if (valeurs.situationVersements !== undefined) {
+      const paymentError = getPaymentSituationChangeError(
+        valeurs.situationVersements,
+        finalPartners,
+        mapPaymentsToApi(current.situationVersements ?? []),
+      );
+      if (paymentError) return { status: 400 as const, error: paymentError };
+    }
     const anciennesProvincesPrefectures = current.provincesPrefectures ?? [];
     const anciennesCommunes = current.communes ?? [];
     if (!areConventionReferencesValid(parsed.data, reference, {

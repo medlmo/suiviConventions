@@ -1206,6 +1206,80 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.equal(deleteRenameAccount.status, 204, "le compte de test est nettoyé");
     });
 
+    await t.test("la situation des versements respecte les partenaires et préserve les lignes historiques", async () => {
+      const partner = `Partenaire de versements — intégration ${Date.now()}`;
+      const referenceResponse = await apiRequest(baseUrl, "/admin/reference-data/maitrises-ouvrage", {
+        cookie, origin, method: "POST", body: { nom: partner },
+      });
+      assert.equal(referenceResponse.status, 200, await referenceResponse.text());
+      const referenceBody = await referenceResponse.json();
+      assert.ok(referenceBody.maitrisesOuvrage.some(entry => entry.nom === partner),
+        "le partenaire de test est présent dans le référentiel");
+
+      const convention = await createConvention(baseUrl, cookie, origin, {
+        nomConvention: "Test — partenaires des versements",
+        rattachement: "Direction Générale des Services",
+        responsableProjet: "Service Coopération",
+      });
+      assert.deepEqual(convention.situationVersements, []);
+      const path = `/conventions/${convention.id}`;
+      const update = (version, fields) => apiRequest(baseUrl, path, {
+        cookie, origin, method: "PATCH", body: { version, ...fields },
+      });
+      const payment = {
+        annee: 2026, partenaire: partner, montantVerse: 25,
+        tranches: [{ montant: 25, dateVersement: "2026-03-15" }],
+      };
+      const regionalPayment = { ...payment, partenaire: "Région Souss-Massa" };
+
+      const missingPartner = await update(convention.version, { situationVersements: [payment] });
+      assert.equal(missingPartner.status, 400);
+      assert.match((await missingPartner.json()).error, /ne figure pas parmi les partenaires/);
+
+      const duplicateRegion = await update(convention.version, {
+        situationVersements: [
+          regionalPayment,
+          { ...regionalPayment, partenaire: "Région Souss Massa" },
+        ],
+      });
+      assert.equal(duplicateRegion.status, 400);
+      assert.match((await duplicateRegion.json()).error, /une ligne de versement par année/);
+
+      const added = await update(convention.version, {
+        partenaires: [partner], situationVersements: [payment, regionalPayment],
+      });
+      const saved = await added.json();
+      assert.equal(added.status, 200, JSON.stringify(saved));
+      assert.deepEqual(saved.situationVersements, [
+        payment,
+        { ...regionalPayment, partenaire: "Région Souss Massa" },
+      ]);
+
+      const removedPartner = await update(saved.version, {
+        partenaires: [], situationVersements: saved.situationVersements,
+      });
+      const historical = await removedPartner.json();
+      assert.equal(removedPartner.status, 200, JSON.stringify(historical));
+      assert.deepEqual(historical.situationVersements, saved.situationVersements);
+
+      const changedHistoricalPayment = await update(historical.version, {
+        situationVersements: [{
+          ...payment, montantVerse: 30, tranches: [{ montant: 30 }],
+        }],
+      });
+      assert.equal(changedHistoricalPayment.status, 400);
+      assert.match((await changedHistoricalPayment.json()).error, /ne figure pas parmi les partenaires/);
+
+      const cleared = await update(historical.version, { situationVersements: [] });
+      const clearedConvention = await cleared.json();
+      assert.equal(cleared.status, 200, JSON.stringify(clearedConvention));
+      assert.deepEqual(clearedConvention.situationVersements, []);
+      const cleanup = await apiRequest(baseUrl, `${path}?version=${clearedConvention.version}`, {
+        cookie, origin, method: "DELETE",
+      });
+      assert.equal(cleanup.status, 204);
+    });
+
     await t.test("le tableau d’exploitation est réservé à l’administration", async () => {
       const response = await apiRequest(baseUrl, "/admin/operations", { cookie });
       assert.equal(response.status, 200);

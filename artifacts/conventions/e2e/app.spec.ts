@@ -25,7 +25,7 @@ const ExcelJS = apiRequire("exceljs") as {
 async function signIn(
   page: import("@playwright/test").Page,
   username = "admin",
-  password = adminPassword,
+  password = adminPassword!,
 ) {
   await page.getByLabel("Nom d'utilisateur").fill(username);
   await page.locator("#password").fill(password);
@@ -170,6 +170,97 @@ test("un administrateur crée une convention, la retrouve et se déconnecte", as
 
   await page.getByRole("link", { name: "Toutes les conventions" }).click();
   await expect(page.getByTitle(updatedTitle)).toBeVisible();
+
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
+});
+
+test("un brouillon est comparé à la dernière version avant son enregistrement", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  const suffix = Date.now();
+  const createdResponse = await postAsCurrentUser(page, "/conventions", {
+    nomConvention: `E2E conflit ${suffix}`,
+    objetConventionFr: "Convention fictive avant modification concurrente",
+    rattachement: "Direction Générale des Services",
+    responsableProjet: "Service Coopération",
+    session: new Date().toISOString().slice(0, 10),
+  });
+  const created = await createdResponse.json();
+  expect(createdResponse.status(), JSON.stringify(created)).toBe(201);
+
+  await page.goto(`/conventions/${created.id}`);
+  await expect(page.locator('textarea[name="nomConvention"]')).toHaveValue(`E2E conflit ${suffix}`);
+  const draftTitle = `E2E brouillon ${suffix}`;
+  const draftDescription = `Texte rédigé dans le brouillon ${suffix}`;
+  const serverTitle = `E2E autre version ${suffix}`;
+  const serverDescription = `Texte écrit par un autre utilisateur ${suffix}`;
+  await page.locator('textarea[name="nomConvention"]').fill(draftTitle);
+  await page.locator('textarea[name="objetConventionFr"]').fill(draftDescription);
+
+  const concurrentUpdate = await page.request.patch(new URL(`/api/conventions/${created.id}`, baseURL).toString(), {
+    data: {
+      version: created.version,
+      nomConvention: serverTitle,
+      objetConventionFr: serverDescription,
+    },
+    headers: { origin },
+  });
+  const concurrentBody = await concurrentUpdate.json();
+  expect(concurrentUpdate.status(), JSON.stringify(concurrentBody)).toBe(200);
+
+  await page.locator("form").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("Votre brouillon est conservé");
+  await page.getByRole("button", { name: "Comparer les versions" }).click();
+  const conflictDialog = page.getByRole("dialog");
+  await expect(conflictDialog.getByRole("heading", { name: "La convention a changé" })).toBeVisible();
+  await conflictDialog.locator("fieldset").nth(0).locator('input[value="server"]').check();
+  await conflictDialog.locator("fieldset").nth(1).locator('input[value="draft"]').check();
+  await conflictDialog.getByRole("button", { name: "Reprendre mon brouillon" }).click();
+
+  await expect(page.locator('textarea[name="nomConvention"]')).toHaveValue(serverTitle);
+  await expect(page.locator('textarea[name="objetConventionFr"]')).toHaveValue(draftDescription);
+  await page.locator("form").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByText("Convention mise à jour", { exact: true })).toBeVisible();
+
+  const savedResponse = await page.request.get(new URL(`/api/conventions/${created.id}`, baseURL).toString());
+  const saved = await savedResponse.json();
+  expect(savedResponse.status()).toBe(200);
+  expect(saved.nomConvention).toBe(serverTitle);
+  expect(saved.objetConventionFr).toBe(draftDescription);
+  await page.request.delete(new URL(`/api/conventions/${created.id}?version=${saved.version}`, baseURL).toString(), {
+    headers: { origin },
+  });
+});
+
+test("un échec de déconnexion masque la session dans tous les onglets jusqu’à confirmation", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.route("**/api/auth/logout", route => route.abort());
+  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await expect(page.getByRole("heading", { name: "Déconnexion non confirmée" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bienvenue." })).toHaveCount(0);
+
+  const stillValidSession = await page.request.get(new URL("/api/auth/me", baseURL).toString());
+  expect(stillValidSession.status()).toBe(200);
+
+  const secondPage = await page.context().newPage();
+  await secondPage.goto("/");
+  await expect(secondPage.getByRole("heading", { name: "Déconnexion non confirmée" })).toBeVisible();
+  await page.unroute("**/api/auth/logout");
+  await page.getByRole("button", { name: "Réessayer la déconnexion" }).click();
+  await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
+  await expect(secondPage.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
+  await secondPage.close();
+});
+
+test("une session déjà révoquée permet de confirmer la déconnexion côté interface", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  const revoked = await page.request.post(new URL("/api/auth/logout", baseURL).toString(), {
+    headers: { origin },
+  });
+  expect(revoked.status()).toBe(204);
 
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();

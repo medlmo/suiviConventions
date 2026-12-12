@@ -65,11 +65,10 @@ export function versApiVersements(draft: VersementBrouillon[]): VersementApi[] {
       montant: parseMontant(t.montant) ?? 0,
       ...(t.dateVersement.trim() ? { dateVersement: t.dateVersement } : {}),
     }));
-    const verse = tranches.reduce((total, t) => total + t.montant, 0);
     return {
       annee: v.annee,
       partenaire: v.partenaire,
-      montantVerse: verse,
+      montantVerse: totalVerse(v),
       tranches,
     };
   });
@@ -78,14 +77,10 @@ export function versApiVersements(draft: VersementBrouillon[]): VersementApi[] {
 export function erreursVersements(draft: VersementBrouillon[]): string[] {
   const erreurs: string[] = [];
   if (draft.length > VERSEMENTS_MAX_LIGNES) erreurs.push(`Situation des versements : ${VERSEMENTS_MAX_LIGNES} lignes au maximum.`);
-  const vues = new Set<string>();
   for (const v of draft) {
     const a = v.annee;
     if (!Number.isInteger(a) || a < 1900 || a > 2200) erreurs.push(`Versements : année ${a} hors de l'intervalle 1900–2200.`);
     if (!v.partenaire.trim()) erreurs.push(`Versements ${a} : choisissez un partenaire.`);
-    const cle = `${a}\u0000${v.partenaire}`;
-    if (vues.has(cle)) erreurs.push(`Versements : une ligne existe déjà pour ${v.partenaire} en ${a}.`);
-    vues.add(cle);
     if (v.tranches.length > 100) erreurs.push(`Versements ${a} : 100 tranches au maximum.`);
     v.tranches.forEach((t, index) => {
       const tranche = index + 1;
@@ -156,7 +151,7 @@ export function SituationVersementsVolet({
 }: Props) {
   const [nouvelleAnnee, setNouvelleAnnee] = useState("");
   const [erreurAnnee, setErreurAnnee] = useState("");
-  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<VersementBrouillon | null>(null);
   const lignes = [...value].sort((a, b) => a.annee - b.annee || a.partenaire.localeCompare(b.partenaire, "fr"));
   const anneeSelectionnee = /^\d{4}$/.test(nouvelleAnnee.trim()) ? Number(nouvelleAnnee.trim()) : null;
   const partenairesEligibles = [PARTENAIRE_REGION, ...partenaires.map(nomPartenaireNormalise)]
@@ -178,26 +173,20 @@ export function SituationVersementsVolet({
     setErreurAnnee("");
   };
 
-  const cleLigne = (v: VersementBrouillon) => `${v.annee}\u0000${v.partenaire}`;
-  const retirerDirect = (cle: string) => onChange(value.filter((v) => cleLigne(v) !== cle));
+  const removePaymentLine = (line: VersementBrouillon) => onChange(value.filter((item) => item !== line));
   const retirer = (v: VersementBrouillon) => {
-    const cle = cleLigne(v);
     const saisi = v.tranches.some((t) => t.montant.trim() !== "" || t.dateVersement.trim() !== "");
-    if (saisi) setConfirmation(cle); else retirerDirect(cle);
+    if (saisi) setConfirmation(v); else removePaymentLine(v);
   };
 
-  const maj = (cle: string, patch: Partial<VersementBrouillon>) =>
-    onChange(value.map((v) => (cleLigne(v) === cle ? { ...v, ...patch } : v)));
-  const ajouterTranche = (cle: string) =>
-    onChange(value.map((v) => cleLigne(v) === cle ? { ...v, tranches: [...v.tranches, { montant: "", dateVersement: "" }] } : v));
-  const majTranche = (cle: string, index: number, patch: Partial<VersementBrouillon["tranches"][number]>) =>
-    onChange(value.map((v) => cleLigne(v) === cle
-      ? { ...v, tranches: v.tranches.map((t, i) => i === index ? { ...t, ...patch } : t) }
-      : v));
-  const retirerTranche = (cle: string, index: number) =>
-    onChange(value.map((v) => cleLigne(v) === cle
-      ? { ...v, tranches: v.tranches.filter((_, i) => i !== index) }
-      : v));
+  const updatePaymentLine = (line: VersementBrouillon, patch: Partial<VersementBrouillon>) =>
+    onChange(value.map((item) => item === line ? { ...item, ...patch } : item));
+  const addInstallment = (line: VersementBrouillon) =>
+    updatePaymentLine(line, { tranches: [...line.tranches, { montant: "", dateVersement: "" }] });
+  const updateInstallment = (line: VersementBrouillon, index: number, patch: Partial<VersementBrouillon["tranches"][number]>) =>
+    updatePaymentLine(line, { tranches: line.tranches.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item) });
+  const removeInstallment = (line: VersementBrouillon, index: number) =>
+    updatePaymentLine(line, { tranches: line.tranches.filter((_, itemIndex) => itemIndex !== index) });
 
   return (
     <Card id="situation-versements" className="shadow-sm scroll-mt-6" data-testid="card-situation-versements">
@@ -269,14 +258,13 @@ export function SituationVersementsVolet({
                   const verse = totalVerse(v);
                   const contribution = contributionPartenaire(v, contributionsPartenaires, contributionRegion);
                   const taux = calculTaux(verse, contribution);
-                  const cle = cleLigne(v);
                   const ko = "border-destructive focus-visible:ring-destructive";
                   return (
-                    <tr key={cle} className="hover:bg-muted/20" data-testid={`row-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`}>
+                    <tr key={`${v.annee}-${v.partenaire}-${value.indexOf(v)}`} className="hover:bg-muted/20" data-testid={`row-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`}>
                       <td className="px-3 py-2 border-b border-border font-semibold tabular-nums align-top">{v.annee}</td>
                       <td className="px-3 py-2 border-b border-s border-border align-top">
                         {readOnly ? <span dir="auto">{v.partenaire}</span> : (
-                          <Select value={v.partenaire} onValueChange={(p) => maj(cle, { partenaire: p })}>
+                          <Select value={v.partenaire} onValueChange={(p) => updatePaymentLine(v, { partenaire: p })}>
                             <SelectTrigger className="h-10 w-full min-w-[180px]" aria-label={`Partenaire des versements en ${v.annee}`}
                               data-testid={`select-partenaire-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`}>
                               <SelectValue />
@@ -318,17 +306,17 @@ export function SituationVersementsVolet({
                                       aria-label={`Date de versement ${v.annee}, tranche ${index + 1}`}
                                       data-testid={`input-date-versement-${v.annee}-${encodeURIComponent(v.partenaire)}-${index + 1}`}
                                       aria-invalid={invalideDate} className={`w-40 ${invalideDate && date ? ko : ""}`}
-                                      onChange={(e) => majTranche(cle, index, { dateVersement: e.target.value })} />
+                                       onChange={(e) => updateInstallment(v, index, { dateVersement: e.target.value })} />
                                     <MontantInput value={tranche.montant} placeholder="Montant (MAD)"
                                       aria-label={`Montant de la tranche ${index + 1} en ${v.annee}`}
                                       data-testid={`input-montant-tranche-${v.annee}-${encodeURIComponent(v.partenaire)}-${index + 1}`}
                                       aria-invalid={invalideMontant} className={`w-36 text-end tabular-nums ${invalideMontant && tranche.montant ? ko : ""}`}
-                                      onChange={(montant) => majTranche(cle, index, { montant })} />
+                                       onChange={(montant) => updateInstallment(v, index, { montant })} />
                                     <Button type="button" variant="ghost" size="icon"
                                       aria-label={`Retirer la tranche ${index + 1} de ${v.annee}`}
                                       data-testid={`button-retirer-tranche-${v.annee}-${encodeURIComponent(v.partenaire)}-${index + 1}`}
                                       className="text-muted-foreground hover:text-destructive"
-                                      onClick={() => retirerTranche(cle, index)}><Trash2 className="w-4 h-4" /></Button>
+                                       onClick={() => removeInstallment(v, index)}><Trash2 className="w-4 h-4" /></Button>
                                   </>
                                 )}
                               </div>
@@ -336,7 +324,7 @@ export function SituationVersementsVolet({
                           })}
                           {!readOnly && (
                             <Button type="button" variant="outline" size="sm" data-testid={`button-ajouter-tranche-${v.annee}-${encodeURIComponent(v.partenaire)}`}
-                              disabled={v.tranches.length >= 100} onClick={() => ajouterTranche(cle)}>
+                              disabled={v.tranches.length >= 100} onClick={() => addInstallment(v)}>
                               <Plus className="w-4 h-4 me-1" />Ajouter une tranche
                             </Button>
                           )}
@@ -389,7 +377,7 @@ export function SituationVersementsVolet({
             <AlertDialogFooter>
               <AlertDialogCancel>Annuler</AlertDialogCancel>
               <Button type="button" variant="destructive" data-testid="button-confirmer-retrait-versement"
-                onClick={() => { if (confirmation !== null) retirerDirect(confirmation); setConfirmation(null); }}>Retirer</Button>
+                onClick={() => { if (confirmation !== null) removePaymentLine(confirmation); setConfirmation(null); }}>Retirer</Button>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>

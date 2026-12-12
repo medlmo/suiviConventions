@@ -1,3 +1,8 @@
+import { isDeepStrictEqual } from "node:util";
+import type { SituationVersementAnnuelle } from "@workspace/db";
+
+export type PaymentSituationLine = Extract<SituationVersementAnnuelle, { partenaire: string }>;
+
 /** Contrôle du JSON brut avant les coercitions numériques et calendaires générées. */
 export const PARTENAIRE_REGION = "Région Souss Massa";
 const PARTENAIRE_REGION_HISTORIQUE = "Région Souss-Massa";
@@ -14,21 +19,17 @@ export function getPaymentSituationValidationError(value: unknown): string | nul
   if (!Array.isArray(value) || value.length > 301) {
     return "La situation des versements doit contenir au maximum 301 lignes.";
   }
-  const lignes = new Set<string>();
-  for (const ligne of value) {
-    if (typeof ligne !== "object" || ligne === null || Array.isArray(ligne)) {
+  for (const line of value) {
+    if (typeof line !== "object" || line === null || Array.isArray(line)) {
       return "Chaque ligne de versement doit contenir une année, un partenaire et ses montants.";
     }
-    const { annee, partenaire, montantVerse, tranches } = ligne;
+    const { annee, partenaire, montantVerse, tranches } = line;
     if (typeof annee !== "number" || !Number.isInteger(annee) || annee < 1900 || annee > 2200) {
       return "Les années de la situation des versements doivent être comprises entre 1900 et 2200.";
     }
     if (typeof partenaire !== "string" || !partenaire.trim() || partenaire !== partenaire.trim()) {
       return "Chaque ligne de versement doit désigner un partenaire.";
     }
-    const cle = `${annee}\u0000${partenaire}`;
-    if (lignes.has(cle)) return "Un partenaire ne peut avoir qu'une ligne de versement par année.";
-    lignes.add(cle);
     if (typeof montantVerse !== "number" || !Number.isFinite(montantVerse) || montantVerse < 0 ||
         montantVerse > 9999999999999.99 || Number(montantVerse.toFixed(2)) !== montantVerse) {
       return "Le montant versé doit être en MAD, positif ou nul, avec deux décimales maximum.";
@@ -61,6 +62,39 @@ export function getPaymentSituationValidationError(value: unknown): string | nul
     if (totalCentimes > 999999999999999 || Number((totalCentimes / 100).toFixed(2)) !== montantVerse) {
       return "Le total versé doit être égal à la somme des tranches de versement.";
     }
+  }
+  return null;
+}
+
+/** Keep unchanged historical rows, but reject new invalid partners and duplicate years. */
+export function getPaymentSituationChangeError(
+  payments: readonly PaymentSituationLine[],
+  partners: readonly string[],
+  history: readonly PaymentSituationLine[],
+): string | null {
+  const allowedPartners = new Set([PARTENAIRE_REGION, ...partners.map(getDisplayPartnerName)]);
+  const counts = new Map<string, number>();
+  const keys = payments.map(({ annee, partenaire }) => {
+    const key = `${annee}\u0000${getDisplayPartnerName(partenaire)}`;
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    return key;
+  });
+  const historicalRows = [...history];
+
+  for (const [index, payment] of payments.entries()) {
+    const partner = getDisplayPartnerName(payment.partenaire);
+    const duplicate = (counts.get(keys[index]!) ?? 0) > 1;
+    if (allowedPartners.has(partner) && !duplicate) continue;
+
+    const historicalIndex = historicalRows.findIndex(oldPayment =>
+      isDeepStrictEqual(oldPayment, { ...payment, partenaire: partner }));
+    if (historicalIndex !== -1) {
+      historicalRows.splice(historicalIndex, 1);
+      continue;
+    }
+    return duplicate
+      ? "Un partenaire ne peut avoir qu'une ligne de versement par année."
+      : `« ${partner} » ne figure pas parmi les partenaires de la convention. Rétablissez le partenaire ou affectez le versement à un partenaire de la fiche.`;
   }
   return null;
 }

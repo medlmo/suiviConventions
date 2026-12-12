@@ -8,16 +8,17 @@ import {
   getGetAgendaQueryKey,
   getGetOptionsFiltresQueryKey,
 } from "@workspace/api-client-react";
+import type { Convention } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
 import { api, canEditConvention, errorMessage, isNetworkError, useAuth, type ApiError } from "@/hooks/use-auth";
 import { useToast } from "@/hooks/use-toast";
-import { SuiviFinancierEditor, parseMontant, versApi, versBrouillon } from "@/components/suivi-financier-editor";
+import { SuiviFinancierEditor, parseMontant, versApi } from "@/components/suivi-financier-editor";
 import type { FieldErrors } from "react-hook-form";
 import { AvancementPhysiqueVolet, dateCalendaireValide, natureAvancementEligible, parseTaux } from "@/components/avancement-physique-volet";
-import { SituationVersementsVolet, versApiVersements, versBrouillonVersements } from "@/components/situation-versements-volet";
+import { SituationVersementsVolet, versApiVersements } from "@/components/situation-versements-volet";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -50,13 +51,13 @@ import { conventionDetailSchema, type ConventionDetailInput, type ConventionDeta
 import { ConventionDetailFinancialFields } from "@/components/convention-detail-financial-fields";
 import { ConventionDetailIdentification } from "@/components/convention-detail-identification";
 import { ConventionDetailMonitoringFields } from "@/components/convention-detail-monitoring-fields";
-
-// Les anciennes réponses peuvent encore contenir une chaîne libre. Ne jamais la
-// découper : elle doit rester une valeur historique unique jusqu'à retrait explicite.
-function valeursMO(value: unknown): string[] {
-  if (Array.isArray(value)) return value.filter((item): item is string => typeof item === "string");
-  return typeof value === "string" && value.length ? [value] : [];
-}
+import { ConventionConflictDialog } from "@/components/convention-conflict-dialog";
+import {
+  changedFieldsSince,
+  conflictingFields,
+  draftValuesFromConvention,
+  type DraftField,
+} from "@/lib/convention-detail-draft";
 
 function collecterMessages(erreur: unknown): string[] {
   if (!erreur || typeof erreur !== "object") return [];
@@ -68,6 +69,10 @@ function collecterMessages(erreur: unknown): string[] {
 export default function ConventionDetail() {
   const params = useParams();
   const id = parseInt(params.id || "0", 10);
+  return <ConventionDetailEditor key={id} id={id} />;
+}
+
+function ConventionDetailEditor({ id }: { id: number }) {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -75,18 +80,26 @@ export default function ConventionDetail() {
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploadsEnCours, setUploadsEnCours] = useState(0);
-  const [conflict, setConflict] = useState("");
+  const [writeConflict, setWriteConflict] = useState(false);
+  const [conflictDialogOpen, setConflictDialogOpen] = useState(false);
+  const [conflictChoices, setConflictChoices] = useState<Partial<Record<DraftField, "draft" | "server">>>({});
   const [formRecordId, setFormRecordId] = useState<number | null>(null);
+  const [baseConvention, setBaseConvention] = useState<Convention | null>(null);
+  const [baseValues, setBaseValues] = useState<ConventionDetailInput | null>(null);
   const { user } = useAuth();
   const reference = useReferenceData();
 
-  const { data: convention, isLoading, isFetching, isError, error, refetch } = useGetConvention(id, {
+  const { data: fetchedConvention, isLoading, isFetching, isError, error, refetch } = useGetConvention(id, {
     query: {
       enabled: !!id,
       queryKey: getGetConventionQueryKey(id)
     }
   });
 
+  const newerConvention = fetchedConvention && baseConvention && fetchedConvention.version > baseConvention.version
+    ? fetchedConvention : null;
+  const convention = newerConvention ?? baseConvention ?? fetchedConvention;
+  const hasConflict = writeConflict || !!newerConvention;
   const canEdit = !!user && !!convention && canEditConvention(user, convention);
 
   const form = useForm<ConventionDetailInput, unknown, ConventionDetailValues>({
@@ -99,6 +112,7 @@ export default function ConventionDetail() {
   const rattachementChoisi = form.watch("rattachement");
   // React Hook Form doit observer dirtyFields pour que keepDirtyValues fonctionne.
   const champsModifies = form.formState.dirtyFields;
+  const hasDraft = form.formState.isDirty;
   const [nature, dateVisa, dernierComite, frequenceReunions] =
     form.watch(["nature", "dateVisa", "dernierComite", "frequenceReunions"]);
   const calculTheorique = canEdit
@@ -123,53 +137,29 @@ export default function ConventionDetail() {
 
   // Chaque nouvelle version serveur actualise les champs non modifiés, mais
   // conserve les saisies en cours lors d'un renommage du référentiel.
-  const initializedId = useRef<number | null>(null);
   useEffect(() => {
-    if (convention) {
-      const sameRecord = initializedId.current === id;
-      initializedId.current = id;
-      form.reset({
-        nomConvention: convention.nomConvention,
-        objetConventionFr: convention.objetConventionFr ?? "",
-        rattachement: convention.rattachement,
-        responsableProjet: convention.responsableProjet,
-        typeSession: convention.typeSession,
-        session: convention.session?.split("T")[0] || "",
-        dateVisa: convention.dateVisa?.split('T')[0] || null, // Handle dates from API if needed
-        statutConvention: convention.statutConvention,
-        decision: convention.decision,
-        competence: convention.competence,
-        nature: convention.nature,
-        initiateur: convention.initiateur ?? null,
-        secteur: convention.secteur ?? null,
-        presidenceComite: convention.presidenceComite,
-        membresComite: convention.membresComite,
-        frequenceReunions: convention.frequenceReunions,
-        dernierComite: convention.dernierComite?.split('T')[0] || null,
-        dernierComiteNote: convention.dernierComiteNote,
-        prochaineEcheance: convention.prochaineEcheance?.split('T')[0] || null,
-        prochaineEcheanceNote: convention.prochaineEcheanceNote,
-        pv: convention.pv,
-        enveloppeBudgetaire: convention.enveloppeBudgetaire,
-        contributionRegion: convention.contributionRegion,
-        natureFonds: convention.natureFonds ?? null,
-        porteurProjet: convention.porteurProjet ?? null,
-        maitriseOuvrage: valeursMO(convention.maitriseOuvrage),
-        maitriseOuvrageDeleguee: valeursMO(convention.maitriseOuvrageDeleguee),
-        partenaires: valeursMO(convention.partenaires),
-        provincesPrefectures: valeursMO(convention.provincesPrefectures),
-        communes: valeursMO(convention.communes),
-        documentConvention: convention.documentConvention,
-        documentsAjoutes: [],
-        documentsRetires: [],
-        commentaires: convention.commentaires,
-        suiviFinancier: versBrouillon(convention.suiviFinancier),
-        situationVersements: versBrouillonVersements(convention.situationVersements),
-        avancementPhysiqueAjoute: null,
-      }, { keepDirtyValues: sameRecord });
+    if (!fetchedConvention) return;
+    if (!baseConvention) {
+      const values = draftValuesFromConvention(fetchedConvention);
+      setBaseConvention(fetchedConvention);
+      setBaseValues(values);
+      form.reset(values);
       setFormRecordId(id);
+      return;
     }
-  }, [convention, id, form]);
+    if (fetchedConvention.version <= baseConvention.version) return;
+    if (hasDraft) {
+      setWriteConflict(true);
+      setConflictChoices({});
+      setDeleteDialogOpen(false);
+      return;
+    }
+    const values = draftValuesFromConvention(fetchedConvention);
+    setBaseConvention(fetchedConvention);
+    setBaseValues(values);
+    form.reset(values);
+    setWriteConflict(false);
+  }, [fetchedConvention, baseConvention, hasDraft, form, id]);
 
   useEffect(() => {
     if (idEcheanceAutomatique.current !== id) {
@@ -208,8 +198,42 @@ export default function ConventionDetail() {
     }
   }, [canEdit, convention?.id, dateEnregistree, dateHistoriqueManuelle, echeanceCalculee?.date, form, formRecordId, id]);
 
+  const latestValues = newerConvention ? draftValuesFromConvention(newerConvention) : null;
+  const conflictingDraftFields = baseValues && latestValues
+    ? conflictingFields(baseValues, latestValues, form.getValues())
+    : [];
+
+  const resumeDraft = () => {
+    if (!newerConvention || !latestValues || !baseValues || uploadsEnCours > 0) return;
+    const draftValues = form.getValues();
+    const changedFields = changedFieldsSince(baseValues, draftValues);
+    const fieldsInConflict = conflictingFields(baseValues, latestValues, draftValues);
+    const preservedValues = changedFields
+      .filter(field => !fieldsInConflict.includes(field) || conflictChoices[field] === "draft")
+      .map(field => {
+        const value = field === "documentsRetires"
+          ? (draftValues.documentsRetires ?? []).filter(objectPath =>
+              (newerConvention.documents ?? []).some(document => document.objectPath === objectPath))
+          : draftValues[field];
+        return [field, value] as const;
+      });
+
+    const serverValues = draftValuesFromConvention(newerConvention);
+    setBaseConvention(newerConvention);
+    setBaseValues(serverValues);
+    form.reset(serverValues);
+    for (const [field, value] of preservedValues) {
+      if (JSON.stringify(serverValues[field]) !== JSON.stringify(value)) {
+        form.setValue(field, value as never, { shouldDirty: true });
+      }
+    }
+    setWriteConflict(false);
+    setConflictChoices({});
+    setConflictDialogOpen(false);
+  };
+
   const onSubmit = async (data: ConventionDetailValues) => {
-    if (!canEdit || !convention) return;
+    if (!canEdit || !baseConvention || hasConflict) return;
     if (isFetching || uploadsEnCours > 0) return; // attendre la version et les fichiers
     if (!reference.data) {
       toast({ variant: "destructive", title: "Référentiel indisponible", description: "Réessayez avant d’enregistrer." }); return;
@@ -219,7 +243,11 @@ export default function ConventionDetail() {
       Object.entries(data).map(([k, v]) => [k, v === "" ? null : v])
     ) as Record<string, unknown>;
     cleanData.suiviFinancier = versApi(data.suiviFinancier);
-    cleanData.situationVersements = versApiVersements(data.situationVersements);
+    if (form.getFieldState("situationVersements").isDirty) {
+      cleanData.situationVersements = versApiVersements(data.situationVersements);
+    } else {
+      delete cleanData.situationVersements;
+    }
     if (echeanceCalculee) cleanData.prochaineEcheance = echeanceCalculee.date;
     delete cleanData.avancementPhysiqueAjoute;
     const av = data.avancementPhysiqueAjoute;
@@ -230,20 +258,21 @@ export default function ConventionDetail() {
       cleanData.avancementPhysiqueAjoute = { dateConstat: av.dateConstat, taux, commentaire: commentaire || null };
     }
 
-    setSaving(true); setConflict("");
+    setSaving(true);
     try {
-        const latest = queryClient.getQueryData<typeof convention>(getGetConventionQueryKey(id)) ?? convention;
-        const updatedConvention = await api<typeof convention>(`/conventions/${id}`, { method: "PATCH", body: JSON.stringify({ ...cleanData, version: (latest as typeof convention & { version: number }).version }) });
-        queryClient.setQueryData(getGetConventionQueryKey(id), updatedConvention);
-        form.reset({
-          ...data,
-          documentsAjoutes: [],
-          documentsRetires: [],
-          avancementPhysiqueAjoute: null,
-          pv: updatedConvention.pv,
-          documentConvention: updatedConvention.documentConvention,
-          prochaineEcheance: updatedConvention.prochaineEcheance?.split("T")[0] ?? null,
+        const updatedConvention = await api<Convention>(`/conventions/${id}`, {
+          method: "PATCH",
+          body: JSON.stringify({ ...cleanData, version: baseConvention.version }),
         });
+        const cachedConvention = queryClient.getQueryData<Convention>(getGetConventionQueryKey(id));
+        if (!cachedConvention || cachedConvention.version <= updatedConvention.version) {
+          queryClient.setQueryData(getGetConventionQueryKey(id), updatedConvention);
+        }
+        const savedValues = draftValuesFromConvention(updatedConvention);
+        setBaseConvention(updatedConvention);
+        setBaseValues(savedValues);
+        form.reset(savedValues);
+        setWriteConflict(false);
         toast({
           title: "Convention mise à jour",
           description: "Les modifications ont été enregistrées avec succès.",
@@ -255,7 +284,11 @@ export default function ConventionDetail() {
         queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
         queryClient.invalidateQueries({ queryKey: getGetOptionsFiltresQueryKey() });
       } catch (error) {
-        if ((error as ApiError).status === 409 || (error as ApiError).status === 404) setConflict("Cette convention a été modifiée ou supprimée depuis son ouverture. Actualisez la fiche avant de réessayer.");
+        if ((error as ApiError).status === 409 || (error as ApiError).status === 404) {
+          setWriteConflict(true);
+          setConflictDialogOpen(false);
+          void refetch();
+        }
         toast({
           variant: "destructive",
           title: "Erreur",
@@ -276,11 +309,10 @@ export default function ConventionDetail() {
   };
 
   const handleDelete = async () => {
-    if (isDeleting || !canEdit || !convention) return;
+    if (isDeleting || !canEdit || !baseConvention || hasConflict) return;
     setIsDeleting(true);
-    setConflict("");
     try {
-        await api<void>(`/conventions/${id}?version=${encodeURIComponent(String((convention as typeof convention & { version: number }).version))}`, { method: "DELETE" });
+        await api<void>(`/conventions/${id}?version=${encodeURIComponent(String(baseConvention.version))}`, { method: "DELETE" });
         toast({
           title: "Convention supprimée",
         });
@@ -293,7 +325,11 @@ export default function ConventionDetail() {
         setDeleteDialogOpen(false);
         setLocation("/conventions");
       } catch (error) {
-        if ((error as ApiError).status === 409 || (error as ApiError).status === 404) { setConflict("Cette convention a été modifiée ou supprimée depuis son ouverture. Actualisez la fiche avant de réessayer."); setDeleteDialogOpen(false); }
+        if ((error as ApiError).status === 409 || (error as ApiError).status === 404) {
+          setWriteConflict(true);
+          setDeleteDialogOpen(false);
+          void refetch();
+        }
         toast({
           variant: "destructive",
           title: "Erreur",
@@ -317,8 +353,9 @@ export default function ConventionDetail() {
 
   // Une panne réseau ne doit pas être présentée comme une convention absente :
   // seul un 404 signifie réellement que la fiche n'existe pas.
-  if (isError || !convention) {
-    const statut = (error as { status?: number } | null)?.status;
+  const errorStatus = (error as { status?: number } | null)?.status;
+  if (!convention || (isError && [401, 403, 404].includes(errorStatus ?? 0))) {
+    const statut = errorStatus;
     const introuvable = statut === 404 || (!isError && !convention);
     const networkFailure = isNetworkError(error);
 
@@ -363,6 +400,9 @@ export default function ConventionDetail() {
     );
   }
 
+  const currentDraftValues = form.getValues();
+  const dialogLatestValues = latestValues ?? baseValues ?? currentDraftValues;
+
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-300">
       <div className="flex items-center gap-4">
@@ -373,11 +413,11 @@ export default function ConventionDetail() {
         <div className="ml-auto flex items-center gap-3 flex-wrap justify-end">
           <AlerteBadge alerte={convention.alerte} className="text-base px-3 py-1 mr-4" />
           {canEdit && <>
-          <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)} disabled={isDeleting}>
+          <Button variant="destructive" size="sm" onClick={() => setDeleteDialogOpen(true)} disabled={isDeleting || hasConflict}>
             <Trash2 className="w-4 h-4 mr-2" />
             Supprimer
           </Button>
-           <Button onClick={form.handleSubmit(onSubmit, onInvalid)} disabled={saving || uploadsEnCours > 0 || isFetching || !reference.data}>
+           <Button onClick={form.handleSubmit(onSubmit, onInvalid)} disabled={saving || uploadsEnCours > 0 || isFetching || !reference.data || hasConflict}>
             <Save className="w-4 h-4 mr-2" />
             {saving ? "Enregistrement..." : "Enregistrer"}
           </Button>
@@ -385,11 +425,33 @@ export default function ConventionDetail() {
         </div>
       </div>
       {!canEdit && <div className="rounded-lg border border-primary/20 bg-accent/50 p-4 text-sm text-primary">Consultation uniquement : cette convention est hors de votre périmètre de modification.</div>}
-       {conflict && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 flex flex-wrap items-center justify-between gap-3"><span className="text-sm text-destructive">{conflict}</span><Button variant="outline" size="sm" disabled={isFetching} onClick={async () => { const result = await refetch(); if (result.data) setConflict(""); }}>Actualiser la fiche</Button></div>}
+       {hasConflict && (
+         <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 flex flex-wrap items-center justify-between gap-3">
+           <span className="text-sm text-destructive">
+             {newerConvention
+               ? "Une version plus récente existe. Votre brouillon est conservé et doit être comparé avant de continuer."
+               : "La version du serveur doit être vérifiée. Votre brouillon reste conservé."}
+           </span>
+           <Button
+             variant="outline"
+             size="sm"
+             disabled={isFetching || uploadsEnCours > 0}
+             onClick={() => newerConvention ? setConflictDialogOpen(true) : void refetch()}
+           >
+             {newerConvention ? "Comparer les versions" : "Récupérer la version actuelle"}
+           </Button>
+         </div>
+       )}
+       {isError && convention && ![401, 403, 404].includes(errorStatus ?? 0) && (
+         <div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+           La dernière version n’a pas pu être vérifiée. Votre fiche et votre brouillon restent affichés.
+           <Button variant="outline" size="sm" className="ms-3" onClick={() => void refetch()}>Réessayer</Button>
+         </div>
+       )}
 
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
-          <fieldset disabled={!canEdit || saving} className="space-y-6 min-w-0">
+          <fieldset disabled={!canEdit || saving || hasConflict} className="space-y-6 min-w-0">
           
           {/* Titre Principal Large */}
           <Card className="border-t-4 border-t-primary shadow-md bg-card">
@@ -452,7 +514,7 @@ export default function ConventionDetail() {
               form={form}
               convention={convention}
               id={id}
-              canEdit={canEdit}
+                canEdit={canEdit && !hasConflict}
               echeanceCalculee={echeanceCalculee}
               calculTheorique={calculTheorique}
               dateHistoriqueManuelle={dateHistoriqueManuelle}
@@ -473,7 +535,7 @@ export default function ConventionDetail() {
                   value={field.value ?? { annees: [], lignes: [] }}
                   onChange={(v) => form.setValue("suiviFinancier", v, { shouldDirty: true, shouldValidate: form.formState.isSubmitted })}
                   partenairesEligibles={form.watch("partenaires") ?? []}
-                  readOnly={!canEdit}
+                   readOnly={!canEdit || hasConflict}
                   erreurs={[...new Set(collecterMessages(form.formState.errors.suiviFinancier))]}
                 />
               )} />
@@ -486,7 +548,7 @@ export default function ConventionDetail() {
               partenaires={form.watch("partenaires") ?? []}
               contributionsPartenaires={form.watch("suiviFinancier")?.lignes ?? []}
               contributionRegion={form.watch("contributionRegion")}
-              readOnly={!canEdit}
+               readOnly={!canEdit || hasConflict}
               erreurs={[...new Set(collecterMessages(form.formState.errors.situationVersements))]}
             />
           )} />
@@ -498,7 +560,7 @@ export default function ConventionDetail() {
                   historique={convention.avancementPhysiqueHistorique ?? []}
                   brouillon={canEdit ? field.value ?? null : null}
                   onChange={(v) => form.setValue("avancementPhysiqueAjoute", v, { shouldDirty: true, shouldValidate: form.formState.isSubmitted })}
-                  readOnly={!canEdit}
+                   readOnly={!canEdit || hasConflict}
                   erreurs={{ dateConstat: e?.dateConstat?.message, taux: e?.taux?.message, commentaire: e?.commentaire?.message }}
                 />
               );
@@ -516,14 +578,14 @@ export default function ConventionDetail() {
                 type="button"
                 variant="destructive"
                 onClick={() => setDeleteDialogOpen(true)}
-                disabled={isDeleting}
+                disabled={isDeleting || hasConflict}
               >
                 <Trash2 className="w-4 h-4 mr-2" />
                 Supprimer
               </Button>
               <Button
                 type="submit"
-                disabled={saving || uploadsEnCours > 0 || isFetching || !reference.data}
+                disabled={saving || uploadsEnCours > 0 || isFetching || !reference.data || hasConflict}
               >
                 <Save className="w-4 h-4 mr-2" />
                 {saving ? "Enregistrement..." : "Enregistrer"}
@@ -535,7 +597,7 @@ export default function ConventionDetail() {
       <AlertDialog
         open={deleteDialogOpen}
         onOpenChange={(open) => {
-          if (!isDeleting) setDeleteDialogOpen(open);
+           if (!isDeleting && !hasConflict) setDeleteDialogOpen(open);
         }}
       >
         <AlertDialogContent>
@@ -547,12 +609,23 @@ export default function ConventionDetail() {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Annuler</AlertDialogCancel>
-            <Button type="button" variant="destructive" onClick={handleDelete} disabled={isDeleting}>
+            <Button type="button" variant="destructive" onClick={handleDelete} disabled={isDeleting || hasConflict}>
               {isDeleting ? "Suppression..." : "Supprimer la convention"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <ConventionConflictDialog
+        open={conflictDialogOpen}
+        conflicts={conflictingDraftFields}
+        draft={currentDraftValues}
+        latest={dialogLatestValues}
+        choices={conflictChoices}
+        disabled={!newerConvention || saving || uploadsEnCours > 0}
+        onOpenChange={setConflictDialogOpen}
+        onChoice={(field, choice) => setConflictChoices(current => ({ ...current, [field]: choice }))}
+        onContinue={resumeDraft}
+      />
     </div>
   );
 }

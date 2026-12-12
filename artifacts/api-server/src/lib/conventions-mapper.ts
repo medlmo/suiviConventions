@@ -8,7 +8,7 @@ import {
   niveauAlerteSql,
   type NiveauAlerte,
 } from "./alertes";
-import { getDisplayPartnerName, PARTENAIRE_REGION } from "./situation-versements";
+import { getDisplayPartnerName, PARTENAIRE_REGION, type PaymentSituationLine } from "./situation-versements";
 
 /** Colonnes de la table + les deux valeurs recalculées à chaque lecture. */
 export const conventionColumns = {
@@ -28,7 +28,7 @@ function toNumberOrNull(value: string | null): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-function mapPaymentsToApi(lines: SituationVersementAnnuelle[]) {
+export function mapPaymentsToApi(lines: SituationVersementAnnuelle[]): PaymentSituationLine[] {
   return lines.map((line) => {
     if ("tranches" in line) {
       const tranches = line.tranches.map((installment) => ({
@@ -196,13 +196,18 @@ function toCalendarDate(value: string | Date | null | undefined): string | null 
  * formulaires sont ramenées à NULL : « pas de date » et « date vide » doivent
  * être la même chose en base, sinon les filtres et le calcul d'alerte divergent.
  */
-export function toConventionColumns(payload: ChampsEcrivables): Record<string, unknown> {
-  const columns: Record<string, unknown> = {};
+type ConventionColumns = Record<string, unknown> & {
+  partenaires?: string[];
+  situationVersements?: PaymentSituationLine[];
+};
+
+export function toConventionColumns(payload: ChampsEcrivables): ConventionColumns {
+  const columns: ConventionColumns = {};
   if (payload.suiviFinancier !== undefined) columns.suiviFinancier = payload.suiviFinancier;
   if (payload.situationVersements !== undefined) {
     columns.situationVersements = payload.situationVersements.map(line => ({
       annee: line.annee,
-      partenaire: line.partenaire,
+      partenaire: getDisplayPartnerName(line.partenaire),
       montantVerse: line.tranches.reduce((total, tranche) => total + Math.round(tranche.montant * 100), 0) / 100,
       tranches: line.tranches.map((tranche) => {
         const dateVersement = toCalendarDate(tranche.dateVersement);
