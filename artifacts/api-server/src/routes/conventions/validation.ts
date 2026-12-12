@@ -1,6 +1,9 @@
 import { getFinancialTrackingValidationError } from "../../lib/suivi-financier";
 import { getPhysicalProgressValidationError } from "../../lib/avancement-physique";
-import { getPaymentSituationValidationError } from "../../lib/situation-versements";
+import {
+  getPaymentSituationValidationError,
+  normalizePaymentPartnerName,
+} from "../../lib/situation-versements";
 import { normalizeCommitteeMinutesDate } from "../../lib/pv-date";
 import { isKnownProjectOwner, type ReferenceData } from "../../lib/reference-data";
 
@@ -73,6 +76,15 @@ export function normalizeConventionPayload(
 
   const value: Record<string, unknown> = { ...(payload as Record<string, unknown>) };
   if ("situationVersements" in value) {
+    if (Array.isArray(value.situationVersements)) {
+      value.situationVersements = value.situationVersements.map((line) => {
+        if (typeof line !== "object" || line === null || Array.isArray(line)) return line;
+        const record = line as Record<string, unknown>;
+        return typeof record.partenaire === "string"
+          ? { ...record, partenaire: normalizePaymentPartnerName(record.partenaire) }
+          : line;
+      });
+    }
     const error = getPaymentSituationValidationError(value.situationVersements);
     if (error) return { ok: false, error };
   }
