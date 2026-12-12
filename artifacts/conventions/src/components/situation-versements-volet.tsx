@@ -83,7 +83,7 @@ export function erreursVersements(draft: VersementBrouillon[]): string[] {
     const a = v.annee;
     if (!Number.isInteger(a) || a < 1900 || a > 2200) erreurs.push(`Versements : année ${a} hors de l'intervalle 1900–2200.`);
     if (!v.partenaire.trim()) erreurs.push(`Versements ${a} : choisissez un partenaire.`);
-    const cle = `${a}\u0000${nomPartenaireNormalise(v.partenaire)}`;
+    const cle = `${a}\u0000${v.partenaire}`;
     if (vues.has(cle)) erreurs.push(`Versements : une ligne existe déjà pour ${v.partenaire} en ${a}.`);
     vues.add(cle);
     if (v.tranches.length > 100) erreurs.push(`Versements ${a} : 100 tranches au maximum.`);

@@ -11,7 +11,6 @@ import { prepareDocumentHistory } from "../../lib/document-history";
 import { getConventionDocuments } from "../../lib/document-history-mapper";
 import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
-import { getPaymentPartnerValidationError } from "../../lib/situation-versements";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData, loadReferenceDataFrom } from "../../lib/reference-data";
@@ -97,17 +96,6 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       (current.maitriseOuvrageDeleguee ? [current.maitriseOuvrageDeleguee] : []);
     const anciensPartenaires = current.partenaires ?? [];
     const ancienInitiateur = current.initiateur;
-    if (Object.hasOwn(parsed.data, "situationVersements")) {
-      const partnersForPayments = Object.hasOwn(parsed.data, "partenaires")
-        ? parsed.data.partenaires ?? []
-        : anciensPartenaires;
-      const paymentPartnerError = getPaymentPartnerValidationError(
-        parsed.data.situationVersements,
-        partnersForPayments,
-        current.situationVersements ?? [],
-      );
-      if (paymentPartnerError) return { status: 400 as const, error: paymentPartnerError };
-    }
     const erreurFinanciere = getFinancialPartnerValidationError(
       parsed.data.suiviFinancier ?? current.suiviFinancier,
       (valeurs.partenaires as string[] | undefined) ?? anciensPartenaires,
