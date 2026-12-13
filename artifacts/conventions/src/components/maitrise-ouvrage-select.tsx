@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useReferenceData } from "@/hooks/use-reference-data";
 import { errorMessage } from "@/hooks/use-auth";
+import { formatProvincePrefectureName } from "@/lib/territory-display";
 
 const comparateurAlphabetique = new Intl.Collator("fr", {
   numeric: true,
@@ -41,6 +42,10 @@ export function estProvincePrefecture(nom: string): boolean {
     nomNormalise !== "prefecture de police d'agadir" &&
     /^(?:province\s+de\s+|prefecture\s+(?:de\s+|d'))/.test(nomNormalise)
   );
+}
+
+function displayMaitriseName(name: string): string {
+  return estProvincePrefecture(name) ? formatProvincePrefectureName(name) : name;
 }
 
 export function estCommune(nom: string): boolean {
@@ -80,7 +85,10 @@ export function MaitriseOuvrageSelect({
     optionsReference.every(item => selected.includes(item.nom));
   const unknown = selected.filter(name => !toutesOptionsReference.some(item => item.nom === name));
   const terme = normaliserRecherche(recherche.trim());
-  const correspond = (nom: string) => !terme || normaliserRecherche(nom).includes(terme);
+  const correspond = (nom: string) =>
+    !terme ||
+    normaliserRecherche(nom).includes(terme) ||
+    normaliserRecherche(displayMaitriseName(nom)).includes(terme);
   const optionsConnues = optionsReference
     .filter(item => correspond(item.nom))
     .sort((a, b) => comparateurAlphabetique.compare(a.nom, b.nom));
@@ -112,7 +120,7 @@ export function MaitriseOuvrageSelect({
       }}
     >
       <PopoverTrigger asChild><Button data-testid={`button-select-${label}`} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={intitule} disabled={query.isPending || query.isError || (territoiresParents !== undefined && territoiresParents.length === 0)} className="w-full justify-between min-h-10 h-auto text-left font-normal">
-        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : selected[0]) : territoiresParents !== undefined && territoiresParents.length === 0 ? "Choisir d’abord une province/préfecture" : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
+        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : displayMaitriseName(selected[0])) : territoiresParents !== undefined && territoiresParents.length === 0 ? "Choisir d’abord une province/préfecture" : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
       </Button></PopoverTrigger>
       <PopoverContent
         align="start"
@@ -164,13 +172,13 @@ export function MaitriseOuvrageSelect({
           ) : (
             <>
               {optionsConnues.map(item => <button type="button" key={item.id} data-testid={`button-mo-${label}-${item.id}`} role={multiple ? "checkbox" : "option"} aria-checked={multiple ? selected.includes(item.nom) : undefined} aria-selected={!multiple ? selected.includes(item.nom) : undefined} onClick={() => toggle(item.nom)} className="w-full text-left flex items-start gap-2 px-3 py-2 rounded-md text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <Check className={`w-4 h-4 shrink-0 mt-0.5 ${selected.includes(item.nom) ? "text-primary" : "opacity-0"}`} /><span dir="auto">{item.nom}</span>
+                <Check className={`w-4 h-4 shrink-0 mt-0.5 ${selected.includes(item.nom) ? "text-primary" : "opacity-0"}`} /><span dir="auto">{displayMaitriseName(item.nom)}</span>
               </button>)}
               {!!optionsHistoriques.length && (
                 <div className="border-t mt-1 pt-1">
                   <p className="px-3 py-1 text-xs text-muted-foreground">Valeurs historiques sélectionnées</p>
                   {optionsHistoriques.map(name => <button type="button" key={name} role={multiple ? "checkbox" : "option"} aria-checked={multiple ? true : undefined} aria-selected={!multiple ? true : undefined} onClick={() => toggle(name)} className="w-full text-left flex items-start gap-2 px-3 py-2 rounded-md text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                    <Check className="w-4 h-4 shrink-0 mt-0.5 text-primary" /><span dir="auto">{name}</span>
+                    <Check className="w-4 h-4 shrink-0 mt-0.5 text-primary" /><span dir="auto">{displayMaitriseName(name)}</span>
                   </button>)}
                 </div>
               )}
@@ -183,7 +191,7 @@ export function MaitriseOuvrageSelect({
       </PopoverContent>
     </Popover>
     {query.isError && <p role="alert" className="text-xs text-destructive">Référentiel indisponible : {errorMessage(query.error)} <button type="button" className="underline" onClick={() => void query.refetch()}>Réessayer</button></p>}
-     {!!selected.length && <div className="flex flex-wrap gap-1.5">{selectionsTriees.map(name => <span key={name} className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent px-2 py-1 text-xs text-accent-foreground"><span dir="auto" className="truncate">{name}</span>{unknown.includes(name) && <span className="opacity-70">(historique)</span>}<button type="button" aria-label={`Retirer ${name} de ${intitule}`} data-testid={`button-remove-mo-${label}-${name}`} onClick={() => multiple ? toggle(name) : onChange(null)} className="ml-1 font-bold hover:text-destructive">×</button></span>)}</div>}
+     {!!selected.length && <div className="flex flex-wrap gap-1.5">{selectionsTriees.map(name => <span key={name} className="inline-flex max-w-full items-center gap-1 rounded-md bg-accent px-2 py-1 text-xs text-accent-foreground"><span dir="auto" className="truncate">{displayMaitriseName(name)}</span>{unknown.includes(name) && <span className="opacity-70">(historique)</span>}<button type="button" aria-label={`Retirer ${displayMaitriseName(name)} de ${intitule}`} data-testid={`button-remove-mo-${label}-${name}`} onClick={() => multiple ? toggle(name) : onChange(null)} className="ml-1 font-bold hover:text-destructive">×</button></span>)}</div>}
     {!!unknown.length && <p className="text-xs text-muted-foreground">Les valeurs historiques restent enregistrées tant que vous ne les retirez pas.</p>}
   </div>;
 }

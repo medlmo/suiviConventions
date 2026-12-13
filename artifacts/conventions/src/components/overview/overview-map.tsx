@@ -5,6 +5,7 @@ import "leaflet/dist/leaflet.css";
 import type { OverviewGeography, OverviewGeoFeature } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { buildRegionBoundaries } from "./region-boundaries";
+import { formatProvincePrefectureName } from "@/lib/territory-display";
 import "./overview-map.css";
 
 export type MapMode = "repartition" | "couverture" | "geolocalisation";
@@ -112,7 +113,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             // Use text nodes: territory names are data, not trusted HTML.
             const tooltip = document.createElement("div");
             const name = document.createElement("strong");
-            name.textContent = t.name;
+            name.textContent = byProvince ? formatProvincePrefectureName(t.name) : t.name;
             const total = document.createElement("div");
             total.textContent = `${count.toLocaleString("fr-FR")} convention${count > 1 ? "s" : ""}`;
             tooltip.append(name, total);
@@ -139,7 +140,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
               interactive={false} pathOptions={{ stroke: false, fill: false }}>
               <Tooltip permanent direction="center" className="overview-province-label"
                 offset={p.code === "09001" ? [0, -15] : p.code === "09273" ? [26, 7] : [0, 0]}>
-                {p.name}
+                {formatProvincePrefectureName(p.name)}
               </Tooltip>
             </CircleMarker>
           ))}
@@ -168,7 +169,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
         {popup && (
           <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
             <div className="text-sm space-y-1 min-w-44">
-              <p className="font-semibold">{popup.t.name}</p>
+              <p className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</p>
               <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Province / Préfecture" : "Commune"}</p>
               <p>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</p>
               {popup.count > 0 && <Button size="sm" className="w-full mt-1" onClick={() => onBrowse(popup.t)}>Voir les conventions</Button>}

@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { legendBins, type MapMode, type Territory } from "@/components/overview/overview-map";
+import { formatProvincePrefectureName } from "@/lib/territory-display";
 
 const OverviewMap = lazy(() => import("@/components/overview/overview-map"));
 const ALL = "__all";
@@ -105,7 +106,7 @@ export default function OverviewPage() {
   const features = useMemo(() => geo.data?.features ?? [], [geo.data]);
   const provinces = useMemo(() => {
     const m = new Map<string, string>();
-    features.forEach((x) => m.set(x.properties.provinceCode, x.properties.provinceName));
+    features.forEach((x) => m.set(x.properties.provinceCode, formatProvincePrefectureName(x.properties.provinceName)));
     return [...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, "fr"));
   }, [features]);
   const communes = useMemo(() => features.filter((x) => !f.province || x.properties.provinceCode === f.province)
@@ -250,7 +251,7 @@ export default function OverviewPage() {
 
         <div className="min-w-0">
           {browse
-            ? <ConventionsPanel key={`${browse.kind}-${browse.code}-${JSON.stringify(params)}`} params={browseParams} title={browse.name} onClose={() => setBrowse(null)} />
+             ? <ConventionsPanel key={`${browse.kind}-${browse.code}-${JSON.stringify(params)}`} params={browseParams} title={browse.kind === "province" ? formatProvincePrefectureName(browse.name) : browse.name} onClose={() => setBrowse(null)} />
             : <ConventionsPanel key={JSON.stringify(params)} params={params} title="Conventions de la sélection" />}
         </div>
       </div>

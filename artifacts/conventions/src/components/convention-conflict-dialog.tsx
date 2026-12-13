@@ -1,5 +1,6 @@
 import type { ConventionDetailInput } from "@/lib/convention-detail-schema";
 import type { DraftField } from "@/lib/convention-detail-draft";
+import { formatProvincePrefectureName } from "@/lib/territory-display";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -64,9 +65,11 @@ const fieldLabels: Partial<Record<DraftField, string>> = {
   avancementPhysiqueAjoute: "Constat d’avancement physique",
 };
 
-function displayValue(value: unknown): string {
+function displayValue(value: unknown, field: DraftField): string {
   if (value === null || value === undefined || value === "") return "Aucune valeur";
-  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const text = field === "provincesPrefectures" && Array.isArray(value)
+    ? value.map(name => typeof name === "string" ? formatProvincePrefectureName(name) : String(name)).join(", ")
+    : typeof value === "string" ? value : JSON.stringify(value);
   return text.length > 320 ? `${text.slice(0, 317)}…` : text;
 }
 
@@ -123,7 +126,7 @@ export function ConventionConflictDialog({
                       <span className="min-w-0">
                         <span className="block font-medium">{label}</span>
                         <span className="mt-1 block break-words text-muted-foreground">
-                          {displayValue(value)}
+                          {displayValue(value, field)}
                         </span>
                       </span>
                     </label>

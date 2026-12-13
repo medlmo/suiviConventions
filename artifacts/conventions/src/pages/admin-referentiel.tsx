@@ -4,6 +4,7 @@ import { useReferenceData, useReferenceMutation, type ReferenceKind } from "@/ho
 import { errorMessage } from "@/hooks/use-auth";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
 import { estCommune, estProvincePrefecture } from "@/components/maitrise-ouvrage-select";
+import { formatProvincePrefectureName } from "@/lib/territory-display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
@@ -50,7 +51,9 @@ export default function AdminReferentiel() {
   const filteredMaitrises = useMemo(() => {
     const term = normalizeSearchText(search.trim());
     return maitrisesOuvrage
-      .filter(item => !term || normalizeSearchText(item.nom).includes(term))
+      .filter(item => !term ||
+        normalizeSearchText(item.nom).includes(term) ||
+        (estProvincePrefecture(item.nom) && normalizeSearchText(formatProvincePrefectureName(item.nom)).includes(term)))
       .sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
   }, [maitrisesOuvrage, search]);
   const pageCount = Math.max(1, Math.ceil(filteredMaitrises.length / PAGE_SIZE));
@@ -161,11 +164,13 @@ export default function AdminReferentiel() {
           </p>
         </div>
         {visibleMaitrises.length ? <div className="divide-y">
-          {visibleMaitrises.map((item, index) => <div key={item.id} data-testid={`row-maitrise-${item.id}`} className="border-b last:border-b-0">
+          {visibleMaitrises.map((item, index) => {
+            const displayName = estProvincePrefecture(item.nom) ? formatProvincePrefectureName(item.nom) : item.nom;
+            return <div key={item.id} data-testid={`row-maitrise-${item.id}`} className="border-b last:border-b-0">
             <div className="grid grid-cols-[32px_minmax(0,1fr)_40px] items-center gap-3 px-4 py-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
               <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted font-mono text-[10px] text-muted-foreground">{String((currentPage - 1) * PAGE_SIZE + index + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 text-sm" dir="auto">{item.nom}</span>
-              <Button size="sm" variant="ghost" data-testid={`button-rename-maitrise-${item.id}`} aria-label={`Renommer ${item.nom}`} onClick={() => begin({ kind: "maitrises-ouvrage", id: item.id, nom: item.nom })} className="justify-self-end"><Pencil className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Renommer</span></Button>
+              <span className="min-w-0 text-sm" dir="auto">{displayName}</span>
+              <Button size="sm" variant="ghost" data-testid={`button-rename-maitrise-${item.id}`} aria-label={`Renommer ${displayName}`} onClick={() => begin({ kind: "maitrises-ouvrage", id: item.id, nom: item.nom })} className="justify-self-end"><Pencil className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Renommer</span></Button>
             </div>
             {estCommune(item.nom) && <div className="grid gap-2 px-4 pb-3 sm:grid-cols-[36px_minmax(0,1fr)_80px] sm:px-6">
               <span className="hidden sm:block" />
@@ -192,14 +197,17 @@ export default function AdminReferentiel() {
                   <SelectContent>
                     <SelectItem value="hcp">Utiliser le rattachement HCP par défaut</SelectItem>
                     {provincesPrefectures.map(province => (
-                      <SelectItem key={province.id} value={String(province.id)}>{province.nom}</SelectItem>
+                      <SelectItem key={province.id} value={String(province.id)}>
+                        {formatProvincePrefectureName(province.nom)}
+                      </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
                 {territoryError && <p role="alert" className="text-xs text-destructive">{territoryError}</p>}
               </div>
             </div>}
-          </div>)}
+          </div>;
+          })}
         </div> : <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center">
           <span className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-muted text-muted-foreground"><Search className="h-5 w-5" /></span>
           <h3 className="text-sm font-semibold">{search ? "Aucun organisme trouvé" : "Aucune maîtrise d’ouvrage enregistrée"}</h3>
