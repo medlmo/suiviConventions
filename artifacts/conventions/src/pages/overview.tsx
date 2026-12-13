@@ -196,7 +196,7 @@ export default function OverviewPage() {
                 <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Niveau territorial">
                   {(["commune", "province"] as const).map((l) => (
                     <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} data-testid={`button-level-${l}`}
-                      className={`px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Provinces"}</button>
+                      className={`whitespace-nowrap px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Provinces / Préfectures"}</button>
                   ))}
                 </div>
               </div>
