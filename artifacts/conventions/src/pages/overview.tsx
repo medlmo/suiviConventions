@@ -163,9 +163,9 @@ export default function OverviewPage() {
       ) : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3" aria-busy={!data}>
           {kpis.map((k, i) => (
-            <Card key={k.label} className="p-4 border-l-4" style={{ borderLeftColor: i % 2 ? "hsl(var(--secondary))" : "hsl(var(--primary))" }}>
+            <Card key={k.label} className="min-w-0 p-4 border-l-4" style={{ borderLeftColor: i % 2 ? "hsl(var(--secondary))" : "hsl(var(--primary))" }}>
               <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
-              {k.value === undefined ? <Skeleton className="h-7 w-24 mt-2" /> : <p className="text-xl sm:text-2xl font-bold tabular-nums mt-1 break-words" data-testid={`kpi-${i}`}>{(k.displayFormat === "amount" ? formatAmount : formatNumber).format(k.value)}</p>}
+              {k.value === undefined ? <Skeleton className="h-7 w-24 mt-2" /> : <p className={`font-bold tabular-nums mt-1 whitespace-nowrap ${k.displayFormat === "amount" ? "text-sm min-[360px]:text-base sm:text-2xl" : "text-xl sm:text-2xl"}`} data-testid={`kpi-${i}`}>{(k.displayFormat === "amount" ? formatAmount : formatNumber).format(k.value)}</p>}
             </Card>
           ))}
         </div>
