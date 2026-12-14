@@ -144,7 +144,7 @@ export default function AdminReferentiel() {
         </CardContent>
       </Card> : activeSection === "maitrises-ouvrage" ? <Card className="overflow-hidden shadow-sm">
         <div className="p-5 border-b bg-muted/30 space-y-4">
-          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2><p className="text-sm text-muted-foreground">Recherchez par nom pour retrouver rapidement une entrée. Les rattachements territoriaux sont calculés automatiquement depuis le HCP (RGPH 2024) ; ne les modifiez qu’en cas de correction nécessaire.</p></div>
+          <div><h2 className="font-semibold text-lg">Catalogue des organismes</h2></div>
           <div className="relative max-w-lg">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
