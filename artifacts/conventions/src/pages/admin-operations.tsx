@@ -16,6 +16,41 @@ const dateFormatter = new Intl.DateTimeFormat("fr-MA", {
   timeZone: "Africa/Casablanca",
 });
 
+const documentReasonLabels: Record<string, string> = {
+  STORAGE_MARKED_REJECTED: "Le stockage avait déjà marqué le fichier comme rejeté.",
+  DOCUMENT_TYPE_UNSUPPORTED: "Le format du document n’est pas pris en charge.",
+  DOCX_ZIP_INVALID: "L’archive DOCX est illisible.",
+  DOCX_DUPLICATE_ENTRY: "L’archive DOCX contient des entrées dupliquées.",
+  DOCX_ENTRY_COUNT_LIMIT_EXCEEDED: "L’archive DOCX contient trop d’éléments.",
+  DOCX_TOTAL_EXPANDED_SIZE_LIMIT_EXCEEDED: "Le volume total décompressé du DOCX dépasse la limite autorisée.",
+  DOCX_SINGLE_ENTRY_SIZE_LIMIT_EXCEEDED: "Un élément décompressé du DOCX dépasse la taille autorisée.",
+  DOCX_PACKAGE_METADATA_TOO_LARGE: "Les fichiers de description du paquet DOCX dépassent la taille autorisée.",
+  DOCX_ENTRY_ENCRYPTED: "L’archive DOCX contient une entrée chiffrée.",
+  DOCX_COMPRESSION_UNSUPPORTED: "L’archive DOCX utilise une compression non prise en charge.",
+  DOCX_COMPRESSION_RATIO_EXCEEDED: "Le taux de compression de l’archive DOCX dépasse la limite autorisée.",
+  DOCX_UNSAFE_ENTRY_NAME: "L’archive DOCX contient un chemin interne non autorisé.",
+  DOCX_SYMLINK_ENTRY: "L’archive DOCX contient un lien symbolique.",
+  DOCX_FORBIDDEN_CONTENT: "L’archive DOCX contient un élément interdit.",
+  DOCX_INVALID_DIRECTORY_ENTRY: "L’archive DOCX contient un dossier interne invalide.",
+  DOCX_ENTRY_READ_FAILED: "Une entrée de l’archive DOCX n’a pas pu être lue.",
+  DOCX_ENTRY_SIZE_MISMATCH: "La taille déclarée d’une entrée DOCX ne correspond pas à son contenu.",
+  DOCX_ENTRY_CHECKSUM_MISMATCH: "La somme de contrôle d’une entrée DOCX est invalide.",
+  DOCX_XML_INVALID: "Un fichier XML interne au DOCX est invalide ou interdit.",
+  DOCX_RELATIONSHIPS_TOO_LARGE: "Les relations internes du DOCX dépassent la limite autorisée.",
+  DOCX_EXTERNAL_RELATIONSHIP_REJECTED: "Le DOCX contient une relation externe non autorisée.",
+  DOCX_REQUIRED_PART_MISSING: "Une partie indispensable du document DOCX est absente.",
+  DOCX_PACKAGE_STRUCTURE_INVALID: "La structure interne du paquet DOCX est invalide.",
+  PDF_SIGNATURE_INVALID: "La signature du fichier PDF est invalide.",
+  PDF_QPDF_CHECK_FAILED: "Le contrôle structurel du PDF a échoué.",
+  DOC_SIGNATURE_INVALID: "La signature de l’ancien format Word est invalide.",
+  DOC_COMPOUND_FILE_INVALID: "Le conteneur de l’ancien format Word est invalide.",
+  DOC_REQUIRED_STREAM_MISSING: "Un flux indispensable du document Word est absent ou illisible.",
+  DOC_MACRO_DETECTED: "Une macro a été détectée dans l’ancien format Word.",
+  DOC_WORD_STREAM_INVALID: "Le flux principal de l’ancien document Word est invalide.",
+  DOC_FIB_STRUCTURE_INVALID: "L’en-tête structurel de l’ancien document Word est invalide.",
+  DOC_TEXT_TABLE_INVALID: "La table de texte de l’ancien document Word est invalide.",
+};
+
 function duree(value: number | null): string {
   if (value === null) return "—";
   return value >= 1_000 ? `${(value / 1_000).toFixed(1)} s` : `${value} ms`;
@@ -167,6 +202,12 @@ export default function AdminOperations() {
                     </time>
                   </div>
                   <p className="text-sm font-medium">{entry.errorCode} · {entry.errorType ?? "Type non précisé"}</p>
+                  {entry.reasonCode && (
+                    <p className="text-sm text-foreground">
+                      Motif du rejet : {documentReasonLabels[entry.reasonCode] ?? entry.reasonCode}
+                      {" "}<code className="text-xs text-muted-foreground">({entry.reasonCode})</code>
+                    </p>
+                  )}
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>Événement : <code>{entry.event}</code></span>
                     <span>Opération : <code>{entry.operation}</code></span>

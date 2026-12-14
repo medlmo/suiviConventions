@@ -11,6 +11,7 @@ export const operationalErrorEventsTable = pgTable("operational_error_events", {
   event: text("event").notNull(),
   operation: text("operation").notNull(),
   errorCode: text("error_code").notNull(),
+  reasonCode: text("reason_code"),
   errorType: text("error_type"),
   databaseCode: text("database_code"),
   databaseRelation: text("database_relation"),

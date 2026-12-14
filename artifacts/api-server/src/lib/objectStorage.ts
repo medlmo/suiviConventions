@@ -201,7 +201,7 @@ export class ObjectStorageService {
     }
     const generation = String(metadata.generation);
     const flags = metadata.metadata ?? {};
-    if (flags.securityStatus === "rejected") throw documentRejected();
+    if (flags.securityStatus === "rejected") throw documentRejected("STORAGE_MARKED_REJECTED");
     const hashIsValid = typeof flags.securityHash === "string" &&
       /^[0-9a-f]{64}$/u.test(flags.securityHash);
     if (flags.securityStatus === "clean" && (

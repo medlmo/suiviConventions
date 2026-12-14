@@ -2,6 +2,7 @@ import { and, count, desc, gte, lte, lt } from "drizzle-orm";
 import { db, operationalErrorEventsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
+import { DocumentSecurityError, type DocumentRejectionReason } from "./document-security-errors";
 
 export const OPERATIONAL_ERROR_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1_000;
@@ -14,6 +15,7 @@ export type OperationalErrorEvent = {
   event: string;
   operation: string;
   errorCode: string;
+  reasonCode: DocumentRejectionReason | null;
   errorType: string | null;
   databaseCode: string | null;
   databaseRelation: string | null;
@@ -42,17 +44,22 @@ export function recordBackgroundOperationalError(input: {
   event: string;
   operation: string;
   errorCode: string;
+  status?: number;
+  reasonCode?: DocumentRejectionReason | null;
   error: unknown;
 }): void {
   const details = safeErrorFields(input.error);
+  const reasonCode = input.reasonCode ??
+    (input.error instanceof DocumentSecurityError ? input.error.reasonCode : null);
   recordOperationalError({
     requestId: null,
     method: null,
     route: `worker:${input.operation}`,
-    status: 500,
+    status: input.status ?? 500,
     event: input.event,
     operation: input.operation,
     errorCode: input.errorCode,
+    reasonCode,
     errorType: details.errorType,
     databaseCode: details.databaseCode ?? null,
     databaseRelation: details.databaseRelation ?? null,
