@@ -1,7 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  getGetAdminOperationalErrorsQueryKey,
   getGetAdminMailReminderLogQueryKey,
+  useGetAdminOperationalErrors,
   useGetAdminMailReminderLog,
+  type GetAdminOperationalErrorsParams,
 } from "@workspace/api-client-react";
 import { api } from "@/hooks/use-auth";
 
@@ -68,6 +71,22 @@ export function useOperationsSnapshot(enabled = true) {
     refetchInterval: enabled ? 30_000 : false,
     refetchOnWindowFocus: true,
     retry: false,
+  });
+}
+
+export function useOperationalErrorJournal(
+  params: GetAdminOperationalErrorsParams,
+  enabled = true,
+) {
+  return useGetAdminOperationalErrors(params, {
+    query: {
+      queryKey: getGetAdminOperationalErrorsQueryKey(params),
+      enabled,
+      staleTime: 10_000,
+      refetchInterval: enabled ? 30_000 : false,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
   });
 }
 

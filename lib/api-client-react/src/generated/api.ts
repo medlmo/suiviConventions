@@ -21,6 +21,7 @@ import type {
 
 import type {
   AdminMailReminderLog,
+  AdminOperationalErrorPage,
   AdminUser,
   AskConventionsAssistant200,
   AskConventionsAssistantBody,
@@ -39,6 +40,7 @@ import type {
   DocumentUploadBytes,
   DownloadConventionDocumentParams,
   Erreur,
+  GetAdminOperationalErrorsParams,
   GetAgendaParams,
   GetOverviewConventionsParams,
   GetOverviewParams,
@@ -2013,6 +2015,90 @@ export function useGetAdminMailReminderLog<TData = Awaited<ReturnType<typeof get
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminMailReminderLogQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminOperationalErrorsUrl = (params?: GetAdminOperationalErrorsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/operations/errors?${stringifiedParams}` : `/api/admin/operations/errors`
+}
+
+/**
+ * @summary Consulter le journal des erreurs (administrateur uniquement)
+ */
+export const getAdminOperationalErrors = async (params?: GetAdminOperationalErrorsParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminOperationalErrorPage> => {
+
+  return customFetch<AdminOperationalErrorPage>(getGetAdminOperationalErrorsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminOperationalErrorsQueryKey = (params?: GetAdminOperationalErrorsParams,) => {
+    return [
+    `/api/admin/operations/errors`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminOperationalErrorsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminOperationalErrors>>, TError = ErrorType<void>>(params?: GetAdminOperationalErrorsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOperationalErrors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminOperationalErrorsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminOperationalErrors>>> = ({ signal }) => getAdminOperationalErrors(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminOperationalErrors>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminOperationalErrorsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminOperationalErrors>>>
+export type GetAdminOperationalErrorsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Consulter le journal des erreurs (administrateur uniquement)
+ */
+
+export function useGetAdminOperationalErrors<TData = Awaited<ReturnType<typeof getAdminOperationalErrors>>, TError = ErrorType<void>>(
+ params?: GetAdminOperationalErrorsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminOperationalErrors>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminOperationalErrorsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

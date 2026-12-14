@@ -6,9 +6,14 @@ import { purgeDeletedConventions } from "./lib/convention-purge";
 import { startQuarantinedUploadWorker } from "./lib/document-quarantine";
 import { startPendingUploadCleanup } from "./lib/pending-document-uploads";
 import { startCommitteeMailReminderWorker } from "./lib/committee-mail-reminders";
+import {
+  purgeExpiredOperationalErrors,
+  recordBackgroundOperationalError,
+} from "./lib/operational-error-journal";
 
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CONVENTION_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const ERROR_JOURNAL_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
 
 function fatalStartup(error: unknown, event: string, operation: string): void {
   logger.fatal({ event, operation, errorCode: "STARTUP_FAILED", ...safeErrorFields(error) }, "Server cannot start");
@@ -40,6 +45,12 @@ async function start(): Promise<void> {
           logger.info({ event: "sessions.cleanup.completed", operation: "sessions.cleanup", count }, "Expired sessions cleaned");
         }
       } catch (cleanupError) {
+        recordBackgroundOperationalError({
+          event: "sessions.cleanup.failed",
+          operation: "sessions.cleanup",
+          errorCode: "SESSION_CLEANUP_FAILED",
+          error: cleanupError,
+        });
         logger.error({
           event: "sessions.cleanup.failed", operation: "sessions.cleanup",
           errorCode: "SESSION_CLEANUP_FAILED", ...safeErrorFields(cleanupError),
@@ -67,6 +78,12 @@ async function start(): Promise<void> {
           }, "Soft-deleted convention purge completed");
         }
       } catch (purgeError) {
+        recordBackgroundOperationalError({
+          event: "conventions.purge.failed",
+          operation: "conventions.purge",
+          errorCode: "CONVENTION_PURGE_FAILED",
+          error: purgeError,
+        });
         logger.error({
           event: "conventions.purge.failed",
           operation: "conventions.purge",
@@ -79,6 +96,29 @@ async function start(): Promise<void> {
     void purgeConventions();
     const purgeTimer = setInterval(() => void purgeConventions(), CONVENTION_PURGE_INTERVAL_MS);
     purgeTimer.unref();
+
+    const purgeErrorJournal = async (): Promise<void> => {
+      try {
+        const removed = await purgeExpiredOperationalErrors();
+        if (removed > 0) {
+          logger.info({
+            event: "operations.error_journal.purged",
+            operation: "operations.error_journal.cleanup",
+            removed,
+          }, "Expired operational error events removed");
+        }
+      } catch (cleanupError) {
+        logger.error({
+          event: "operations.error_journal.purge_failed",
+          operation: "operations.error_journal.cleanup",
+          errorCode: "ERROR_JOURNAL_PURGE_FAILED",
+          ...safeErrorFields(cleanupError),
+        }, "Failed to remove expired operational error events");
+      }
+    };
+    void purgeErrorJournal();
+    const errorJournalTimer = setInterval(() => void purgeErrorJournal(), ERROR_JOURNAL_CLEANUP_INTERVAL_MS);
+    errorJournalTimer.unref();
   });
 }
 

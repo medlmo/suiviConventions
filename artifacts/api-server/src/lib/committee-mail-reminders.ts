@@ -8,6 +8,7 @@ import { buildCommitteeReminderContent } from "./committee-mail-content";
 import { isReminderRecipient } from "./notifications-domain";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
+import { recordBackgroundOperationalError } from "./operational-error-journal";
 
 const daysRemainingSql = sql<number>`(${conventionsTable.prochaineEcheance} - CURRENT_DATE)::int`;
 const reminderThresholdSql = sql<number>`CASE WHEN ${daysRemainingSql} <= 14 THEN 14 ELSE 30 END`;
@@ -168,6 +169,12 @@ export async function sendCommitteeReminders(options: { dryRun?: boolean } = {})
           state: "pending", leaseUntil: null, leaseToken: null, lastErrorCode: errorCode,
           nextAttemptAt: new Date(Date.now() + Math.min(24 * 60, 15 * 2 ** Math.min(job.attempts, 7)) * 60_000),
         }).where(owned);
+        recordBackgroundOperationalError({
+          event: "mail.reminder.failed",
+          operation: "mail.reminder",
+          errorCode,
+          error,
+        });
         logger.warn({ event: "mail.reminder.failed", operation: "mail.reminder", jobId: job.id, errorCode }, "Committee reminder delivery failed");
         result.failed++;
       }
@@ -192,6 +199,12 @@ export function startCommitteeMailReminderWorker(): void {
     try {
       await sendCommitteeReminders();
     } catch (error) {
+      recordBackgroundOperationalError({
+        event: "mail.reminders.failed",
+        operation: "mail.reminders",
+        errorCode: "MAIL_REMINDERS_FAILED",
+        error,
+      });
       logger.error({
         event: "mail.reminders.failed", operation: "mail.reminders",
         errorCode: "MAIL_REMINDERS_FAILED", ...safeErrorFields(error),

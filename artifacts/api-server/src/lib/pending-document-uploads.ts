@@ -5,6 +5,7 @@ import { ObjectStorageService, type VerifiedDocument } from "./objectStorage";
 import { finalizeStagedUpload, type StagedUpload } from "./upload-staging";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
+import { recordBackgroundOperationalError } from "./operational-error-journal";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const storage = new ObjectStorageService();
@@ -112,6 +113,12 @@ export async function cleanupExpiredDocumentUploads(): Promise<{
       if (outcome === "retained") result.retained++;
     } catch (error) {
       result.failures++;
+        recordBackgroundOperationalError({
+          event: "document.pending.cleanup_failed",
+          operation: "document.pending.cleanup",
+          errorCode: "PENDING_UPLOAD_CLEANUP_FAILED",
+          error,
+        });
       logger.warn({
         event: "document.pending.cleanup_failed",
         operation: "document.pending.cleanup",
@@ -138,6 +145,12 @@ export function startPendingUploadCleanup(): void {
         }, "Abandoned document cleanup completed");
       }
     } catch (error) {
+      recordBackgroundOperationalError({
+        event: "document.pending.worker_failed",
+        operation: "document.pending.cleanup",
+        errorCode: "PENDING_UPLOAD_CLEANUP_FAILED",
+        error,
+      });
       logger.error({
         event: "document.pending.worker_failed",
         operation: "document.pending.cleanup",

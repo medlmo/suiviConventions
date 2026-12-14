@@ -519,6 +519,31 @@ paths:
           description: Authentification requise
         "403":
           description: Administrateur requis
+  /admin/operations/errors:
+    get:
+      operationId: getAdminOperationalErrors
+      tags: [admin]
+      summary: Consulter le journal des erreurs (administrateur uniquement)
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+        - name: statusClass
+          in: query
+          schema: { type: string, enum: [client, server] }
+      responses:
+        "200":
+          description: Erreurs récentes conservées pendant 30 jours
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminOperationalErrorPage" }
+        "401":
+          description: Authentification requise
+        "403":
+          description: Administrateur requis
 
   /conventions/export/columns:
     get:
@@ -2035,3 +2060,33 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminMailReminder" }
+    AdminOperationalError:
+      type: object
+      required: [id, occurredAt, requestId, method, route, status, event, operation, errorCode, errorType, databaseCode, databaseRelation, systemCode, durationMs]
+      properties:
+        id: { type: integer }
+        occurredAt: { type: string, format: date-time }
+        requestId: { type: ["string", "null"] }
+        method: { type: ["string", "null"] }
+        route: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        event: { type: string }
+        operation: { type: string }
+        errorCode: { type: string }
+        errorType: { type: ["string", "null"] }
+        databaseCode: { type: ["string", "null"] }
+        databaseRelation: { type: ["string", "null"] }
+        systemCode: { type: ["string", "null"] }
+        durationMs: { type: ["integer", "null"], minimum: 0 }
+    AdminOperationalErrorPage:
+      type: object
+      required: [generatedAt, retentionDays, limit, offset, total, items]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        retentionDays: { type: integer, enum: [30] }
+        limit: { type: integer }
+        offset: { type: integer }
+        total: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminOperationalError" }

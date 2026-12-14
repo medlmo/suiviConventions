@@ -4,6 +4,7 @@ import { ObjectStorageService } from "./objectStorage";
 import { getConventionDocuments } from "./document-history-mapper";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
+import { recordBackgroundOperationalError } from "./operational-error-journal";
 
 const RETENTION_MS = 5 * 24 * 60 * 60 * 1000;
 const BATCH_SIZE = 50;
@@ -151,6 +152,12 @@ export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> 
         }
       } catch (error) {
         result.failures++;
+        recordBackgroundOperationalError({
+          event: "conventions.purge.item_failed",
+          operation: "conventions.purge",
+          errorCode: "CONVENTION_PURGE_FAILED",
+          error,
+        });
         logger.error({
           event: "conventions.purge.item_failed",
           operation: "conventions.purge",
@@ -239,6 +246,12 @@ async function processQueuedDocumentPurges(): Promise<{
       if (outcome === "shared") result.sharedRetained++;
     } catch (error) {
       result.failures++;
+      recordBackgroundOperationalError({
+        event: "conventions.purge.object_failed",
+        operation: "conventions.purge",
+        errorCode: "CONVENTION_PURGE_FAILED",
+        error,
+      });
       logger.error({
         event: "conventions.purge.object_failed",
         operation: "conventions.purge",

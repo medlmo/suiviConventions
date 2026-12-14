@@ -1,9 +1,13 @@
+import { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldAlert } from "lucide-react";
-import { useOperationsSnapshot } from "@/hooks/use-operational-health";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useOperationalErrorJournal, useOperationsSnapshot } from "@/hooks/use-operational-health";
 import { errorMessage } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CommitteeMailLog } from "@/components/committee-mail-log";
 
 const dateFormatter = new Intl.DateTimeFormat("fr-MA", {
@@ -43,7 +47,15 @@ function MetricCard({ title, value, detail, icon: Icon, testId }: {
 }
 
 export default function AdminOperations() {
+  const [errorOffset, setErrorOffset] = useState(0);
+  const [errorStatusClass, setErrorStatusClass] = useState<"all" | "client" | "server">("all");
+  const errorParams = {
+    limit: 25,
+    offset: errorOffset,
+    ...(errorStatusClass === "all" ? {} : { statusClass: errorStatusClass }),
+  };
   const query = useOperationsSnapshot();
+  const errorJournal = useOperationalErrorJournal(errorParams);
   if (query.isPending) {
     return <div className="space-y-6" aria-label="Chargement de la surveillance">
       <Skeleton className="h-20 w-full" />
@@ -72,7 +84,7 @@ export default function AdminOperations() {
         <h1 className="mt-2 text-3xl font-semibold">État du service</h1>
         <p className="mt-1 text-muted-foreground">Disponibilité, performances et alertes actives.</p>
       </div>
-      <Button variant="outline" onClick={() => void query.refetch()} disabled={query.isFetching} data-testid="button-refresh-operations">
+       <Button variant="outline" onClick={() => { void query.refetch(); void errorJournal.refetch(); }} disabled={query.isFetching || errorJournal.isFetching} data-testid="button-refresh-operations">
         <RefreshCw className={`mr-2 h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /> Actualiser
       </Button>
     </div>
@@ -100,6 +112,89 @@ export default function AdminOperations() {
         <MetricCard title="Requêtes lentes" value={snapshot.requests.slow.toLocaleString("fr-FR")} detail="Durée supérieure ou égale à 2 secondes" icon={Clock3} testId="metric-slow-requests" />
       </div>
     </section>
+
+    <Card data-testid="operational-error-journal">
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <CardTitle>Journal des erreurs</CardTitle>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Erreurs HTTP et échecs des traitements internes · conservation de 30 jours.
+          </p>
+        </div>
+        <Select value={errorStatusClass} onValueChange={value => {
+          if (value === "all" || value === "client" || value === "server") {
+            setErrorStatusClass(value);
+            setErrorOffset(0);
+          }
+        }}>
+          <SelectTrigger className="w-full sm:w-56" aria-label="Filtrer le journal des erreurs">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Toutes les erreurs</SelectItem>
+            <SelectItem value="server">Erreurs serveur (5xx)</SelectItem>
+            <SelectItem value="client">Requêtes refusées (4xx)</SelectItem>
+          </SelectContent>
+        </Select>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {errorJournal.isPending ? (
+          <Skeleton className="h-32 w-full" />
+        ) : errorJournal.isError || !errorJournal.data ? (
+          <div className="flex flex-wrap items-center gap-3" role="alert">
+            <p className="text-sm text-destructive">Le journal des erreurs est indisponible : {errorMessage(errorJournal.error)}</p>
+            <Button size="sm" variant="outline" onClick={() => void errorJournal.refetch()}>Réessayer</Button>
+          </div>
+        ) : errorJournal.data.items.length === 0 ? (
+          <p className="py-6 text-center text-sm text-muted-foreground" data-testid="empty-operational-error-journal">
+            Aucune erreur enregistrée dans cette sélection pendant les 30 derniers jours.
+          </p>
+        ) : (
+          <>
+            <p className="text-xs text-muted-foreground">
+              {errorJournal.data.total.toLocaleString("fr-FR")} événement{errorJournal.data.total > 1 ? "s" : ""}
+              {" · "}Page {Math.floor(errorJournal.data.offset / errorJournal.data.limit) + 1}
+              {" / "}{Math.max(1, Math.ceil(errorJournal.data.total / errorJournal.data.limit))}
+            </p>
+            <div className="space-y-2">
+              {errorJournal.data.items.map(entry => (
+                <article key={entry.id} className="space-y-2 rounded-lg border p-3" data-testid={`operational-error-${entry.id}`}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant={entry.status >= 500 ? "destructive" : "outline"}>{entry.status}</Badge>
+                    <code className="break-all text-xs">{entry.method ?? "WORKER"} {entry.route}</code>
+                    <time className="ml-auto text-xs text-muted-foreground" dateTime={entry.occurredAt}>
+                      {dateFormatter.format(new Date(entry.occurredAt))}
+                    </time>
+                  </div>
+                  <p className="text-sm font-medium">{entry.errorCode} · {entry.errorType ?? "Type non précisé"}</p>
+                  <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                    <span>Événement : <code>{entry.event}</code></span>
+                    <span>Opération : <code>{entry.operation}</code></span>
+                    {entry.databaseCode && <span>SQLSTATE : <code>{entry.databaseCode}</code></span>}
+                    {entry.databaseRelation && <span>Relation : <code>{entry.databaseRelation}</code></span>}
+                    {entry.systemCode && <span>Système : <code>{entry.systemCode}</code></span>}
+                    {entry.durationMs !== null && <span>Durée : {duree(entry.durationMs)}</span>}
+                  </div>
+                  <p className="break-all text-[11px] text-muted-foreground">
+                    Événement #{entry.id}{entry.requestId ? ` · Requête ${entry.requestId}` : ""}
+                  </p>
+                </article>
+              ))}
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 border-t pt-3">
+              <Button size="sm" variant="outline" disabled={errorJournal.data.offset === 0 || errorJournal.isFetching}
+                onClick={() => setErrorOffset(Math.max(0, errorOffset - errorJournal.data.limit))}>
+                <ChevronLeft className="mr-1 h-4 w-4" />Plus récents
+              </Button>
+              <Button size="sm" variant="outline" disabled={errorOffset + errorJournal.data.limit >= errorJournal.data.total || errorJournal.isFetching}
+                onClick={() => setErrorOffset(errorOffset + errorJournal.data.limit)}>
+                Plus anciens<ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
 
     <CommitteeMailLog />
 

@@ -25,3 +25,4 @@ export * from "./quarantined-uploads";
 export * from "./pending-document-uploads";
 export * from "./mail-reminders";
 export * from "./convention-purge-queue";
+export * from "./operational-error-events";

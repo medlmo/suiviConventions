@@ -8,6 +8,7 @@ import {
 import { DocumentSecurityError } from "./document-security-errors";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
+import { recordBackgroundOperationalError } from "./operational-error-journal";
 
 const RETENTION_MS = 24 * 60 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
@@ -220,6 +221,12 @@ async function tick(): Promise<void> {
     }
     await processOneQuarantinedUpload();
   } catch (error) {
+    recordBackgroundOperationalError({
+      event: "document.quarantine.worker.failed",
+      operation: "document.quarantine",
+      errorCode: "QUARANTINE_WORKER_FAILED",
+      error,
+    });
     logger.error({
       event: "document.quarantine.worker.failed",
       operation: "document.quarantine",

@@ -602,6 +602,55 @@ export const GetAdminMailReminderLogResponse = zod.object({
 
 
 /**
+ * @summary Consulter le journal des erreurs (administrateur uniquement)
+ */
+export const getAdminOperationalErrorsQueryLimitDefault = 50;
+export const getAdminOperationalErrorsQueryLimitMax = 100;
+
+export const getAdminOperationalErrorsQueryOffsetDefault = 0;
+export const getAdminOperationalErrorsQueryOffsetMin = 0;
+
+
+
+export const GetAdminOperationalErrorsQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(getAdminOperationalErrorsQueryLimitMax).default(getAdminOperationalErrorsQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(getAdminOperationalErrorsQueryOffsetMin).default(getAdminOperationalErrorsQueryOffsetDefault),
+  "statusClass": zod.enum(['client', 'server']).optional()
+})
+
+export const getAdminOperationalErrorsResponseItemsItemStatusMin = 400;
+export const getAdminOperationalErrorsResponseItemsItemStatusMax = 599;
+
+export const getAdminOperationalErrorsResponseItemsItemDurationMsMin = 0;
+
+
+
+export const GetAdminOperationalErrorsResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "retentionDays": zod.literal(30),
+  "limit": zod.int(),
+  "offset": zod.int(),
+  "total": zod.int(),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "occurredAt": zod.coerce.date(),
+  "requestId": zod.string().nullable(),
+  "method": zod.string().nullable(),
+  "route": zod.string(),
+  "status": zod.int().min(getAdminOperationalErrorsResponseItemsItemStatusMin).max(getAdminOperationalErrorsResponseItemsItemStatusMax),
+  "event": zod.string(),
+  "operation": zod.string(),
+  "errorCode": zod.string(),
+  "errorType": zod.string().nullable(),
+  "databaseCode": zod.string().nullable(),
+  "databaseRelation": zod.string().nullable(),
+  "systemCode": zod.string().nullable(),
+  "durationMs": zod.int().min(getAdminOperationalErrorsResponseItemsItemDurationMsMin).nullable()
+}))
+})
+
+
+/**
  * @summary Colonnes disponibles pour l’export Excel
  */
 export const GetConventionExportColumnsResponseItem = zod.object({

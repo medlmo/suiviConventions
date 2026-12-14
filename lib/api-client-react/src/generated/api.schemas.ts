@@ -1280,6 +1280,53 @@ export interface AdminMailReminderLog {
   items: AdminMailReminder[];
 }
 
+export interface AdminOperationalError {
+  id: number;
+  occurredAt: string;
+  /** @nullable */
+  requestId: string | null;
+  /** @nullable */
+  method: string | null;
+  route: string;
+  /**
+     * @minimum 400
+     * @maximum 599
+     */
+  status: number;
+  event: string;
+  operation: string;
+  errorCode: string;
+  /** @nullable */
+  errorType: string | null;
+  /** @nullable */
+  databaseCode: string | null;
+  /** @nullable */
+  databaseRelation: string | null;
+  /** @nullable */
+  systemCode: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  durationMs: number | null;
+}
+
+export type AdminOperationalErrorPageRetentionDays = typeof AdminOperationalErrorPageRetentionDays[keyof typeof AdminOperationalErrorPageRetentionDays];
+
+
+export const AdminOperationalErrorPageRetentionDays = {
+  NUMBER_30: 30,
+} as const;
+
+export interface AdminOperationalErrorPage {
+  generatedAt: string;
+  retentionDays: AdminOperationalErrorPageRetentionDays;
+  limit: number;
+  offset: number;
+  total: number;
+  items: AdminOperationalError[];
+}
+
 export type ListNotificationsParams = {
 /**
  * @minimum 1
@@ -1323,6 +1370,27 @@ offset?: number;
  */
 conventionId?: number;
 };
+
+export type GetAdminOperationalErrorsParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+statusClass?: GetAdminOperationalErrorsStatusClass;
+};
+
+export type GetAdminOperationalErrorsStatusClass = typeof GetAdminOperationalErrorsStatusClass[keyof typeof GetAdminOperationalErrorsStatusClass];
+
+
+export const GetAdminOperationalErrorsStatusClass = {
+  client: 'client',
+  server: 'server',
+} as const;
 
 export type ListConventionsParams = {
 /**

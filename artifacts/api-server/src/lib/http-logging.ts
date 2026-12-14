@@ -3,6 +3,7 @@ import pinoHttp, { startTime } from "pino-http";
 import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
 import { recordHttpRequest } from "./operations-monitor";
+import { recordOperationalError } from "./operational-error-journal";
 
 type RequestEvent =
   | "api.request.failed" | "api.request.rejected" | "document.security.blocked"
@@ -56,12 +57,37 @@ function routeFor(req: Request): string {
   return typeof req.route?.path === "string" ? req.route.path : "unmatched";
 }
 
+function requestIdForJournal(requestId: unknown): string | null {
+  if (typeof requestId !== "string" && typeof requestId !== "number") return null;
+  const value = String(requestId);
+  return /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : null;
+}
+
 function completionFields(req: Request, res: Response, durationMs: number, error?: Error) {
   const context = outcomes.get(res);
   const { status: failureStatus, ...diagnostics } = context ?? {};
   const status = statusFor(res);
   const interrupted = !res.writableFinished;
   const route = routeFor(req);
+  const errorContext: Partial<ReturnType<typeof safeErrorFields>> =
+    context ? diagnostics : error ? safeErrorFields(error) : {};
+  if (status >= 400) {
+    recordOperationalError({
+      requestId: requestIdForJournal(req.id),
+      method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(req.method)
+        ? req.method : "OTHER",
+      route,
+      status,
+      event: context?.event ?? (status >= 500 ? "http.request.failed" : "http.request.rejected"),
+      operation: context?.operation ?? "http.request",
+      errorCode: context?.errorCode ?? (status >= 500 ? "INTERNAL_ERROR" : "REQUEST_REJECTED"),
+      errorType: typeof errorContext.errorType === "string" ? errorContext.errorType : null,
+      databaseCode: typeof errorContext.databaseCode === "string" ? errorContext.databaseCode : null,
+      databaseRelation: typeof errorContext.databaseRelation === "string" ? errorContext.databaseRelation : null,
+      systemCode: typeof errorContext.systemCode === "string" ? errorContext.systemCode : null,
+      durationMs: Number.isFinite(durationMs) ? Math.max(0, Math.round(durationMs)) : null,
+    });
+  }
   recordHttpRequest({ route, status: res.statusCode, durationMs });
   return {
     event: context?.event ?? (interrupted ? "http.request.interrupted"
