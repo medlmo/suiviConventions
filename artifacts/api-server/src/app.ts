@@ -42,7 +42,6 @@ const handleApiError: ErrorRequestHandler = (error: unknown, _req, res, _next) =
     recordRequestFailure(res, error, {
       event: "document.security.blocked", operation: "document.security",
       status: error.status, errorCode: error.code,
-      reasonCode: error.reasonCode ?? undefined,
     });
     res.status(error.status).json({ error: error.message, code: error.code, securityStatus: error.securityStatus });
     return;

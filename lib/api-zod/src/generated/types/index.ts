@@ -57,7 +57,6 @@ export * from './conventionTypeSession';
 export * from './conventionUpdate';
 export * from './conventionUpdateTypeSession';
 export * from './deleteConventionParams';
-export * from './documentRejectionReason';
 export * from './documentUploadBytes';
 export * from './downloadConventionDocumentParams';
 export * from './erreur';

@@ -4,7 +4,6 @@ import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
 import { recordHttpRequest } from "./operations-monitor";
 import { recordOperationalError } from "./operational-error-journal";
-import type { DocumentRejectionReason } from "./document-security-errors";
 
 type RequestEvent =
   | "api.request.failed" | "api.request.rejected" | "document.security.blocked"
@@ -25,7 +24,6 @@ interface RequestOutcome {
   status: number;
   errorCode: ErrorCode;
   errorType?: string;
-  reasonCode?: DocumentRejectionReason;
   databaseCode?: string;
   systemCode?: string;
 }
@@ -36,8 +34,7 @@ const outcomes = new WeakMap<Response, RequestOutcome>();
 export function recordRequestFailure(
   res: Response,
   error: unknown,
-  context: Pick<RequestOutcome, "event" | "operation" | "status" | "errorCode"> &
-    Partial<Pick<RequestOutcome, "reasonCode">>,
+  context: Pick<RequestOutcome, "event" | "operation" | "status" | "errorCode">,
 ): void {
   // A more specific route-level context must survive the global handler.
   if (!outcomes.has(res)) {
@@ -84,7 +81,6 @@ function completionFields(req: Request, res: Response, durationMs: number, error
       event: context?.event ?? (status >= 500 ? "http.request.failed" : "http.request.rejected"),
       operation: context?.operation ?? "http.request",
       errorCode: context?.errorCode ?? (status >= 500 ? "INTERNAL_ERROR" : "REQUEST_REJECTED"),
-      reasonCode: context?.reasonCode ?? null,
       errorType: typeof errorContext.errorType === "string" ? errorContext.errorType : null,
       databaseCode: typeof errorContext.databaseCode === "string" ? errorContext.databaseCode : null,
       databaseRelation: typeof errorContext.databaseRelation === "string" ? errorContext.databaseRelation : null,

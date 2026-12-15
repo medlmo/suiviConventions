@@ -212,7 +212,6 @@ router.post("/storage/uploads/complete", async (req, res): Promise<void> => {
       recordRequestFailure(res, error, {
         event: "document.security.blocked", operation: "document.upload.complete",
         status: error.status, errorCode: error.code,
-        reasonCode: error.reasonCode ?? undefined,
       });
       if (error.code === "DOCUMENT_CHECK_UNAVAILABLE") res.setHeader("Retry-After", "60");
       res.status(error.status).json({
