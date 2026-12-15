@@ -11,7 +11,6 @@ export interface OptionsFiltres {
   responsables: string[];
   statuts: string[];
   naturesProjet: string[];
-  competences: string[];
   naturesFonds: string[];
   decisions: string[];
   partenaires: string[];

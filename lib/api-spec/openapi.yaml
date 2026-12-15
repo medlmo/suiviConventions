@@ -629,10 +629,6 @@ paths:
           in: query
           description: Filtre sur la nature du projet
           schema: { type: string }
-        - name: competence
-          in: query
-          description: Filtre sur la compétence de la convention
-          schema: { type: string }
         - name: natureFonds
           in: query
           schema: { type: string }
@@ -1657,7 +1653,6 @@ components:
         rattachement: { type: string }
         responsableProjet: { type: string }
         nature: { type: string }
-        competence: { type: string }
         natureFonds: { type: string }
         decision: { type: string }
         tri:
@@ -1804,7 +1799,6 @@ components:
         - responsables
         - statuts
         - naturesProjet
-        - competences
         - naturesFonds
         - decisions
         - partenaires
@@ -1819,9 +1813,6 @@ components:
           type: array
           items: { type: string }
         naturesProjet:
-          type: array
-          items: { type: string }
-        competences:
           type: array
           items: { type: string }
         naturesFonds:

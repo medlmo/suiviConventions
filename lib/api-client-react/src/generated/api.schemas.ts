@@ -853,7 +853,6 @@ export interface ConventionExportFilters {
   rattachement?: string;
   responsableProjet?: string;
   nature?: string;
-  competence?: string;
   natureFonds?: string;
   decision?: string;
   tri?: ConventionExportFiltersTri;
@@ -948,7 +947,6 @@ export interface OptionsFiltres {
   responsables: string[];
   statuts: string[];
   naturesProjet: string[];
-  competences: string[];
   naturesFonds: string[];
   decisions: string[];
   partenaires: string[];
@@ -1464,10 +1462,6 @@ responsableProjet?: string;
  * Filtre sur la nature du projet
  */
 nature?: string;
-/**
- * Filtre sur la compétence de la convention
- */
-competence?: string;
 natureFonds?: string;
 decision?: string;
 /**

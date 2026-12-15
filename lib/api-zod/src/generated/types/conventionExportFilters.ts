@@ -21,7 +21,6 @@ export interface ConventionExportFilters {
   rattachement?: string;
   responsableProjet?: string;
   nature?: string;
-  competence?: string;
   natureFonds?: string;
   decision?: string;
   tri?: ConventionExportFiltersTri;

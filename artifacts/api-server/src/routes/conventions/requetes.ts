@@ -14,7 +14,6 @@ interface FiltresListe {
   partenaires?: string[];
   responsableProjet?: string;
   nature?: string;
-  competence?: string;
   natureFonds?: string;
   decision?: string;
 }
@@ -56,9 +55,6 @@ export function buildConventionFilters(filtres: FiltresListe): SQL | undefined {
   }
   if (filtres.nature) {
     conditions.push(eq(conventionsTable.nature, filtres.nature));
-  }
-  if (filtres.competence) {
-    conditions.push(eq(conventionsTable.competence, filtres.competence));
   }
   if (filtres.natureFonds) {
     conditions.push(eq(conventionsTable.natureFonds, filtres.natureFonds));
