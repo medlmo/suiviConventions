@@ -63,6 +63,7 @@ export default function ConventionsList() {
   const [service, setService] = useState<string | undefined>();
   const [partenaires, setPartenaires] = useState<string[]>([]);
   const [natureProjet, setNatureProjet] = useState<string | undefined>();
+  const [competenceFilter, setCompetenceFilter] = useState<string | undefined>();
   const [tri, setTri] = useState<ListConventionsTri>("urgence");
   // Urgence ascendante = les échéances dépassées en tête (rang 0), « Échéance non renseignée » en fin.
   const [ordre, setOrdre] = useState<ListConventionsOrdre>("asc");
@@ -84,6 +85,7 @@ export default function ConventionsList() {
     etape,
     periode,
     nature: natureProjet,
+    competence: competenceFilter,
     tri,
     ordre,
   });
@@ -93,6 +95,12 @@ export default function ConventionsList() {
     ...STATUT_CONVENTION_INITIAL_OPTIONS,
     ...(options?.statuts ?? []),
   ])].filter((statut) => statut !== STATUT_CONVENTION_RETIREE);
+  const availableCompetences = [...new Set([
+    "Propre",
+    "Partagée",
+    "Transférée",
+    ...(options?.competences ?? []),
+  ])];
 
   const handleSort = (field: ListConventionsTri) => {
     if (tri === field) {
@@ -113,9 +121,10 @@ export default function ConventionsList() {
     etape,
     periode,
     nature: natureProjet,
+    competence: competenceFilter,
     tri,
     ordre,
-  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, natureProjet, tri, ordre]);
+  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, natureProjet, competenceFilter, tri, ordre]);
 
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
@@ -213,6 +222,18 @@ export default function ConventionsList() {
                 </Select>
               )}
 
+              <Select value={competenceFilter || "all"} onValueChange={(v) => { setCompetenceFilter(v === "all" ? undefined : v); setPage(1); }}>
+                <SelectTrigger className="w-[200px] h-10 [&>span]:truncate" data-testid="select-filter-competence">
+                  <SelectValue placeholder="Compétence" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toutes les compétences</SelectItem>
+                  {availableCompetences.map((competence) => (
+                    <SelectItem key={competence} value={competence}>{competence}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               {user?.role !== "chef_service" && user?.role !== "chef_division" && (options?.rattachements.length ?? 0) > 0 && (
               <Select value={rattachement || "all"} onValueChange={(v) => { setRattachement(v); setPage(1); }}>
                 <SelectTrigger className="w-[200px] h-10 [&>span]:truncate">
@@ -235,7 +256,7 @@ export default function ConventionsList() {
                 />
               )}
 
-              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || etape || periode) && (
+              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode) && (
                 <Button 
                   variant="ghost" 
                   size="icon" 
@@ -253,6 +274,7 @@ export default function ConventionsList() {
                     setService(undefined);
                     setPartenaires([]);
                     setNatureProjet(undefined);
+                    setCompetenceFilter(undefined);
                     setPage(1);
                   }}
                   className="h-10 w-10 text-muted-foreground hover:text-destructive"
