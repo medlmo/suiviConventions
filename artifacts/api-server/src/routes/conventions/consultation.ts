@@ -72,11 +72,12 @@ conventionFilterOptionsRouter.get("/conventions/options-filtres", async (req, re
       .filter((valeur): valeur is string => valeur !== null);
   }
 
-  const [rattachements, responsables, statuts, naturesProjet, naturesFonds, decisions, lignesPartenaires] = await Promise.all([
+  const [rattachements, responsables, statuts, naturesProjet, competences, naturesFonds, decisions, lignesPartenaires] = await Promise.all([
     valeursDistinctes(conventionsTable.rattachement),
     valeursDistinctes(conventionsTable.responsableProjet),
     valeursDistinctes(conventionsTable.statutConvention),
     valeursDistinctes(conventionsTable.nature),
+    valeursDistinctes(conventionsTable.competence),
     valeursDistinctes(conventionsTable.natureFonds),
     valeursDistinctes(conventionsTable.decision),
     db
@@ -93,6 +94,7 @@ conventionFilterOptionsRouter.get("/conventions/options-filtres", async (req, re
       responsables,
       statuts,
       naturesProjet,
+      competences,
       naturesFonds,
       decisions,
       partenaires,

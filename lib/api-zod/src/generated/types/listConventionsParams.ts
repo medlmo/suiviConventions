@@ -39,6 +39,10 @@ responsableProjet?: string;
  * Filtre sur la nature du projet
  */
 nature?: string;
+/**
+ * Filtre sur la compétence de la convention
+ */
+competence?: string;
 natureFonds?: string;
 decision?: string;
 /**

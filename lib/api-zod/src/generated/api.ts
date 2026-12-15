@@ -681,6 +681,7 @@ export const ExportConventionsExcelBody = zod.object({
   "rattachement": zod.string().optional(),
   "responsableProjet": zod.string().optional(),
   "nature": zod.string().optional(),
+  "competence": zod.string().optional(),
   "natureFonds": zod.string().optional(),
   "decision": zod.string().optional(),
   "tri": zod.enum(['urgence', 'nomConvention', 'prochaineEcheance', 'dernierComite', 'responsableProjet', 'statutConvention']).optional(),
@@ -712,6 +713,7 @@ export const ListConventionsQueryParams = zod.object({
   "rattachement": zod.coerce.string().optional(),
   "responsableProjet": zod.coerce.string().optional(),
   "nature": zod.coerce.string().optional().describe('Filtre sur la nature du projet'),
+  "competence": zod.coerce.string().optional().describe('Filtre sur la compétence de la convention'),
   "natureFonds": zod.coerce.string().optional(),
   "decision": zod.coerce.string().optional(),
   "page": zod.coerce.number().int().min(1).default(listConventionsQueryPageDefault),
@@ -1652,6 +1654,7 @@ export const GetOptionsFiltresResponse = zod.object({
   "responsables": zod.array(zod.string()),
   "statuts": zod.array(zod.string()),
   "naturesProjet": zod.array(zod.string()),
+  "competences": zod.array(zod.string()),
   "naturesFonds": zod.array(zod.string()),
   "decisions": zod.array(zod.string()),
   "partenaires": zod.array(zod.string())
