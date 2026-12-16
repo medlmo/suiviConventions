@@ -52,8 +52,8 @@ let purgeInProgress = false;
  * Purge les conventions supprimées depuis au moins cinq jours.
  * Les fichiers sont placés dans une file SQL durable, puis supprimés après
  * validation de la suppression de la convention.
- * Les instantanés d'audit sont conservés; les notifications sont supprimées
- * par la contrainte ON DELETE CASCADE.
+ * Les entrées d'audit suivent leur rétention indépendante de 30 jours; les
+ * preuves minimales d'échéance sont supprimées avec la convention.
  */
 export async function purgeDeletedConventions(): Promise<ConventionPurgeResult> {
   const result: ConventionPurgeResult = {

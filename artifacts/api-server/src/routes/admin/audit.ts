@@ -1,7 +1,8 @@
 import { Router, type IRouter } from "express";
-import { and, count, desc, eq, ilike } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike } from "drizzle-orm";
 import { db, conventionAuditTable } from "@workspace/db";
 import { adminRequired } from "../../lib/auth";
+import { conventionAuditRetentionCutoff } from "../../lib/convention-audit-retention";
 
 const router: IRouter = Router();
 
@@ -22,6 +23,7 @@ router.get("/admin/audit", adminRequired, async (req, res): Promise<void> => {
     return;
   }
   const where = and(
+    gte(conventionAuditTable.createdAt, conventionAuditRetentionCutoff()),
     conventionId === undefined ? undefined : eq(conventionAuditTable.conventionId, conventionId),
     author ? ilike(conventionAuditTable.actorUsername, author) : undefined,
   );

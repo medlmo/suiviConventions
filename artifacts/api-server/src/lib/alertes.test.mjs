@@ -77,25 +77,15 @@ before(() => {
     "-w", "start",
   ], { stdio: "ignore" });
   lancerPsql(`
-    CREATE TABLE convention_audit (
-      id integer PRIMARY KEY,
+    CREATE TABLE convention_deadline_proofs (
       convention_id integer NOT NULL,
-      action text NOT NULL,
-      "before" jsonb,
-      "after" jsonb,
-      created_at timestamptz NOT NULL
+      committee_date date NOT NULL,
+      met_deadline boolean NOT NULL
     )
   `);
   lancerPsql(`
-    INSERT INTO convention_audit (id, convention_id, action, "before", "after", created_at)
-    VALUES (
-      1,
-      10,
-      'update',
-      '{"dernierComite":null,"prochaineEcheance":"2026-09-30"}'::jsonb,
-      '{"dernierComite":"2026-09-20"}'::jsonb,
-      CURRENT_TIMESTAMP
-    )
+    INSERT INTO convention_deadline_proofs (convention_id, committee_date, met_deadline)
+    VALUES (10, DATE '2026-09-20', TRUE)
   `);
 
   const dialect = new PgDialect();

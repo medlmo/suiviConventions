@@ -7,6 +7,7 @@ import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, mapPaymentsToApi, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { applyAddedDocumentColumns, applyDeadlineOnUpdate } from "../../lib/convention-write-helpers";
 import { enqueueDetachedDocumentsForPurge } from "../../lib/convention-purge";
+import { updateCommitteeDeadlineProof } from "../../lib/convention-deadline-proofs";
 import { prepareDocumentHistory } from "../../lib/document-history";
 import { getConventionDocuments } from "../../lib/document-history-mapper";
 import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
@@ -174,6 +175,12 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       ))
       .returning();
     if (!updated) return { status: 409 as const };
+    await updateCommitteeDeadlineProof(tx, {
+      conventionId: updated.id,
+      previousCommitteeDate: current.dernierComite,
+      committeeDate: updated.dernierComite,
+      previousDeadline: current.prochaineEcheance,
+    });
     await tx.insert(conventionAuditTable).values({
       conventionId: updated.id,
       action: "update",

@@ -112,27 +112,18 @@ const MOTIFS_CONDITIONNELS = [
 const MOTIFS_CONDITIONNELS_SQL = sql.raw(`'${MOTIFS_CONDITIONNELS}'`);
 
 /**
- * Vrai uniquement si l'historique prouve que la date du dernier comité,
- * enregistrée lors d'une modification, ne dépasse pas l'échéance qui la
- * précédait. Les dossiers sans cette preuve ne sont pas classés « Tenu ».
+ * Vrai uniquement si la preuve minimale confirme que le dernier comité a
+ * respecté l'échéance précédente. Le journal détaillé peut être purgé après
+ * sa durée de conservation sans modifier le classement « Tenu ».
  */
 const dernierComiteRespecteEcheanceSql = sql<boolean>`
-  (
-    SELECT CASE
-      WHEN convention_audit.before->>'prochaineEcheance' IS NULL THEN FALSE
-      ELSE
-        (convention_audit.after->>'dernierComite')::date
-        <= (convention_audit.before->>'prochaineEcheance')::date
-    END
-    FROM convention_audit
-    WHERE convention_audit.convention_id = conventions.id
-      AND convention_audit.action = 'update'
-      AND convention_audit.after->>'dernierComite' = conventions.dernier_comite::text
-      AND convention_audit.after->>'dernierComite'
-        IS DISTINCT FROM convention_audit.before->>'dernierComite'
-    ORDER BY convention_audit.created_at DESC, convention_audit.id DESC
-    LIMIT 1
-  ) IS TRUE
+  EXISTS (
+    SELECT 1
+    FROM convention_deadline_proofs
+    WHERE convention_deadline_proofs.convention_id = conventions.id
+      AND convention_deadline_proofs.committee_date = conventions.dernier_comite
+      AND convention_deadline_proofs.met_deadline IS TRUE
+  )
 `;
 
 /** Niveau d'alerte recalculé par rapport à la date du jour. */
