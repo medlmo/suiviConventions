@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { validateDocumentStructure } from "./document-structure.ts";
+import { runDocumentTool } from "./document-tools.ts";
 
 const namespaces = {
   contentTypes: "http://schemas.openxmlformats.org/package/2006/content-types",
@@ -74,10 +75,10 @@ function buildMinimalPdf() {
   return Buffer.from(pdf);
 }
 
-async function rejectsAsInvalid(path, extension, bytes) {
+async function rejectsAsInvalid(path, extension, bytes, reasonCode) {
   await assert.rejects(
     validateDocumentStructure(path, extension, bytes),
-    error => error?.code === "DOCUMENT_REJECTED",
+    { code: "DOCUMENT_REJECTED", reasonCode },
   );
 }
 
@@ -105,7 +106,7 @@ test("accepte un PDF minimal avec une table de références valide", async () =>
 test("refuse un DOCX auquel il manque une partie obligatoire", async () => {
   const fixture = buildDocx(docxParts(), ["word/document.xml"]);
   try {
-    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes);
+    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes, "DOCX_REQUIRED_PART_MISSING");
   } finally {
     rmSync(fixture.directory, { recursive: true, force: true });
   }
@@ -118,7 +119,7 @@ test("refuse un DOCX contenant une déclaration DTD ou une entité", async () =>
   });
   const fixture = buildDocx(parts);
   try {
-    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes);
+    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes, "DOCX_XML_DECLARATION_FORBIDDEN");
   } finally {
     rmSync(fixture.directory, { recursive: true, force: true });
   }
@@ -134,20 +135,20 @@ test("refuse un DOCX avec une relation externe autre qu’un hyperlien HTTP(S)",
   });
   const fixture = buildDocx(parts);
   try {
-    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes);
+    await rejectsAsInvalid(fixture.archive, ".docx", fixture.bytes, "DOCX_EXTERNAL_RELATIONSHIP_REJECTED");
   } finally {
     rmSync(fixture.directory, { recursive: true, force: true });
   }
 });
 
 test("refuse une archive DOCX corrompue", async () => {
-  await rejectsAsInvalid("/unused/invalid.docx", ".docx", Buffer.from("not a zip archive"));
+  await rejectsAsInvalid("/unused/invalid.docx", ".docx", Buffer.from("not a zip archive"), "DOCX_ZIP_INVALID");
 });
 
 test("refuse les signatures PDF ou DOC invalides et les extensions inconnues", async () => {
-  await rejectsAsInvalid("/unused/invalid.pdf", ".pdf", Buffer.from("not a PDF"));
-  await rejectsAsInvalid("/unused/invalid.doc", ".doc", Buffer.from("not a Word file"));
-  await rejectsAsInvalid("/unused/invalid.txt", ".txt", Buffer.from("text"));
+  await rejectsAsInvalid("/unused/invalid.pdf", ".pdf", Buffer.from("not a PDF"), "PDF_SIGNATURE_INVALID");
+  await rejectsAsInvalid("/unused/invalid.doc", ".doc", Buffer.from("not a Word file"), "DOC_SIGNATURE_INVALID");
+  await rejectsAsInvalid("/unused/invalid.txt", ".txt", Buffer.from("text"), "DOCUMENT_TYPE_UNSUPPORTED");
 });
 
 test("refuse un PDF signé mais corrompu et un ancien DOC avec une signature OLE seule", async () => {
@@ -162,9 +163,17 @@ test("refuse un PDF signé mais corrompu et un ancien DOC avec une signature OLE
   try {
     writeFileSync(pdfPath, pdfBytes);
     writeFileSync(docPath, docBytes);
-    await rejectsAsInvalid(pdfPath, ".pdf", pdfBytes);
-    await rejectsAsInvalid(docPath, ".doc", docBytes);
+    await rejectsAsInvalid(pdfPath, ".pdf", pdfBytes, "PDF_TRAILER_INVALID");
+    await rejectsAsInvalid(docPath, ".doc", docBytes, "DOC_COMPOUND_FILE_INVALID");
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test("un outil absent signale une indisponibilité temporaire plutôt qu’un document invalide", async () => {
+  await assert.rejects(runDocumentTool("/unused/checker-intentionally-missing", []), {
+    code: "DOCUMENT_CHECK_UNAVAILABLE",
+    status: 503,
+    reasonCode: "DOCUMENT_TOOL_UNAVAILABLE",
+  });
 });

@@ -1,3 +1,4 @@
+import type { AdminOperationalError } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldAlert } from "lucide-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -15,6 +16,50 @@ const dateFormatter = new Intl.DateTimeFormat("fr-MA", {
   timeStyle: "short",
   timeZone: "Africa/Casablanca",
 });
+
+const documentReasonLabels: Record<NonNullable<AdminOperationalError["reasonCode"]>, string> = {
+  STORAGE_MARKED_REJECTED: "Le stockage avait déjà marqué le fichier comme rejeté.",
+  DOCUMENT_TYPE_UNSUPPORTED: "Le format du document n’est pas pris en charge.",
+  DOCX_ZIP_INVALID: "L’archive DOCX est illisible.",
+  DOCX_DUPLICATE_ENTRY: "L’archive DOCX contient des entrées dupliquées.",
+  DOCX_ENTRY_COUNT_LIMIT_EXCEEDED: "L’archive DOCX contient trop d’éléments.",
+  DOCX_TOTAL_EXPANDED_SIZE_LIMIT_EXCEEDED: "Le volume total décompressé du DOCX dépasse la limite autorisée.",
+  DOCX_SINGLE_ENTRY_SIZE_LIMIT_EXCEEDED: "Un élément décompressé du DOCX dépasse la taille autorisée.",
+  DOCX_PACKAGE_METADATA_TOO_LARGE: "Les fichiers de description du paquet DOCX dépassent la taille autorisée.",
+  DOCX_ENTRY_ENCRYPTED: "L’archive DOCX contient une entrée chiffrée.",
+  DOCX_COMPRESSION_UNSUPPORTED: "L’archive DOCX utilise une compression non prise en charge.",
+  DOCX_COMPRESSION_RATIO_EXCEEDED: "Le taux de compression de l’archive DOCX dépasse la limite autorisée.",
+  DOCX_UNSAFE_ENTRY_NAME: "L’archive DOCX contient un chemin interne non autorisé.",
+  DOCX_SYMLINK_ENTRY: "L’archive DOCX contient un lien symbolique.",
+  DOCX_FORBIDDEN_CONTENT: "L’archive DOCX contient un élément interdit.",
+  DOCX_INVALID_DIRECTORY_ENTRY: "L’archive DOCX contient un dossier interne invalide.",
+  DOCX_ENTRY_READ_FAILED: "Une entrée de l’archive DOCX n’a pas pu être lue.",
+  DOCX_ENTRY_SIZE_MISMATCH: "La taille déclarée d’une entrée DOCX ne correspond pas à son contenu.",
+  DOCX_ENTRY_CHECKSUM_MISMATCH: "La somme de contrôle d’une entrée DOCX est invalide.",
+  DOCX_XML_INVALID: "Un fichier XML interne au DOCX est invalide ou interdit.",
+  DOCX_XML_DECLARATION_FORBIDDEN: "Un fichier XML interne au DOCX contient une déclaration interdite.",
+  DOCX_RELATIONSHIPS_TOO_LARGE: "Les relations internes du DOCX dépassent la limite autorisée.",
+  DOCX_EXTERNAL_RELATIONSHIP_REJECTED: "Le DOCX contient une relation externe non autorisée.",
+  DOCX_REQUIRED_PART_MISSING: "Une partie indispensable du document DOCX est absente.",
+  DOCX_PACKAGE_STRUCTURE_INVALID: "La structure interne du paquet DOCX est invalide.",
+  PDF_SIGNATURE_INVALID: "La signature du fichier PDF est invalide.",
+  PDF_QPDF_CHECK_FAILED: "Le contrôle structurel du PDF a échoué.",
+  PDF_PASSWORD_REQUIRED: "Le PDF est protégé par un mot de passe.",
+  PDF_CROSS_REFERENCE_INVALID: "La table de références du PDF est invalide.",
+  PDF_TRAILER_INVALID: "La fin du document PDF est invalide.",
+  PDF_QPDF_WARNING: "Le contrôle du PDF a émis un avertissement.",
+  DOCUMENT_TOOL_UNAVAILABLE: "L’outil de validation est indisponible.",
+  DOCUMENT_TOOL_TIMEOUT: "L’outil de validation a dépassé son délai.",
+  DOCUMENT_TOOL_OUTPUT_LIMIT: "L’outil de validation a dépassé la taille de diagnostic autorisée.",
+  DOC_SIGNATURE_INVALID: "La signature de l’ancien format Word est invalide.",
+  DOC_COMPOUND_FILE_INVALID: "Le conteneur de l’ancien format Word est invalide.",
+  DOC_REQUIRED_STREAM_MISSING: "Un flux indispensable du document Word est absent ou illisible.",
+  DOC_MACRO_DETECTED: "Une macro a été détectée dans l’ancien format Word.",
+  DOC_WORD_STREAM_INVALID: "Le flux principal de l’ancien document Word est invalide.",
+  DOC_ENCRYPTED: "L’ancien document Word est chiffré ou protégé.",
+  DOC_FIB_STRUCTURE_INVALID: "L’en-tête structurel de l’ancien document Word est invalide.",
+  DOC_TEXT_TABLE_INVALID: "La table de texte de l’ancien document Word est invalide.",
+};
 
 function duree(value: number | null): string {
   if (value === null) return "—";
@@ -172,9 +217,16 @@ export default function AdminOperations() {
                     <span>Opération : <code>{entry.operation}</code></span>
                     {entry.databaseCode && <span>SQLSTATE : <code>{entry.databaseCode}</code></span>}
                     {entry.databaseRelation && <span>Relation : <code>{entry.databaseRelation}</code></span>}
+                    {entry.databaseRoutine && <span>Routine PostgreSQL : <code>{entry.databaseRoutine}</code></span>}
+                    {entry.databaseSeverity && <span>Sévérité : <code>{entry.databaseSeverity}</code></span>}
+                    {entry.databaseConstraint && <span>Contrainte : <code>{entry.databaseConstraint}</code></span>}
                     {entry.systemCode && <span>Système : <code>{entry.systemCode}</code></span>}
                     {entry.durationMs !== null && <span>Durée : {duree(entry.durationMs)}</span>}
                   </div>
+                  {entry.databaseMessage && <p className="break-words text-xs">{entry.databaseMessage}</p>}
+                  {entry.reasonCode && (
+                    <p className="break-words text-xs">{documentReasonLabels[entry.reasonCode]} <code>{entry.reasonCode}</code></p>
+                  )}
                   <p className="break-all text-[11px] text-muted-foreground">
                     Événement #{entry.id}{entry.requestId ? ` · Requête ${entry.requestId}` : ""}
                   </p>

@@ -9,12 +9,18 @@ Promise<{ code: number; stdout: Buffer; stderr: Buffer }> {
       { timeout, killSignal: "SIGKILL", maxBuffer, encoding: "buffer" },
       (error, stdout, stderr) => {
         if (!error) return resolve({ code: 0, stdout, stderr });
-        if (typeof error.code === "number" && !error.killed) {
+        // prlimit returns 126/127 if it cannot execute the tool and 1 if it cannot set up the limits.
+        const wrapperFailed = error.code === 126 || error.code === 127 ||
+          (error.code === 1 && stderr.toString("utf8", 0, 8) === "prlimit:");
+        if (typeof error.code === "number" && !wrapperFailed && !error.killed) {
           return resolve({ code: error.code, stdout, stderr });
         }
         reject(new DocumentSecurityError(
           "Le contrôle de structure est temporairement indisponible. Réessayez ultérieurement.",
           "DOCUMENT_CHECK_UNAVAILABLE",
+          503,
+          error.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER" ? "DOCUMENT_TOOL_OUTPUT_LIMIT"
+            : error.killed ? "DOCUMENT_TOOL_TIMEOUT" : "DOCUMENT_TOOL_UNAVAILABLE",
         ));
       });
   });

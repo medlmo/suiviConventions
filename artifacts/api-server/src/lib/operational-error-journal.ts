@@ -1,12 +1,12 @@
 import { and, count, desc, gte, lte, lt } from "drizzle-orm";
 import { db, operationalErrorEventsTable } from "@workspace/db";
 import { logger } from "./logger";
-import { safeErrorFields } from "./error-logging";
+import { safeErrorFields, type SafeErrorFields } from "./error-logging";
 
 export const OPERATIONAL_ERROR_RETENTION_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1_000;
 
-export type OperationalErrorEvent = {
+type OperationalErrorEvent = Partial<SafeErrorFields> & {
   requestId: string | null;
   method: string | null;
   route: string;
@@ -14,10 +14,6 @@ export type OperationalErrorEvent = {
   event: string;
   operation: string;
   errorCode: string;
-  errorType: string | null;
-  databaseCode: string | null;
-  databaseRelation: string | null;
-  systemCode: string | null;
   durationMs: number | null;
 };
 
@@ -42,21 +38,18 @@ export function recordBackgroundOperationalError(input: {
   event: string;
   operation: string;
   errorCode: string;
+  status?: number;
   error: unknown;
 }): void {
-  const details = safeErrorFields(input.error);
   recordOperationalError({
+    ...safeErrorFields(input.error),
     requestId: null,
     method: null,
     route: `worker:${input.operation}`,
-    status: 500,
+    status: input.status ?? 500,
     event: input.event,
     operation: input.operation,
     errorCode: input.errorCode,
-    errorType: details.errorType,
-    databaseCode: details.databaseCode ?? null,
-    databaseRelation: details.databaseRelation ?? null,
-    systemCode: details.systemCode ?? null,
     durationMs: null,
   });
 }

@@ -154,13 +154,20 @@ async function processOneQuarantinedUpload(): Promise<void> {
       uploadId: row.id,
     }, "Pending document passed structure validation");
   } catch (error) {
-    if ((error instanceof DocumentSecurityError && error.code === "DOCUMENT_REJECTED") ||
-      error instanceof InvalidDocumentError) {
-      await markQuarantinedUploadRejected(row);
-      logger.warn({
+    const rejected = error instanceof DocumentSecurityError && error.code === "DOCUMENT_REJECTED";
+    if (rejected || error instanceof InvalidDocumentError) {
+      const incident = {
         event: "document.quarantine.structure.rejected",
         operation: "document.quarantine",
+      };
+      if (rejected) {
+        recordBackgroundOperationalError({ ...incident, errorCode: error.code, status: error.status, error });
+      }
+      await markQuarantinedUploadRejected(row);
+      logger.warn({
+        ...incident,
         uploadId: row.id,
+        ...safeErrorFields(error),
       }, "Pending document failed structure validation");
       return;
     }

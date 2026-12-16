@@ -1,7 +1,7 @@
 import type { Request, Response } from "express";
 import pinoHttp, { startTime } from "pino-http";
 import { logger } from "./logger";
-import { safeErrorFields } from "./error-logging";
+import { safeErrorFields, type SafeErrorFields } from "./error-logging";
 import { recordHttpRequest } from "./operations-monitor";
 import { recordOperationalError } from "./operational-error-journal";
 
@@ -18,15 +18,14 @@ type ErrorCode =
   | "INTERNAL_ERROR" | "REQUEST_REJECTED" | "SCHEMA_VALIDATION_FAILED"
   | "DOCUMENT_REJECTED" | "DOCUMENT_CHECK_UNAVAILABLE";
 
-interface RequestOutcome {
+type RequestContext = {
   event: RequestEvent;
   operation: Operation;
   status: number;
   errorCode: ErrorCode;
-  errorType?: string;
-  databaseCode?: string;
-  systemCode?: string;
-}
+};
+
+type RequestOutcome = RequestContext & Partial<SafeErrorFields>;
 
 // Keep diagnostic metadata off business responses. Emit it once, at finish/close.
 const outcomes = new WeakMap<Response, RequestOutcome>();
@@ -34,7 +33,7 @@ const outcomes = new WeakMap<Response, RequestOutcome>();
 export function recordRequestFailure(
   res: Response,
   error: unknown,
-  context: Pick<RequestOutcome, "event" | "operation" | "status" | "errorCode">,
+  context: RequestContext,
 ): void {
   // A more specific route-level context must survive the global handler.
   if (!outcomes.has(res)) {
@@ -65,35 +64,32 @@ function requestIdForJournal(requestId: unknown): string | null {
 
 function completionFields(req: Request, res: Response, durationMs: number, error?: Error) {
   const context = outcomes.get(res);
-  const { status: failureStatus, ...diagnostics } = context ?? {};
+  const { status: failureStatus, event, operation, errorCode, ...diagnostics } = context ?? {};
   const status = statusFor(res);
   const interrupted = !res.writableFinished;
   const route = routeFor(req);
-  const errorContext: Partial<ReturnType<typeof safeErrorFields>> =
+  const errorContext: Partial<SafeErrorFields> =
     context ? diagnostics : error ? safeErrorFields(error) : {};
   if (status >= 400) {
     recordOperationalError({
+      ...errorContext,
       requestId: requestIdForJournal(req.id),
       method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(req.method)
         ? req.method : "OTHER",
       route,
       status,
-      event: context?.event ?? (status >= 500 ? "http.request.failed" : "http.request.rejected"),
-      operation: context?.operation ?? "http.request",
-      errorCode: context?.errorCode ?? (status >= 500 ? "INTERNAL_ERROR" : "REQUEST_REJECTED"),
-      errorType: typeof errorContext.errorType === "string" ? errorContext.errorType : null,
-      databaseCode: typeof errorContext.databaseCode === "string" ? errorContext.databaseCode : null,
-      databaseRelation: typeof errorContext.databaseRelation === "string" ? errorContext.databaseRelation : null,
-      systemCode: typeof errorContext.systemCode === "string" ? errorContext.systemCode : null,
+      event: event ?? (status >= 500 ? "http.request.failed" : "http.request.rejected"),
+      operation: operation ?? "http.request",
+      errorCode: errorCode ?? (status >= 500 ? "INTERNAL_ERROR" : "REQUEST_REJECTED"),
       durationMs: Number.isFinite(durationMs) ? Math.max(0, Math.round(durationMs)) : null,
     });
   }
   recordHttpRequest({ route, status: res.statusCode, durationMs });
   return {
-    event: context?.event ?? (interrupted ? "http.request.interrupted"
+    event: event ?? (interrupted ? "http.request.interrupted"
       : status >= 500 ? "http.request.failed"
       : status >= 400 ? "http.request.rejected" : "http.request.completed"),
-    operation: context?.operation ?? "http.request",
+    operation: operation ?? "http.request",
     requestId: req.id,
     method: ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"].includes(req.method)
       ? req.method : "OTHER",
@@ -103,8 +99,8 @@ function completionFields(req: Request, res: Response, durationMs: number, error
     durationMs,
     slow: durationMs >= 2000,
     interrupted,
-    ...(context ? diagnostics : error ? safeErrorFields(error) : {}),
-    ...(!context && status >= 400
+    ...errorContext,
+    ...(errorCode ? { errorCode } : status >= 400
       ? { errorCode: status >= 500 ? "INTERNAL_ERROR" : "REQUEST_REJECTED" } : {}),
   };
 }

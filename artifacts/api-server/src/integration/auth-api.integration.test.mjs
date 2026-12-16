@@ -325,6 +325,19 @@ async function apiRequest(baseUrl, path, { cookie, origin, method = "GET", body 
   });
 }
 
+async function waitForOperationalError(baseUrl, cookie, errorCode) {
+  const deadline = Date.now() + 5_000;
+  while (Date.now() < deadline) {
+    const response = await apiRequest(baseUrl, "/admin/operations/errors?limit=100", { cookie });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    const entry = result.items.find(item => item.errorCode === errorCode);
+    if (entry) return entry;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.fail(`Événement ${errorCode} absent du journal des erreurs`);
+}
+
 async function notificationsFor(baseUrl, cookie, conventionId) {
   const response = await apiRequest(baseUrl, "/notifications?limit=50", { cookie });
   assert.equal(response.status, 200, "la liste des notifications est accessible");
@@ -1211,8 +1224,8 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       const referenceResponse = await apiRequest(baseUrl, "/admin/reference-data/maitrises-ouvrage", {
         cookie, origin, method: "POST", body: { nom: partner },
       });
-      assert.equal(referenceResponse.status, 200, await referenceResponse.text());
       const referenceBody = await referenceResponse.json();
+      assert.equal(referenceResponse.status, 200, JSON.stringify(referenceBody));
       assert.ok(referenceBody.maitrisesOuvrage.some(entry => entry.nom === partner),
         "le partenaire de test est présent dans le référentiel");
 
@@ -1333,11 +1346,12 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     });
     assert.equal(uploadTypeIncoherent.status, 400, "l’extension et le type MIME doivent correspondre");
 
+    const octetsPdf = Buffer.from("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n");
     const reservationUpload = await apiRequest(baseUrl, "/storage/uploads/request-url", {
       cookie,
       origin,
       method: "POST",
-      body: { name: "preuve.pdf", size: 9, contentType: "application/pdf" },
+      body: { name: "preuve.pdf", size: octetsPdf.length, contentType: "application/pdf" },
     });
     assert.equal(reservationUpload.status, 200, "un utilisateur autorisé peut réserver un dépôt");
     const ticketUpload = await reservationUpload.json();
@@ -1361,7 +1375,6 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     });
     assert.equal(uploadAutreProprietaire.status, 404, "le jeton de dépôt ne peut pas être utilisé par un autre compte");
 
-    const octetsPdf = Buffer.from("%PDF-1.7\n");
     const televersement = await fetch(new URL(ticketUpload.uploadURL, baseUrl), {
       method: "PUT",
       headers: {
@@ -1385,6 +1398,41 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       body: octetsPdf,
     });
     assert.equal(televersementRejoue.status, 409, "un dépôt reçu est à usage unique");
+
+    await t.test("un document refusé expose son motif dans le journal administrateur", async () => {
+      const rejected = await apiRequest(baseUrl, "/storage/uploads/complete", {
+        cookie, origin, method: "POST",
+        body: { objectPath: ticketUpload.objectPath, name: "preuve.pdf" },
+      });
+      assert.equal(rejected.status, 423);
+      const payload = await rejected.json();
+      assert.equal(payload.code, "DOCUMENT_REJECTED");
+      assert.equal(payload.reasonCode, undefined, "le motif détaillé reste dans le journal administrateur");
+
+      const entry = await waitForOperationalError(baseUrl, cookie, "DOCUMENT_REJECTED");
+      assert.equal(entry.reasonCode, "PDF_TRAILER_INVALID");
+      assert.equal(entry.status, 423);
+      assert.equal(entry.route, "/storage/uploads/complete");
+    });
+
+    await t.test("la perte d’une connexion PostgreSQL inactive est journalisée et l’API se reconnecte", async () => {
+      const terminated = run("psql", ["--no-psqlrc", "-qAt", databaseUrl, "-v", "ON_ERROR_STOP=1", "-c", `
+        SELECT pg_terminate_backend(pid)
+        FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid()
+          AND backend_type = 'client backend' AND state = 'idle'
+        LIMIT 1
+      `]);
+      assert.equal(terminated.trim(), "t", "une connexion du pool de l’API de test a été interrompue");
+
+      const entry = await waitForOperationalError(baseUrl, cookie, "IDLE_DATABASE_CONNECTION_LOST");
+      assert.equal(entry.databaseCode, "57P01");
+      assert.equal(entry.databaseSeverity, "FATAL");
+      assert.match(entry.databaseRoutine, /^[\w]+$/u);
+      assert.equal(entry.databaseMessage, "terminating connection due to administrator command");
+      assert.equal(serverProcess.exitCode, null);
+      assert.equal((await apiRequest(baseUrl, "/auth/me", { cookie })).status, 200);
+    });
 
     await assertAccountAdminRequired(baseUrl, origin, cookies.chef_service, 403);
 

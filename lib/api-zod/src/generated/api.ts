@@ -621,6 +621,8 @@ export const GetAdminOperationalErrorsQueryParams = zod.object({
 export const getAdminOperationalErrorsResponseItemsItemStatusMin = 400;
 export const getAdminOperationalErrorsResponseItemsItemStatusMax = 599;
 
+export const getAdminOperationalErrorsResponseItemsItemDatabaseMessageMax = 240;
+
 export const getAdminOperationalErrorsResponseItemsItemDurationMsMin = 0;
 
 
@@ -641,9 +643,14 @@ export const GetAdminOperationalErrorsResponse = zod.object({
   "event": zod.string(),
   "operation": zod.string(),
   "errorCode": zod.string(),
+  "reasonCode": zod.union([zod.literal(null),zod.literal('STORAGE_MARKED_REJECTED'),zod.literal('DOCUMENT_TYPE_UNSUPPORTED'),zod.literal('DOCX_ZIP_INVALID'),zod.literal('DOCX_DUPLICATE_ENTRY'),zod.literal('DOCX_ENTRY_COUNT_LIMIT_EXCEEDED'),zod.literal('DOCX_TOTAL_EXPANDED_SIZE_LIMIT_EXCEEDED'),zod.literal('DOCX_SINGLE_ENTRY_SIZE_LIMIT_EXCEEDED'),zod.literal('DOCX_PACKAGE_METADATA_TOO_LARGE'),zod.literal('DOCX_ENTRY_ENCRYPTED'),zod.literal('DOCX_COMPRESSION_UNSUPPORTED'),zod.literal('DOCX_COMPRESSION_RATIO_EXCEEDED'),zod.literal('DOCX_UNSAFE_ENTRY_NAME'),zod.literal('DOCX_SYMLINK_ENTRY'),zod.literal('DOCX_FORBIDDEN_CONTENT'),zod.literal('DOCX_INVALID_DIRECTORY_ENTRY'),zod.literal('DOCX_ENTRY_READ_FAILED'),zod.literal('DOCX_ENTRY_SIZE_MISMATCH'),zod.literal('DOCX_ENTRY_CHECKSUM_MISMATCH'),zod.literal('DOCX_XML_INVALID'),zod.literal('DOCX_XML_DECLARATION_FORBIDDEN'),zod.literal('DOCX_RELATIONSHIPS_TOO_LARGE'),zod.literal('DOCX_EXTERNAL_RELATIONSHIP_REJECTED'),zod.literal('DOCX_REQUIRED_PART_MISSING'),zod.literal('DOCX_PACKAGE_STRUCTURE_INVALID'),zod.literal('PDF_SIGNATURE_INVALID'),zod.literal('PDF_QPDF_CHECK_FAILED'),zod.literal('PDF_PASSWORD_REQUIRED'),zod.literal('PDF_CROSS_REFERENCE_INVALID'),zod.literal('PDF_TRAILER_INVALID'),zod.literal('PDF_QPDF_WARNING'),zod.literal('DOCUMENT_TOOL_UNAVAILABLE'),zod.literal('DOCUMENT_TOOL_TIMEOUT'),zod.literal('DOCUMENT_TOOL_OUTPUT_LIMIT'),zod.literal('DOC_SIGNATURE_INVALID'),zod.literal('DOC_COMPOUND_FILE_INVALID'),zod.literal('DOC_REQUIRED_STREAM_MISSING'),zod.literal('DOC_MACRO_DETECTED'),zod.literal('DOC_WORD_STREAM_INVALID'),zod.literal('DOC_ENCRYPTED'),zod.literal('DOC_FIB_STRUCTURE_INVALID'),zod.literal('DOC_TEXT_TABLE_INVALID')]).nullable(),
   "errorType": zod.string().nullable(),
   "databaseCode": zod.string().nullable(),
   "databaseRelation": zod.string().nullable(),
+  "databaseRoutine": zod.string().nullable(),
+  "databaseSeverity": zod.string().nullable(),
+  "databaseConstraint": zod.string().nullable(),
+  "databaseMessage": zod.string().max(getAdminOperationalErrorsResponseItemsItemDatabaseMessageMax).nullable(),
   "systemCode": zod.string().nullable(),
   "durationMs": zod.int().min(getAdminOperationalErrorsResponseItemsItemDurationMsMin).nullable()
 }))

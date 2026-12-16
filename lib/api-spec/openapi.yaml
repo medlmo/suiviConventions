@@ -2069,9 +2069,54 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminMailReminder" }
+    DocumentRejectionReason:
+      type: ["string", "null"]
+      enum:
+        - null
+        - STORAGE_MARKED_REJECTED
+        - DOCUMENT_TYPE_UNSUPPORTED
+        - DOCX_ZIP_INVALID
+        - DOCX_DUPLICATE_ENTRY
+        - DOCX_ENTRY_COUNT_LIMIT_EXCEEDED
+        - DOCX_TOTAL_EXPANDED_SIZE_LIMIT_EXCEEDED
+        - DOCX_SINGLE_ENTRY_SIZE_LIMIT_EXCEEDED
+        - DOCX_PACKAGE_METADATA_TOO_LARGE
+        - DOCX_ENTRY_ENCRYPTED
+        - DOCX_COMPRESSION_UNSUPPORTED
+        - DOCX_COMPRESSION_RATIO_EXCEEDED
+        - DOCX_UNSAFE_ENTRY_NAME
+        - DOCX_SYMLINK_ENTRY
+        - DOCX_FORBIDDEN_CONTENT
+        - DOCX_INVALID_DIRECTORY_ENTRY
+        - DOCX_ENTRY_READ_FAILED
+        - DOCX_ENTRY_SIZE_MISMATCH
+        - DOCX_ENTRY_CHECKSUM_MISMATCH
+        - DOCX_XML_INVALID
+        - DOCX_XML_DECLARATION_FORBIDDEN
+        - DOCX_RELATIONSHIPS_TOO_LARGE
+        - DOCX_EXTERNAL_RELATIONSHIP_REJECTED
+        - DOCX_REQUIRED_PART_MISSING
+        - DOCX_PACKAGE_STRUCTURE_INVALID
+        - PDF_SIGNATURE_INVALID
+        - PDF_QPDF_CHECK_FAILED
+        - PDF_PASSWORD_REQUIRED
+        - PDF_CROSS_REFERENCE_INVALID
+        - PDF_TRAILER_INVALID
+        - PDF_QPDF_WARNING
+        - DOCUMENT_TOOL_UNAVAILABLE
+        - DOCUMENT_TOOL_TIMEOUT
+        - DOCUMENT_TOOL_OUTPUT_LIMIT
+        - DOC_SIGNATURE_INVALID
+        - DOC_COMPOUND_FILE_INVALID
+        - DOC_REQUIRED_STREAM_MISSING
+        - DOC_MACRO_DETECTED
+        - DOC_WORD_STREAM_INVALID
+        - DOC_ENCRYPTED
+        - DOC_FIB_STRUCTURE_INVALID
+        - DOC_TEXT_TABLE_INVALID
     AdminOperationalError:
       type: object
-      required: [id, occurredAt, requestId, method, route, status, event, operation, errorCode, errorType, databaseCode, databaseRelation, systemCode, durationMs]
+      required: [id, occurredAt, requestId, method, route, status, event, operation, errorCode, reasonCode, errorType, databaseCode, databaseRelation, databaseRoutine, databaseSeverity, databaseConstraint, databaseMessage, systemCode, durationMs]
       properties:
         id: { type: integer }
         occurredAt: { type: string, format: date-time }
@@ -2082,9 +2127,14 @@ components:
         event: { type: string }
         operation: { type: string }
         errorCode: { type: string }
+        reasonCode: { $ref: "#/components/schemas/DocumentRejectionReason" }
         errorType: { type: ["string", "null"] }
         databaseCode: { type: ["string", "null"] }
         databaseRelation: { type: ["string", "null"] }
+        databaseRoutine: { type: ["string", "null"] }
+        databaseSeverity: { type: ["string", "null"] }
+        databaseConstraint: { type: ["string", "null"] }
+        databaseMessage: { type: ["string", "null"], maxLength: 240 }
         systemCode: { type: ["string", "null"] }
         durationMs: { type: ["integer", "null"], minimum: 0 }
     AdminOperationalErrorPage:

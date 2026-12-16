@@ -1,3 +1,4 @@
+import { pool } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
 import { bootstrapAdmin, cleanExpiredSessions } from "./lib/auth";
@@ -14,6 +15,18 @@ import {
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CONVENTION_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
 const ERROR_JOURNAL_CLEANUP_INTERVAL_MS = 24 * 60 * 60 * 1000;
+
+// node-postgres has already removed the failed idle connection when this fires.
+// Report to application logs first, since the database journal may be unavailable.
+pool.on("error", error => {
+  const incident = {
+    event: "database.pool.idle_connection.failed",
+    operation: "database.pool.idle_connection",
+    errorCode: "IDLE_DATABASE_CONNECTION_LOST",
+  };
+  logger.warn({ ...incident, ...safeErrorFields(error) }, "Idle PostgreSQL connection lost");
+  recordBackgroundOperationalError({ ...incident, error });
+});
 
 function fatalStartup(error: unknown, event: string, operation: string): void {
   logger.fatal({ event, operation, errorCode: "STARTUP_FAILED", ...safeErrorFields(error) }, "Server cannot start");
