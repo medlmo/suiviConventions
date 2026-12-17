@@ -80,9 +80,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {/* Sidebar */}
       <div className="hidden md:flex w-72 flex-col bg-sidebar border-r border-sidebar-border shadow-xl z-10">
         <div className="h-16 flex items-center px-6 border-b border-sidebar-border bg-sidebar/50">
-          <h1 className="text-sidebar-foreground font-bold tracking-tight text-base">
-            Suivi des conventions
-          </h1>
+          <div className="flex flex-col text-sidebar-foreground">
+            <span className="text-base font-bold tracking-tight leading-tight">PilotPoint</span>
+            <span className="text-[11px] font-medium leading-tight text-sidebar-foreground/65">Suivi des conventions</span>
+          </div>
         </div>
 
         <div className="px-6 py-4">
@@ -148,9 +149,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               >
                 <SheetTitle className="sr-only">Menu de navigation</SheetTitle>
                 <div className="h-16 flex items-center px-6 border-b border-sidebar-border bg-sidebar/50">
-                  <h1 className="text-sidebar-foreground font-bold tracking-tight text-base">
-                    Suivi des conventions
-                  </h1>
+                  <div className="flex flex-col text-sidebar-foreground">
+                    <span className="text-base font-bold tracking-tight leading-tight">PilotPoint</span>
+                    <span className="text-[11px] font-medium leading-tight text-sidebar-foreground/65">Suivi des conventions</span>
+                  </div>
                 </div>
 
                 <div className="px-6 py-4 flex-1 min-h-0 flex flex-col">
@@ -201,6 +203,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 alt="Logo de la Région Souss Massa"
                 className="w-full h-full object-contain"
               />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold leading-4 text-foreground">PilotPoint</div>
+              <div className="text-[10px] leading-3 text-muted-foreground">Suivi des conventions</div>
             </div>
           </div>
 

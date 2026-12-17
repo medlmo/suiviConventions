@@ -30,10 +30,25 @@ import { PartenaireMultiSelect } from "@/components/partenaire-multi-select";
 
 const CLOSED_CONVENTION_STATUSES = ["Arrivée à terme", "Résiliée"];
 
+function readSessionFilter(searchParams: URLSearchParams): string | undefined {
+  const sessionDate = searchParams.get("dateSession");
+  if (sessionDate && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(sessionDate)) {
+    const date = new Date(`${sessionDate}T00:00:00.000Z`);
+    if (!Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === sessionDate) {
+      return sessionDate;
+    }
+  }
+
+  const sessionYear = searchParams.get("anneeSession");
+  return sessionYear && /^(?!0000)\d{4}$/.test(sessionYear) ? sessionYear : undefined;
+}
+
 export default function ConventionsList() {
   const { user } = useAuth();
-  const estChefService = user?.role === "chef_service";
+  const isServiceManager = user?.role === "chef_service";
   const [searchParams, setSearchParams] = useSearchParams();
+  const sessionFilter = isServiceManager ? readSessionFilter(searchParams) : undefined;
+  const sessionSelection = sessionFilter ?? "all";
   const alerteParam = searchParams.get("alerte");
   const alerte = Object.values(NiveauAlerte).find((niveau) => niveau === alerteParam);
   const statutRetireFiltre = searchParams.get("statutConvention") === STATUT_CONVENTION_RETIREE;
@@ -67,7 +82,6 @@ export default function ConventionsList() {
   const [partenaires, setPartenaires] = useState<string[]>([]);
   const [natureProjet, setNatureProjet] = useState<string | undefined>();
   const [competenceFilter, setCompetenceFilter] = useState<string | undefined>();
-  const [selectionSession, setSelectionSession] = useState("all");
   const [tri, setTri] = useState<ListConventionsTri>("urgence");
   // Urgence ascendante = les échéances dépassées en tête (rang 0), « Échéance non renseignée » en fin.
   const [ordre, setOrdre] = useState<ListConventionsOrdre>("asc");
@@ -76,12 +90,11 @@ export default function ConventionsList() {
       ? undefined
       : rattachement;
   const serviceFiltre = user?.role === "chef_division" ? service : undefined;
-  const sessionFiltre = estChefService && selectionSession !== "all" ? selectionSession : undefined;
-  const anneeSession = sessionFiltre?.length === 4 ? sessionFiltre : undefined;
-  const dateSession = sessionFiltre?.length === 10 ? sessionFiltre : undefined;
-  const messageListeVide = sessionFiltre
+  const sessionYear = sessionFilter?.length === 4 ? sessionFilter : undefined;
+  const sessionDate = sessionFilter?.length === 10 ? sessionFilter : undefined;
+  const emptyListMessage = sessionFilter
     ? "Aucune convention ne correspond à cette sélection."
-    : estChefService || user?.role === "chef_division"
+    : isServiceManager || user?.role === "chef_division"
       ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration."
       : "Aucune convention trouvée avec ces filtres.";
 
@@ -96,8 +109,8 @@ export default function ConventionsList() {
     statutConvention: statutConvention === "all" ? undefined : statutConvention,
     etape,
     periode,
-    anneeSession,
-    dateSession,
+    anneeSession: sessionYear,
+    dateSession: sessionDate,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
@@ -136,13 +149,13 @@ export default function ConventionsList() {
     statutConvention: statutConvention && statutConvention !== "all" ? statutConvention : undefined,
     etape,
     periode,
-    anneeSession,
-    dateSession,
+    anneeSession: sessionYear,
+    dateSession: sessionDate,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
     ordre,
-  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, anneeSession, dateSession, natureProjet, competenceFilter, tri, ordre]);
+  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, sessionYear, sessionDate, natureProjet, competenceFilter, tri, ordre]);
 
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
@@ -212,8 +225,19 @@ export default function ConventionsList() {
                 </SelectContent>
               </Select>
 
-              {estChefService && (
-                <Select value={selectionSession} onValueChange={valeur => { setSelectionSession(valeur); setPage(1); }}>
+              {isServiceManager && (
+                <Select value={sessionSelection} onValueChange={value => {
+                  setSearchParams(previous => {
+                    const next = new URLSearchParams(previous);
+                    next.delete("dateSession");
+                    next.delete("anneeSession");
+                    if (value !== "all") {
+                      next.set(value.length === 4 ? "anneeSession" : "dateSession", value);
+                    }
+                    return next;
+                  });
+                  setPage(1);
+                }}>
                   <SelectTrigger className="h-10 min-w-[185px] gap-2 [&>span]:mr-auto" aria-label="Session">
                     <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <SelectValue />
@@ -308,7 +332,7 @@ export default function ConventionsList() {
                 />
               )}
 
-              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode || sessionFiltre) && (
+              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode || sessionFilter) && (
                 <Button 
                   variant="ghost" 
                   size="icon" 
@@ -319,6 +343,8 @@ export default function ConventionsList() {
                       next.delete("statutConvention");
                       next.delete("etape");
                       next.delete("periode");
+                      next.delete("dateSession");
+                      next.delete("anneeSession");
                       return next;
                     });
                     setQ("");
@@ -327,7 +353,6 @@ export default function ConventionsList() {
                     setPartenaires([]);
                     setNatureProjet(undefined);
                     setCompetenceFilter(undefined);
-                    setSelectionSession("all");
                     setPage(1);
                   }}
                   className="h-10 w-10 text-muted-foreground hover:text-destructive"
@@ -358,7 +383,7 @@ export default function ConventionsList() {
           ) : data?.items.length === 0 ? (
             <div className="px-4 py-12 text-center text-muted-foreground">
               <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-              {messageListeVide}
+              {emptyListMessage}
             </div>
           ) : (
             data?.items.map((conv) => (
@@ -440,7 +465,7 @@ export default function ConventionsList() {
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
                     <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    {messageListeVide}
+                    {emptyListMessage}
                   </td>
                 </tr>
               ) : (

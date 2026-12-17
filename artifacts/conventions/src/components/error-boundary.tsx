@@ -47,9 +47,10 @@ function DefaultFallback({ error, resetError }: ErrorFallbackProps) {
         <div className="mx-auto mb-5 grid size-14 place-items-center rounded-full bg-amber-100 text-amber-800">
           <CircleAlert aria-hidden="true" className="size-7" />
         </div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-          Suivi des conventions
-        </p>
+        <div className="text-muted-foreground">
+          <p className="text-sm font-bold tracking-tight text-foreground">PilotPoint</p>
+          <p className="mt-0.5 text-xs">Suivi des conventions</p>
+        </div>
         <h1 id="error-fallback-title" className="mt-2 text-2xl font-bold tracking-tight">
           Une erreur est survenue
         </h1>

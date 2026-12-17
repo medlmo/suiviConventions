@@ -367,6 +367,18 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
   await expect(page.getByTitle(derniereSession)).toBeVisible();
   await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
   await expect(page.getByTitle(fixtures.outsideTitle)).toHaveCount(0);
+  await expect(page).toHaveURL(/anneeSession=2024/);
+
+  const ownRow = page.getByRole("row").filter({ has: page.getByTitle(fixtures.ownTitle) });
+  await ownRow.getByRole("link", { name: "Ouvrir" }).click();
+  await expect(page).toHaveURL(new RegExp(`/conventions/${fixtures.ownId}$`));
+  await page.goBack();
+  await expect(filtreSession).toHaveText("Toute l’année 2024");
+  await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
+
+  await page.reload();
+  await expect(filtreSession).toHaveText("Toute l’année 2024");
+  await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
 
   const titles = await exportTitles(page);
   expect(titles).toContain(fixtures.ownTitle);
@@ -376,12 +388,15 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
 
   await filtreSession.click();
   await page.getByRole("option", { name: "01/01/2024" }).click();
+  await expect(page).toHaveURL(/dateSession=2024-01-01/);
+  await expect(page).not.toHaveURL(/anneeSession=/);
   await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
   await expect(page.getByTitle(derniereSession)).toHaveCount(0);
   await page.getByPlaceholder(/^Rechercher/).fill("E2E convention sans aucun résultat");
   await expect(page.getByRole("table").getByText("Aucune convention ne correspond à cette sélection.")).toBeVisible();
 
   await page.getByTitle("Effacer les filtres", { exact: true }).click();
+  await expect(page).not.toHaveURL(/dateSession=|anneeSession=/);
   await expect(filtreSession).toHaveText("Toutes les sessions");
   await expect(page.getByTitle(anneeSuivante)).toBeVisible();
 
