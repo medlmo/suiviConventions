@@ -371,7 +371,7 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
 
   const ownRow = page.getByRole("row").filter({ has: page.getByTitle(fixtures.ownTitle) });
   await ownRow.getByRole("link", { name: "Ouvrir" }).click();
-  await expect(page).toHaveURL(new RegExp(`/conventions/${fixtures.ownId}$`));
+  await expect(page).toHaveURL(new RegExp(`/conventions/${fixtures.ownId}\\?anneeSession=2024$`));
   await page.goBack();
   await expect(filtreSession).toHaveText("Toute l’année 2024");
   await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
