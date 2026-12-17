@@ -15,4 +15,9 @@ export interface OptionsFiltres {
   competences: string[];
   decisions: string[];
   partenaires: string[];
+  /**
+     * Dates de session du périmètre du chef de service, de la plus récente à la plus ancienne.
+     * @items.pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  sessions?: string[];
 }

@@ -48,6 +48,7 @@ async function createPermissionFixtures(
   page: import("@playwright/test").Page,
   role: "chef_service" | "directeur",
   session = new Date().toISOString().slice(0, 10),
+  outsideSession = session,
 ) {
   await page.goto("/");
   await signIn(page);
@@ -74,7 +75,7 @@ async function createPermissionFixtures(
     objetConventionFr: "Convention fictive hors périmètre",
     rattachement: division,
     responsableProjet: "Service des Moyens Généraux",
-    session,
+    session: outsideSession,
   });
   const outsideBody = await outsideResponse.json();
   expect(outsideResponse.status(), JSON.stringify(outsideBody)).toBe(201);
@@ -321,8 +322,7 @@ test("le tableau de bord et la liste restent consultables sur mobile", async ({ 
 });
 
 test("un chef de service reste limité à son périmètre dans la liste, les fiches et l’export", async ({ page }) => {
-  const dateSession = "2026-02-03";
-  const fixtures = await createPermissionFixtures(page, "chef_service", dateSession);
+  const fixtures = await createPermissionFixtures(page, "chef_service", "2024-01-01", "2024-06-15");
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
   await page.goto("/");
@@ -343,38 +343,57 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
   });
   expect(deniedCreation.status()).toBe(403);
 
-  const autreSession = `E2E autre session ${fixtures.username}`;
-  const autreConvention = await postAsCurrentUser(page, "/conventions", {
-    nomConvention: autreSession,
-    objetConventionFr: "Convention fictive du même service à une autre session",
-    rattachement: "Direction Générale des Services",
-    responsableProjet: "Service Coopération",
-    session: "2026-02-04",
-  });
-  expect(autreConvention.status(), await autreConvention.text()).toBe(201);
+  const derniereSession = `E2E dernière session ${fixtures.username}`;
+  const anneeSuivante = `E2E année suivante ${fixtures.username}`;
+  for (const [nomConvention, session] of [[derniereSession, "2024-12-31"], [anneeSuivante, "2025-01-01"]]) {
+    const convention = await postAsCurrentUser(page, "/conventions", {
+      nomConvention,
+      objetConventionFr: "Convention fictive du même service à une autre session",
+      rattachement: "Direction Générale des Services",
+      responsableProjet: "Service Coopération",
+      session,
+    });
+    expect(convention.status(), await convention.text()).toBe(201);
+  }
 
   await page.goto("/conventions");
-  await expect(page.getByTitle(autreSession)).toBeVisible();
-  const filtreSession = page.getByLabel("Date de session", { exact: true });
-  await filtreSession.fill(dateSession);
+  await expect(page.getByTitle(anneeSuivante)).toBeVisible();
+  const filtreSession = page.getByRole("combobox", { name: "Session", exact: true });
+  await filtreSession.click();
+  await expect(page.getByRole("option", { name: "Toute l’année 2024" })).toBeVisible();
+  await expect(page.getByRole("option", { name: "15/06/2024" })).toHaveCount(0);
+  await page.getByRole("option", { name: "Toute l’année 2024" }).click();
   await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
-  await expect(page.getByTitle(autreSession)).toHaveCount(0);
+  await expect(page.getByTitle(derniereSession)).toBeVisible();
+  await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
   await expect(page.getByTitle(fixtures.outsideTitle)).toHaveCount(0);
 
   const titles = await exportTitles(page);
   expect(titles).toContain(fixtures.ownTitle);
+  expect(titles).toContain(derniereSession);
+  expect(titles).not.toContain(anneeSuivante);
   expect(titles).not.toContain(fixtures.outsideTitle);
-  expect(titles).not.toContain(autreSession);
 
-  await filtreSession.fill("2026-02-05");
-  await expect(page.getByRole("table").getByText("Aucune convention trouvée pour cette date de session.")).toBeVisible();
+  await filtreSession.click();
+  await page.getByRole("option", { name: "01/01/2024" }).click();
+  await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
+  await expect(page.getByTitle(derniereSession)).toHaveCount(0);
+  await page.getByPlaceholder(/^Rechercher/).fill("E2E convention sans aucun résultat");
+  await expect(page.getByRole("table").getByText("Aucune convention ne correspond à cette sélection.")).toBeVisible();
 
   await page.getByTitle("Effacer les filtres", { exact: true }).click();
-  await expect(filtreSession).toHaveValue("");
-  await expect(page.getByTitle(autreSession)).toBeVisible();
+  await expect(filtreSession).toHaveText("Toutes les sessions");
+  await expect(page.getByTitle(anneeSuivante)).toBeVisible();
 
   const dateInvalide = await page.request.get(new URL("/api/conventions?dateSession=2026-02-30", origin).toString());
   expect(dateInvalide.status()).toBe(400);
+  const anneeInvalide = await page.request.get(new URL("/api/conventions?anneeSession=0000", origin).toString());
+  expect(anneeInvalide.status()).toBe(400);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await filtreSession.click();
+  await page.getByRole("option", { name: "Toute l’année 2024" }).click();
+  await expect(filtreSession).toHaveText("Toute l’année 2024");
 });
 
 test("un directeur peut lire et exporter tout le portefeuille sans pouvoir créer", async ({ page }) => {
@@ -387,7 +406,7 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
 
   await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
   await expect(page.getByTitle(fixtures.outsideTitle)).toBeVisible();
-  await expect(page.getByLabel("Date de session", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Session", exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nouvelle Convention", exact: true })).toHaveCount(0);
 
   const listeFiltree = await page.request.get(new URL("/api/conventions?dateSession=2026-02-03", origin).toString());
@@ -397,6 +416,16 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
     filters: { dateSession: "2026-02-03" },
   });
   expect(exportFiltre.status()).toBe(403);
+  const listeParAnnee = await page.request.get(new URL("/api/conventions?anneeSession=2024", origin).toString());
+  expect(listeParAnnee.status()).toBe(403);
+  const exportParAnnee = await postAsCurrentUser(page, "/conventions/export", {
+    columns: ["nomConvention"],
+    filters: { anneeSession: "2024" },
+  });
+  expect(exportParAnnee.status()).toBe(403);
+  const optionsFiltres = await page.request.get(new URL("/api/conventions/options-filtres", origin).toString());
+  expect(optionsFiltres.status()).toBe(200);
+  expect(await optionsFiltres.json()).not.toHaveProperty("sessions");
 
   const deniedCreation = await postAsCurrentUser(page, "/conventions", {
     nomConvention: `E2E création directeur refusée ${Date.now()}`,

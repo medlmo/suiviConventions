@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
+import { and, asc, between, desc, eq, sql, type SQL } from "drizzle-orm";
 import { conventionsTable } from "@workspace/db";
 import { ListConventionsQueryParams } from "@workspace/api-zod";
 import { z } from "zod";
@@ -17,6 +17,7 @@ interface FiltresListe {
   etape?: string;
   periode?: string;
   dateSession?: string;
+  anneeSession?: string;
   rattachement?: string;
   partenaires?: string[];
   responsableProjet?: string;
@@ -53,6 +54,9 @@ export function buildConventionFilters(filtres: FiltresListe): SQL | undefined {
   }
   if (filtres.dateSession) {
     conditions.push(eq(conventionsTable.session, filtres.dateSession));
+  }
+  if (filtres.anneeSession) {
+    conditions.push(between(conventionsTable.session, `${filtres.anneeSession}-01-01`, `${filtres.anneeSession}-12-31`));
   }
   if (filtres.rattachement) {
     conditions.push(eq(conventionsTable.rattachement, filtres.rattachement));

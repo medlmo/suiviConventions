@@ -61,8 +61,8 @@ async function exportConventions(req: Request, res: Response): Promise<void> {
     res.status(400).json({ error: "Paramètres de recherche invalides." });
     return;
   }
-  if (query.data.dateSession && req.user!.role !== "chef_service") {
-    res.status(403).json({ error: "Le filtre par date de session est réservé aux chefs de service." });
+  if ((query.data.dateSession || query.data.anneeSession) && req.user!.role !== "chef_service") {
+    res.status(403).json({ error: "Le filtre par session est réservé aux chefs de service." });
     return;
   }
   if (exportEnCours) {

@@ -674,6 +674,7 @@ export const GetConventionExportColumnsResponse = zod.array(GetConventionExportC
 export const exportConventionsExcelBodyColumnsMax = 34;
 
 export const exportConventionsExcelBodyFiltersOneDateSessionRegExp = new RegExp('^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const exportConventionsExcelBodyFiltersOneAnneeSessionRegExp = new RegExp('^(?!0000)[0-9]{4}$');
 
 
 export const ExportConventionsExcelBody = zod.object({
@@ -686,6 +687,7 @@ export const ExportConventionsExcelBody = zod.object({
   "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature', 'ensemble']).optional(),
   "periode": zod.enum(['avant2021', 'de2021A2026']).optional(),
   "dateSession": zod.string().regex(exportConventionsExcelBodyFiltersOneDateSessionRegExp).optional().describe('Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.'),
+  "anneeSession": zod.string().regex(exportConventionsExcelBodyFiltersOneAnneeSessionRegExp).optional().describe('Année civile de la session (AAAA), réservée aux chefs de service.'),
   "rattachement": zod.string().optional(),
   "responsableProjet": zod.string().optional(),
   "nature": zod.string().optional(),
@@ -704,6 +706,7 @@ export const ExportConventionsExcelResponse = zod.unknown()
  * @summary Liste paginée et filtrée des conventions
  */
 export const listConventionsQueryDateSessionRegExp = new RegExp('^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listConventionsQueryAnneeSessionRegExp = new RegExp('^(?!0000)[0-9]{4}$');
 export const listConventionsQueryPageDefault = 1;
 
 export const listConventionsQueryPageSizeDefault = 25;
@@ -720,6 +723,7 @@ export const ListConventionsQueryParams = zod.object({
   "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature', 'ensemble']).optional().describe('Statut du tableau de bord à filtrer, ou ensemble des trois statuts suivis.'),
   "periode": zod.enum(['avant2021', 'de2021A2026']).optional().describe('Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.'),
   "dateSession": zod.coerce.string().regex(listConventionsQueryDateSessionRegExp).optional().describe('Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.'),
+  "anneeSession": zod.coerce.string().regex(listConventionsQueryAnneeSessionRegExp).optional().describe('Année civile de la session (AAAA), réservée aux chefs de service.'),
   "rattachement": zod.coerce.string().optional(),
   "responsableProjet": zod.coerce.string().optional(),
   "nature": zod.coerce.string().optional().describe('Filtre sur la nature du projet'),
@@ -1659,6 +1663,9 @@ export const GetAgendaResponse = zod.array(GetAgendaResponseItem)
 /**
  * @summary Valeurs distinctes disponibles pour alimenter les filtres
  */
+export const getOptionsFiltresResponseSessionsItemRegExp = new RegExp('^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+
+
 export const GetOptionsFiltresResponse = zod.object({
   "rattachements": zod.array(zod.string()),
   "responsables": zod.array(zod.string()),
@@ -1667,7 +1674,8 @@ export const GetOptionsFiltresResponse = zod.object({
   "naturesFonds": zod.array(zod.string()),
   "competences": zod.array(zod.string()),
   "decisions": zod.array(zod.string()),
-  "partenaires": zod.array(zod.string())
+  "partenaires": zod.array(zod.string()),
+  "sessions": zod.array(zod.string().regex(getOptionsFiltresResponseSessionsItemRegExp)).optional().describe('Dates de session du périmètre du chef de service, de la plus récente à la plus ancienne.')
 })
 
 

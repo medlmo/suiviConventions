@@ -13,8 +13,8 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Search, Plus, FilterX, AlertCircle, ChevronDown, ChevronUp } from "lucide-react";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Search, Plus, FilterX, AlertCircle, CalendarDays, ChevronDown, ChevronUp } from "lucide-react";
 import { ExportConventionsButton } from "@/components/export-conventions-button";
 import { AlerteBadge } from "@/components/alerte-badge";
 import { FicheTechniqueButton } from "@/components/fiche-technique-button";
@@ -67,7 +67,7 @@ export default function ConventionsList() {
   const [partenaires, setPartenaires] = useState<string[]>([]);
   const [natureProjet, setNatureProjet] = useState<string | undefined>();
   const [competenceFilter, setCompetenceFilter] = useState<string | undefined>();
-  const [dateSession, setDateSession] = useState("");
+  const [selectionSession, setSelectionSession] = useState("all");
   const [tri, setTri] = useState<ListConventionsTri>("urgence");
   // Urgence ascendante = les échéances dépassées en tête (rang 0), « Échéance non renseignée » en fin.
   const [ordre, setOrdre] = useState<ListConventionsOrdre>("asc");
@@ -76,9 +76,11 @@ export default function ConventionsList() {
       ? undefined
       : rattachement;
   const serviceFiltre = user?.role === "chef_division" ? service : undefined;
-  const dateSessionFiltre = estChefService && dateSession ? dateSession : undefined;
-  const messageListeVide = dateSessionFiltre
-    ? "Aucune convention trouvée pour cette date de session."
+  const sessionFiltre = estChefService && selectionSession !== "all" ? selectionSession : undefined;
+  const anneeSession = sessionFiltre?.length === 4 ? sessionFiltre : undefined;
+  const dateSession = sessionFiltre?.length === 10 ? sessionFiltre : undefined;
+  const messageListeVide = sessionFiltre
+    ? "Aucune convention ne correspond à cette sélection."
     : estChefService || user?.role === "chef_division"
       ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration."
       : "Aucune convention trouvée avec ces filtres.";
@@ -94,14 +96,17 @@ export default function ConventionsList() {
     statutConvention: statutConvention === "all" ? undefined : statutConvention,
     etape,
     periode,
-    dateSession: dateSessionFiltre,
+    anneeSession,
+    dateSession,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
     ordre,
   });
 
-  const { data: options } = useGetOptionsFiltres();
+  const { data: options, isPending: optionsEnChargement, isError: optionsEnErreur } = useGetOptionsFiltres();
+  const sessions = options?.sessions ?? [];
+  const anneesSession = [...new Set(sessions.map(date => date.slice(0, 4)))];
   const statutsDisponibles = [...new Set([
     ...STATUT_CONVENTION_INITIAL_OPTIONS,
     ...(options?.statuts ?? []),
@@ -131,12 +136,13 @@ export default function ConventionsList() {
     statutConvention: statutConvention && statutConvention !== "all" ? statutConvention : undefined,
     etape,
     periode,
-    dateSession: dateSessionFiltre,
+    anneeSession,
+    dateSession,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
     ordre,
-  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, dateSessionFiltre, natureProjet, competenceFilter, tri, ordre]);
+  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, anneeSession, dateSession, natureProjet, competenceFilter, tri, ordre]);
 
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
@@ -207,20 +213,37 @@ export default function ConventionsList() {
               </Select>
 
               {estChefService && (
-                <label className="flex min-w-0 items-center gap-2 text-sm">
-                  <span className="shrink-0">Date de session</span>
-                  <Input
-                    type="date"
-                    min="0001-01-01"
-                    max="9999-12-31"
-                    value={dateSession}
-                    onChange={event => {
-                      setDateSession(event.currentTarget.value);
-                      setPage(1);
-                    }}
-                    className="h-10"
-                  />
-                </label>
+                <Select value={selectionSession} onValueChange={valeur => { setSelectionSession(valeur); setPage(1); }}>
+                  <SelectTrigger className="h-10 min-w-[185px] gap-2 [&>span]:mr-auto" aria-label="Session">
+                    <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectItem value="all">Toutes les sessions</SelectItem>
+                    {sessions.length > 0 ? (
+                      <>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>Par année</SelectLabel>
+                          {anneesSession.map(annee => (
+                            <SelectItem key={annee} value={annee}>Toute l’année {annee}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>Par date de session</SelectLabel>
+                          {sessions.map(date => (
+                            <SelectItem key={date} value={date}>{date.split("-").reverse().join("/")}</SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </>
+                    ) : (
+                      <SelectItem value="sessions-indisponibles" disabled>
+                        {optionsEnChargement ? "Chargement des sessions…" : optionsEnErreur ? "Sessions indisponibles" : "Aucune session enregistrée"}
+                      </SelectItem>
+                    )}
+                  </SelectContent>
+                </Select>
               )}
 
               {user?.role === "chef_division" && (options?.responsables.length ?? 0) > 0 && (
@@ -285,7 +308,7 @@ export default function ConventionsList() {
                 />
               )}
 
-              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode || dateSessionFiltre) && (
+              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode || sessionFiltre) && (
                 <Button 
                   variant="ghost" 
                   size="icon" 
@@ -304,7 +327,7 @@ export default function ConventionsList() {
                     setPartenaires([]);
                     setNatureProjet(undefined);
                     setCompetenceFilter(undefined);
-                    setDateSession("");
+                    setSelectionSession("all");
                     setPage(1);
                   }}
                   className="h-10 w-10 text-muted-foreground hover:text-destructive"

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, eq, isNotNull, sql } from "drizzle-orm";
+import { and, asc, between, count, desc, eq, isNotNull, sql } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { db, conventionsTable } from "@workspace/db";
 import {
@@ -29,8 +29,8 @@ conventionListRouter.get("/conventions", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Paramètres de recherche invalides." });
     return;
   }
-  if (query.data.dateSession && req.user!.role !== "chef_service") {
-    res.status(403).json({ error: "Le filtre par date de session est réservé aux chefs de service." });
+  if ((query.data.dateSession || query.data.anneeSession) && req.user!.role !== "chef_service") {
+    res.status(403).json({ error: "Le filtre par session est réservé aux chefs de service." });
     return;
   }
 
@@ -63,19 +63,21 @@ conventionListRouter.get("/conventions", async (req, res): Promise<void> => {
 });
 
 conventionFilterOptionsRouter.get("/conventions/options-filtres", async (req, res): Promise<void> => {
+  const user = req.user!;
   const reference = await loadReferenceData();
+  const where = buildVisibleConventionConditions(user, reference);
   async function valeursDistinctes(colonne: AnyPgColumn) {
     const lignes = await db
       .selectDistinct({ valeur: colonne })
       .from(conventionsTable)
-      .where(and(buildVisibleConventionConditions(req.user!, reference), isNotNull(colonne), sql`btrim(${colonne}) <> ''`))
+      .where(and(where, isNotNull(colonne), sql`btrim(${colonne}) <> ''`))
       .orderBy(asc(colonne));
     return lignes
       .map((ligne) => ligne.valeur as string | null)
       .filter((valeur): valeur is string => valeur !== null);
   }
 
-  const [rattachements, responsables, statuts, naturesProjet, naturesFonds, competences, decisions, lignesPartenaires] = await Promise.all([
+  const [rattachements, responsables, statuts, naturesProjet, naturesFonds, competences, decisions, lignesPartenaires, lignesSessions] = await Promise.all([
     valeursDistinctes(conventionsTable.rattachement),
     valeursDistinctes(conventionsTable.responsableProjet),
     valeursDistinctes(conventionsTable.statutConvention),
@@ -86,7 +88,12 @@ conventionFilterOptionsRouter.get("/conventions/options-filtres", async (req, re
     db
       .select({ valeurs: conventionsTable.partenaires })
       .from(conventionsTable)
-      .where(buildVisibleConventionConditions(req.user!, reference)),
+      .where(where),
+    user.role === "chef_service" ? db
+      .selectDistinct({ date: conventionsTable.session })
+      .from(conventionsTable)
+      .where(and(where, between(conventionsTable.session, "0001-01-01", "9999-12-31")))
+      .orderBy(desc(conventionsTable.session)) : undefined,
   ]);
   const partenaires = [...new Set(lignesPartenaires.flatMap((ligne) => ligne.valeurs ?? []).filter((nom) => nom.trim() !== ""))]
     .sort((a, b) => a.localeCompare(b, "fr"));
@@ -101,6 +108,7 @@ conventionFilterOptionsRouter.get("/conventions/options-filtres", async (req, re
       competences,
       decisions,
       partenaires,
+      sessions: lignesSessions?.map(ligne => ligne.date).filter((date): date is string => date !== null),
     }),
   );
 });

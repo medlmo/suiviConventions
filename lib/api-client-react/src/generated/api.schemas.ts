@@ -855,6 +855,11 @@ export interface ConventionExportFilters {
      * @pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
      */
   dateSession?: string;
+  /**
+     * Année civile de la session (AAAA), réservée aux chefs de service.
+     * @pattern ^(?!0000)[0-9]{4}$
+     */
+  anneeSession?: string;
   rattachement?: string;
   responsableProjet?: string;
   nature?: string;
@@ -957,6 +962,11 @@ export interface OptionsFiltres {
   competences: string[];
   decisions: string[];
   partenaires: string[];
+  /**
+     * Dates de session du périmètre du chef de service, de la plus récente à la plus ancienne.
+     * @items.pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  sessions?: string[];
 }
 
 export type ReferenceDataKind = typeof ReferenceDataKind[keyof typeof ReferenceDataKind];
@@ -1488,6 +1498,11 @@ periode?: ListConventionsPeriode;
  * @pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
  */
 dateSession?: string;
+/**
+ * Année civile de la session (AAAA), réservée aux chefs de service.
+ * @pattern ^(?!0000)[0-9]{4}$
+ */
+anneeSession?: string;
 rattachement?: string;
 responsableProjet?: string;
 /**
