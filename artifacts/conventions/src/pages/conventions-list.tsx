@@ -92,6 +92,9 @@ export default function ConventionsList() {
   const serviceFiltre = user?.role === "chef_division" ? service : undefined;
   const sessionYear = sessionFilter?.length === 4 ? sessionFilter : undefined;
   const sessionDate = sessionFilter?.length === 10 ? sessionFilter : undefined;
+  const listQuery = searchParams.toString();
+  const detailHref = (conventionId: number) =>
+    `/conventions/${conventionId}${listQuery ? `?${listQuery}` : ""}`;
   const emptyListMessage = sessionFilter
     ? "Aucune convention ne correspond à cette sélection."
     : isServiceManager || user?.role === "chef_division"
@@ -389,7 +392,7 @@ export default function ConventionsList() {
             data?.items.map((conv) => (
               <div key={conv.id} className="p-4 transition-colors">
                 <div className="min-w-0">
-                <Link href={`/conventions/${conv.id}`}>
+                <Link href={detailHref(conv.id)}>
                   <div className="active:bg-accent/40 transition-colors">
                     {CLOSED_CONVENTION_STATUSES.includes(conv.statutConvention ?? "") ? (
                       <span className="inline-flex rounded-full border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
@@ -518,7 +521,7 @@ export default function ConventionsList() {
                     <td className="px-4 py-4 align-top text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Button variant="secondary" size="sm" asChild className="font-medium">
-                          <Link href={`/conventions/${conv.id}`}>Ouvrir</Link>
+                          <Link href={detailHref(conv.id)}>Ouvrir</Link>
                         </Button>
                         <FicheTechniqueButton conventionId={conv.id} />
                       </div>

@@ -74,6 +74,7 @@ export default function ConventionDetail() {
 
 function ConventionDetailEditor({ id }: { id: number }) {
   const [, setLocation] = useLocation();
+  const navigateToList = () => setLocation(`/conventions${window.location.search}`);
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -323,7 +324,7 @@ function ConventionDetailEditor({ id }: { id: number }) {
         queryClient.invalidateQueries({ queryKey: getGetOptionsFiltresQueryKey() });
         queryClient.removeQueries({ queryKey: getGetConventionQueryKey(id) });
         setDeleteDialogOpen(false);
-        setLocation("/conventions");
+        navigateToList();
       } catch (error) {
         if ((error as ApiError).status === 409 || (error as ApiError).status === 404) {
           setWriteConflict(true);
@@ -361,7 +362,7 @@ function ConventionDetailEditor({ id }: { id: number }) {
 
     return (
       <div className="space-y-6">
-        <Button variant="ghost" onClick={() => setLocation("/conventions")} className="gap-2">
+        <Button variant="ghost" onClick={navigateToList} className="gap-2">
           <ArrowLeft className="w-4 h-4" />
           Retour à la liste
         </Button>
@@ -406,7 +407,7 @@ function ConventionDetailEditor({ id }: { id: number }) {
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-300">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => setLocation("/conventions")} className="rounded-full">
+        <Button variant="ghost" size="icon" onClick={navigateToList} className="rounded-full">
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <h1 className="text-2xl font-bold">Fiche Convention</h1>
