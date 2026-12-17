@@ -28,6 +28,8 @@ import {
 import { useAuth, errorMessage } from "@/hooks/use-auth";
 import { PartenaireMultiSelect } from "@/components/partenaire-multi-select";
 
+const CLOSED_CONVENTION_STATUSES = ["Arrivée à terme", "Résiliée"];
+
 export default function ConventionsList() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -313,7 +315,13 @@ export default function ConventionsList() {
                 <div className="min-w-0">
                 <Link href={`/conventions/${conv.id}`}>
                   <div className="active:bg-accent/40 transition-colors">
-                    <AlerteBadge alerte={conv.alerte} />
+                    {CLOSED_CONVENTION_STATUSES.includes(conv.statutConvention ?? "") ? (
+                      <span className="inline-flex rounded-full border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                        {conv.statutConvention}
+                      </span>
+                    ) : (
+                      <AlerteBadge alerte={conv.alerte} />
+                    )}
                     <div dir="auto" className="mt-2 font-semibold leading-relaxed line-clamp-3">
                       {conv.nomConvention}
                     </div>
@@ -392,7 +400,13 @@ export default function ConventionsList() {
                     style={{ animationDelay: `${i * 30}ms`, animationFillMode: 'both' }}
                   >
                     <td className="px-4 py-4 align-top">
-                      <AlerteBadge alerte={conv.alerte} />
+                      {CLOSED_CONVENTION_STATUSES.includes(conv.statutConvention ?? "") ? (
+                        <span className="inline-flex rounded-full border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
+                          {conv.statutConvention}
+                        </span>
+                      ) : (
+                        <AlerteBadge alerte={conv.alerte} />
+                      )}
                     </td>
                     <td className="px-4 py-4 align-top max-w-[400px]">
                       <div dir="auto" className="font-semibold text-foreground text-base leading-relaxed line-clamp-2 hover:line-clamp-none transition-all" title={conv.nomConvention}>
