@@ -2231,7 +2231,7 @@ return customFetch<Blob>(getExportConventionsExcelUrl(),
 
 export const getExportConventionsExcelMutationKey = () => ['exportConventionsExcel'] as const;
 
-export const getExportConventionsExcelMutationOptions = <TError = ErrorType<void>,
+export const getExportConventionsExcelMutationOptions = <TError = ErrorType<void | Erreur>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportConventionsExcel>>, TError,ExportConventionsExcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof exportConventionsExcel>>, TError,ExportConventionsExcelMutationVariables, TContext> => {
 
@@ -2260,13 +2260,13 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type ExportConventionsExcelMutationResult = NonNullable<Awaited<ReturnType<typeof exportConventionsExcel>>>
     export type ExportConventionsExcelMutationBody = BodyType<ConventionExportInput>
-    export type ExportConventionsExcelMutationError = ErrorType<void>
+    export type ExportConventionsExcelMutationError = ErrorType<void | Erreur>
     export type ExportConventionsExcelMutationVariables = {data: BodyType<ConventionExportInput>}
 
     /**
  * @summary Export Excel des résultats filtrés ou des conventions sélectionnées
  */
-export const useExportConventionsExcel = <TError = ErrorType<void>,
+export const useExportConventionsExcel = <TError = ErrorType<void | Erreur>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof exportConventionsExcel>>, TError,ExportConventionsExcelMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof exportConventionsExcel>>,
@@ -2325,7 +2325,7 @@ export const getListConventionsQueryKey = (params?: ListConventionsParams,) => {
     }
 
 
-export const getListConventionsQueryOptions = <TData = Awaited<ReturnType<typeof listConventions>>, TError = ErrorType<unknown>>(params?: ListConventionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConventions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListConventionsQueryOptions = <TData = Awaited<ReturnType<typeof listConventions>>, TError = ErrorType<Erreur>>(params?: ListConventionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConventions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2344,14 +2344,14 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type ListConventionsQueryResult = NonNullable<Awaited<ReturnType<typeof listConventions>>>
-export type ListConventionsQueryError = ErrorType<unknown>
+export type ListConventionsQueryError = ErrorType<Erreur>
 
 
 /**
  * @summary Liste paginée et filtrée des conventions
  */
 
-export function useListConventions<TData = Awaited<ReturnType<typeof listConventions>>, TError = ErrorType<unknown>>(
+export function useListConventions<TData = Awaited<ReturnType<typeof listConventions>>, TError = ErrorType<Erreur>>(
  params?: ListConventionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConventions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {

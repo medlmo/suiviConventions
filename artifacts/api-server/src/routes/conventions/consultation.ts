@@ -6,14 +6,13 @@ import {
   GetConventionParams,
   GetConventionResponse,
   GetOptionsFiltresResponse,
-  ListConventionsQueryParams,
   ListConventionsResponse,
 } from "@workspace/api-zod";
 import { buildVisibleConventionConditions } from "../../lib/convention-access";
 import { conventionColumns, toApiConvention } from "../../lib/conventions-mapper";
 import { loadReferenceData } from "../../lib/reference-data";
 import { assertValidApiResponse } from "./commun";
-import { buildConventionFilters, buildConventionSort } from "./requetes";
+import { buildConventionFilters, buildConventionSort, filtresConventionsQuery } from "./requetes";
 
 // Routers distincts pour conserver l'ordre des URL fixes avant /:id.
 export const conventionListRouter: IRouter = Router();
@@ -22,12 +21,16 @@ export const conventionDetailRouter: IRouter = Router();
 
 conventionListRouter.get("/conventions", async (req, res): Promise<void> => {
   const partenaires = req.query.partenaires;
-  const query = ListConventionsQueryParams.safeParse({
+  const query = filtresConventionsQuery.safeParse({
     ...req.query,
     partenaires: partenaires === undefined ? undefined : Array.isArray(partenaires) ? partenaires : [partenaires],
   });
   if (!query.success) {
     res.status(400).json({ error: "Paramètres de recherche invalides." });
+    return;
+  }
+  if (query.data.dateSession && req.user!.role !== "chef_service") {
+    res.status(403).json({ error: "Le filtre par date de session est réservé aux chefs de service." });
     return;
   }
 

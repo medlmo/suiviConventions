@@ -850,6 +850,11 @@ export interface ConventionExportFilters {
   statutConvention?: string;
   etape?: ConventionExportFiltersEtape;
   periode?: ConventionExportFiltersPeriode;
+  /**
+     * Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.
+     * @pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+     */
+  dateSession?: string;
   rattachement?: string;
   responsableProjet?: string;
   nature?: string;
@@ -1478,6 +1483,11 @@ etape?: ListConventionsEtape;
  * Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
  */
 periode?: ListConventionsPeriode;
+/**
+ * Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.
+ * @pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+dateSession?: string;
 rattachement?: string;
 responsableProjet?: string;
 /**

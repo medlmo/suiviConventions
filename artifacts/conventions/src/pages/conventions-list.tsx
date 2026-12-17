@@ -32,6 +32,7 @@ const CLOSED_CONVENTION_STATUSES = ["Arrivée à terme", "Résiliée"];
 
 export default function ConventionsList() {
   const { user } = useAuth();
+  const estChefService = user?.role === "chef_service";
   const [searchParams, setSearchParams] = useSearchParams();
   const alerteParam = searchParams.get("alerte");
   const alerte = Object.values(NiveauAlerte).find((niveau) => niveau === alerteParam);
@@ -66,6 +67,7 @@ export default function ConventionsList() {
   const [partenaires, setPartenaires] = useState<string[]>([]);
   const [natureProjet, setNatureProjet] = useState<string | undefined>();
   const [competenceFilter, setCompetenceFilter] = useState<string | undefined>();
+  const [dateSession, setDateSession] = useState("");
   const [tri, setTri] = useState<ListConventionsTri>("urgence");
   // Urgence ascendante = les échéances dépassées en tête (rang 0), « Échéance non renseignée » en fin.
   const [ordre, setOrdre] = useState<ListConventionsOrdre>("asc");
@@ -74,6 +76,12 @@ export default function ConventionsList() {
       ? undefined
       : rattachement;
   const serviceFiltre = user?.role === "chef_division" ? service : undefined;
+  const dateSessionFiltre = estChefService && dateSession ? dateSession : undefined;
+  const messageListeVide = dateSessionFiltre
+    ? "Aucune convention trouvée pour cette date de session."
+    : estChefService || user?.role === "chef_division"
+      ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration."
+      : "Aucune convention trouvée avec ces filtres.";
 
   const { data, isLoading, isError, error, refetch } = useListConventions({
     page,
@@ -86,6 +94,7 @@ export default function ConventionsList() {
     statutConvention: statutConvention === "all" ? undefined : statutConvention,
     etape,
     periode,
+    dateSession: dateSessionFiltre,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
@@ -122,11 +131,12 @@ export default function ConventionsList() {
     statutConvention: statutConvention && statutConvention !== "all" ? statutConvention : undefined,
     etape,
     periode,
+    dateSession: dateSessionFiltre,
     nature: natureProjet,
     competence: competenceFilter,
     tri,
     ordre,
-  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, natureProjet, competenceFilter, tri, ordre]);
+  }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, dateSessionFiltre, natureProjet, competenceFilter, tri, ordre]);
 
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
@@ -196,6 +206,23 @@ export default function ConventionsList() {
                 </SelectContent>
               </Select>
 
+              {estChefService && (
+                <label className="flex min-w-0 items-center gap-2 text-sm">
+                  <span className="shrink-0">Date de session</span>
+                  <Input
+                    type="date"
+                    min="0001-01-01"
+                    max="9999-12-31"
+                    value={dateSession}
+                    onChange={event => {
+                      setDateSession(event.currentTarget.value);
+                      setPage(1);
+                    }}
+                    className="h-10"
+                  />
+                </label>
+              )}
+
               {user?.role === "chef_division" && (options?.responsables.length ?? 0) > 0 && (
                 <Select value={service || "all"} onValueChange={(v) => { setService(v === "all" ? undefined : v); setPage(1); }}>
                   <SelectTrigger className="w-[200px] h-10 [&>span]:truncate" data-testid="select-filter-service">
@@ -258,7 +285,7 @@ export default function ConventionsList() {
                 />
               )}
 
-              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode) && (
+              {(q || alerte || rattachementFiltre || serviceFiltre || partenaires.length > 0 || statutConvention || natureProjet || competenceFilter || etape || periode || dateSessionFiltre) && (
                 <Button 
                   variant="ghost" 
                   size="icon" 
@@ -277,6 +304,7 @@ export default function ConventionsList() {
                     setPartenaires([]);
                     setNatureProjet(undefined);
                     setCompetenceFilter(undefined);
+                    setDateSession("");
                     setPage(1);
                   }}
                   className="h-10 w-10 text-muted-foreground hover:text-destructive"
@@ -307,7 +335,7 @@ export default function ConventionsList() {
           ) : data?.items.length === 0 ? (
             <div className="px-4 py-12 text-center text-muted-foreground">
               <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-              {user?.role === "chef_division" || user?.role === "chef_service" ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration." : "Aucune convention trouvée avec ces filtres."}
+              {messageListeVide}
             </div>
           ) : (
             data?.items.map((conv) => (
@@ -389,7 +417,7 @@ export default function ConventionsList() {
                 <tr>
                   <td colSpan={6} className="px-4 py-12 text-center text-muted-foreground">
                     <AlertCircle className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    {user?.role === "chef_division" || user?.role === "chef_service" ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration." : "Aucune convention trouvée avec ces filtres."}
+                    {messageListeVide}
                   </td>
                 </tr>
               ) : (

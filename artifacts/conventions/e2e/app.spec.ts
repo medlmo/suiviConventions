@@ -47,6 +47,7 @@ async function postAsCurrentUser(
 async function createPermissionFixtures(
   page: import("@playwright/test").Page,
   role: "chef_service" | "directeur",
+  session = new Date().toISOString().slice(0, 10),
 ) {
   await page.goto("/");
   await signIn(page);
@@ -54,7 +55,6 @@ async function createPermissionFixtures(
   const suffix = `${Date.now()}-${role}`;
   const ownTitle = `E2E périmètre autorisé ${suffix}`;
   const outsideTitle = `E2E autre périmètre ${suffix}`;
-  const session = new Date().toISOString().slice(0, 10);
   const dgsScope = "Direction Générale des Services";
   const direction = "Direction des Affaires Financières, Territoriales et des Ressources";
   const division = "Division des Ressources Humaines et des Moyens Généraux";
@@ -321,7 +321,8 @@ test("le tableau de bord et la liste restent consultables sur mobile", async ({ 
 });
 
 test("un chef de service reste limité à son périmètre dans la liste, les fiches et l’export", async ({ page }) => {
-  const fixtures = await createPermissionFixtures(page, "chef_service");
+  const dateSession = "2026-02-03";
+  const fixtures = await createPermissionFixtures(page, "chef_service", dateSession);
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
   await page.goto("/");
@@ -342,10 +343,38 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
   });
   expect(deniedCreation.status()).toBe(403);
 
+  const autreSession = `E2E autre session ${fixtures.username}`;
+  const autreConvention = await postAsCurrentUser(page, "/conventions", {
+    nomConvention: autreSession,
+    objetConventionFr: "Convention fictive du même service à une autre session",
+    rattachement: "Direction Générale des Services",
+    responsableProjet: "Service Coopération",
+    session: "2026-02-04",
+  });
+  expect(autreConvention.status(), await autreConvention.text()).toBe(201);
+
   await page.goto("/conventions");
+  await expect(page.getByTitle(autreSession)).toBeVisible();
+  const filtreSession = page.getByLabel("Date de session", { exact: true });
+  await filtreSession.fill(dateSession);
+  await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
+  await expect(page.getByTitle(autreSession)).toHaveCount(0);
+  await expect(page.getByTitle(fixtures.outsideTitle)).toHaveCount(0);
+
   const titles = await exportTitles(page);
   expect(titles).toContain(fixtures.ownTitle);
   expect(titles).not.toContain(fixtures.outsideTitle);
+  expect(titles).not.toContain(autreSession);
+
+  await filtreSession.fill("2026-02-05");
+  await expect(page.getByRole("table").getByText("Aucune convention trouvée pour cette date de session.")).toBeVisible();
+
+  await page.getByTitle("Effacer les filtres", { exact: true }).click();
+  await expect(filtreSession).toHaveValue("");
+  await expect(page.getByTitle(autreSession)).toBeVisible();
+
+  const dateInvalide = await page.request.get(new URL("/api/conventions?dateSession=2026-02-30", origin).toString());
+  expect(dateInvalide.status()).toBe(400);
 });
 
 test("un directeur peut lire et exporter tout le portefeuille sans pouvoir créer", async ({ page }) => {
@@ -358,7 +387,16 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
 
   await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
   await expect(page.getByTitle(fixtures.outsideTitle)).toBeVisible();
+  await expect(page.getByLabel("Date de session", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Nouvelle Convention", exact: true })).toHaveCount(0);
+
+  const listeFiltree = await page.request.get(new URL("/api/conventions?dateSession=2026-02-03", origin).toString());
+  expect(listeFiltree.status()).toBe(403);
+  const exportFiltre = await postAsCurrentUser(page, "/conventions/export", {
+    columns: ["nomConvention"],
+    filters: { dateSession: "2026-02-03" },
+  });
+  expect(exportFiltre.status()).toBe(403);
 
   const deniedCreation = await postAsCurrentUser(page, "/conventions", {
     nomConvention: `E2E création directeur refusée ${Date.now()}`,

@@ -9,7 +9,6 @@ import { db, conventionsTable, type SuiviFinancier } from "@workspace/db";
 import {
   ExportConventionsExcelBody,
   GetConventionExportColumnsResponse,
-  ListConventionsQueryParams,
 } from "@workspace/api-zod";
 import { buildVisibleConventionConditions } from "../../lib/convention-access";
 import { conventionColumns, toApiConvention } from "../../lib/conventions-mapper";
@@ -18,7 +17,7 @@ import {
 } from "../../lib/conventions-excel";
 import { recordRequestFailure } from "../../lib/http-logging";
 import { loadReferenceData } from "../../lib/reference-data";
-import { buildConventionFilters, buildConventionSort } from "./requetes";
+import { buildConventionFilters, buildConventionSort, filtresConventionsQuery } from "./requetes";
 import { assertValidApiResponse } from "./commun";
 
 const router: IRouter = Router();
@@ -54,12 +53,16 @@ async function exportConventions(req: Request, res: Response): Promise<void> {
     return;
   }
   const partenaires = req.query.partenaires;
-  const query = ListConventionsQueryParams.safeParse(options ? options.filters : {
+  const query = filtresConventionsQuery.safeParse(options ? options.filters : {
     ...req.query,
     partenaires: partenaires === undefined ? undefined : Array.isArray(partenaires) ? partenaires : [partenaires],
   });
   if (!query.success) {
     res.status(400).json({ error: "Paramètres de recherche invalides." });
+    return;
+  }
+  if (query.data.dateSession && req.user!.role !== "chef_service") {
+    res.status(403).json({ error: "Le filtre par date de session est réservé aux chefs de service." });
     return;
   }
   if (exportEnCours) {
