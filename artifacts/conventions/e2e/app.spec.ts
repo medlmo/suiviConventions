@@ -322,6 +322,7 @@ test("le tableau de bord et la liste restent consultables sur mobile", async ({ 
 });
 
 test("un chef de service reste limité à son périmètre dans la liste, les fiches et l’export", async ({ page }) => {
+  test.setTimeout(90_000);
   const fixtures = await createPermissionFixtures(page, "chef_service", "2024-01-01", "2024-06-15");
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
@@ -369,14 +370,28 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
   await expect(page.getByTitle(fixtures.outsideTitle)).toHaveCount(0);
   await expect(page).toHaveURL(/anneeSession=2024/);
 
+  const recherche = page.getByPlaceholder(/^Rechercher/);
+  await recherche.fill(fixtures.ownTitle);
+  await expect(page.getByTitle(derniereSession)).toHaveCount(0);
   const ownRow = page.getByRole("row").filter({ has: page.getByTitle(fixtures.ownTitle) });
   await ownRow.getByRole("link", { name: "Ouvrir" }).click();
   await expect(page).toHaveURL(new RegExp(`/conventions/${fixtures.ownId}\\?anneeSession=2024$`));
   await page.goBack();
+  await expect(recherche).toHaveValue(fixtures.ownTitle);
   await expect(filtreSession).toHaveText("Toute l’année 2024");
+  await ownRow.getByRole("link", { name: "Ouvrir" }).click();
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  await expect(recherche).toHaveValue(fixtures.ownTitle);
+  await expect(filtreSession).toHaveText("Toute l’année 2024");
+  await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
+  await expect(page.getByTitle(derniereSession)).toHaveCount(0);
+  await recherche.clear();
+  await expect(page.getByTitle(derniereSession)).toBeVisible();
   await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
 
   await page.reload();
+  await expect(recherche).toHaveValue("");
+  await expect(page.getByTitle(derniereSession)).toBeVisible();
   await expect(filtreSession).toHaveText("Toute l’année 2024");
   await expect(page.getByTitle(anneeSuivante)).toHaveCount(0);
 
@@ -408,6 +423,11 @@ test("un chef de service reste limité à son périmètre dans la liste, les fic
   await page.setViewportSize({ width: 390, height: 844 });
   await filtreSession.click();
   await page.getByRole("option", { name: "Toute l’année 2024" }).click();
+  await expect(filtreSession).toHaveText("Toute l’année 2024");
+  await recherche.fill(fixtures.ownTitle);
+  await page.getByRole("link").filter({ hasText: fixtures.ownTitle }).click();
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  await expect(recherche).toHaveValue(fixtures.ownTitle);
   await expect(filtreSession).toHaveText("Toute l’année 2024");
 });
 
@@ -454,4 +474,52 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
   const titles = await exportTitles(page);
   expect(titles).toContain(fixtures.ownTitle);
   expect(titles).toContain(fixtures.outsideTitle);
+});
+
+test("les tris avec égalités paginent sans doublon et la fiche restitue la page et le tri", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await signIn(page);
+  const prefix = `PortefeuilleE2E${Date.now()}`;
+  const ids: number[] = [];
+  for (let index = 0; index < 80; index++) {
+    const created = await postAsCurrentUser(page, "/conventions", {
+      nomConvention: `${prefix} ${String(index).padStart(2, "0")}`,
+      objetConventionFr: "Test de pagination",
+      rattachement: "Direction Générale des Services",
+      responsableProjet: "Service Coopération",
+      session: "2024-06-01",
+      prochaineEcheance: `2026-05-0${index % 3 + 1}`,
+      statutConvention: ["En cours", "Résiliée", "Arrivée à terme"][index % 3],
+    });
+    expect(created.status()).toBe(201);
+    ids.push((await created.json()).id);
+  }
+  for (const tri of ["urgence", "prochaineEcheance", "statutConvention", "responsableProjet"]) {
+    const seen: number[] = [];
+    for (let p = 1; p <= 4; p++) {
+      const params = { q: prefix, tri, pageSize: 25, page: p };
+      const response = await page.request.get("/api/conventions", { params });
+      expect(response.status()).toBe(200);
+      const result = await response.json();
+      expect(result.total).toBe(ids.length);
+      seen.push(...result.items.map((row: { id: number }) => row.id));
+    }
+    expect(seen.toSorted((a, b) => a - b), tri).toEqual(ids);
+  }
+
+  await page.goto("/conventions");
+  const search = page.getByPlaceholder(/^Rechercher/);
+  await search.fill(prefix);
+  await expect(page.getByText("Affichage 1 à 25 sur 80")).toBeVisible();
+  await page.getByRole("columnheader", { name: "Convention", exact: true }).click();
+  await expect(page.getByRole("table").getByRole("row").nth(1)).toContainText(`${prefix} 00`);
+  await page.getByRole("button", { name: "Suivant" }).click();
+  const secondPage = page.getByRole("table").getByRole("row").nth(1);
+  await expect(secondPage).toContainText(`${prefix} 25`);
+  await secondPage.getByRole("link", { name: "Ouvrir" }).click();
+  await page.getByRole("button", { name: "Retour à la liste" }).click();
+  await expect(search).toHaveValue(prefix);
+  await expect(page.getByText("Affichage 26 à 50 sur 80")).toBeVisible();
+  await expect(secondPage).toContainText(`${prefix} 25`);
 });

@@ -7,9 +7,9 @@ const money = (value: number) => `${new Intl.NumberFormat("fr-FR", {
   maximumFractionDigits: 2,
 }).format(value)} MAD`;
 const fixtures = [
-  { statutConvention: "En cours d'exécution", montantGlobal: 1200000.50, contributionRegion: 320000.25 },
-  { statutConvention: "En cours de visa", montantGlobal: 640000, contributionRegion: 100000 },
-  { statutConvention: "En cours de signature", montantGlobal: 210000, contributionRegion: 45000 },
+  { statutConvention: "En cours d'exécution", enveloppeBudgetaire: 1200000.50, contributionRegion: 320000.25 },
+  { statutConvention: "En cours de visa", enveloppeBudgetaire: 640000, contributionRegion: 100000 },
+  { statutConvention: "En cours de signature", enveloppeBudgetaire: 210000, contributionRegion: 45000 },
 ];
 
 test("le filtre global synchronise les trois statuts et leur synthèse à toutes les résolutions", async ({ page }, testInfo) => {
@@ -20,6 +20,10 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
   await expect(page.getByRole("heading", { name: "Synthèse des conventions", exact: true })).toBeVisible();
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toBeVisible();
+
+  const beforeResponse = await page.request.get("/api/conventions/resume");
+  expect(beforeResponse.status()).toBe(200);
+  const before = await beforeResponse.json();
 
   // The runner provides an isolated, disposable database: no business rows are touched.
   for (const [index, fixture] of fixtures.entries()) {
@@ -36,11 +40,26 @@ test("le filtre global synchronise les trois statuts et leur synthèse à toutes
       },
     });
     expect(response.status(), await response.text()).toBe(201);
+    expect(await response.json()).toMatchObject({
+      enveloppeBudgetaire: fixture.enveloppeBudgetaire,
+      contributionRegion: fixture.contributionRegion,
+    });
   }
 
   const baselineResumeResponse = await page.request.get("/api/conventions/resume");
   expect(baselineResumeResponse.status()).toBe(200);
   const baselineResume = await baselineResumeResponse.json();
+  // Référence indépendante des agrégats renvoyés par le serveur, même sur une base déjà alimentée.
+  expect(baselineResume.montantGlobal - before.montantGlobal).toBeCloseTo(2_050_000.50, 2);
+  expect(baselineResume.contributionRegionTotale - before.contributionRegionTotale).toBeCloseTo(465_000.25, 2);
+  for (const [index, stage] of stages.entries()) {
+    const initial = before.parEtape[stage].parPeriode.de2021A2026;
+    const current = baselineResume.parEtape[stage].parPeriode.de2021A2026;
+    const fixture = fixtures[index]!;
+    expect(current.total).toBe(initial.total + 1);
+    expect(current.montantGlobal - initial.montantGlobal).toBeCloseTo(fixture.enveloppeBudgetaire, 2);
+    expect(current.contributionRegionTotale - initial.contributionRegionTotale).toBeCloseTo(fixture.contributionRegion, 2);
+  }
   const baselineAgendaResponse = await page.request.get("/api/conventions/agenda?mois=6");
   expect(baselineAgendaResponse.status()).toBe(200);
   const closedTitles: string[] = [];

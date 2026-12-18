@@ -74,7 +74,9 @@ export default function ConventionDetail() {
 
 function ConventionDetailEditor({ id }: { id: number }) {
   const [, setLocation] = useLocation();
-  const navigateToList = () => setLocation(`/conventions${window.location.search}`);
+  const navigateToList = () => setLocation(`/conventions${window.location.search}`, {
+    state: { conventionList: window.history.state?.conventionList },
+  });
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [isDeleting, setIsDeleting] = useState(false);
@@ -407,7 +409,7 @@ function ConventionDetailEditor({ id }: { id: number }) {
   return (
     <div className="space-y-6 pb-20 animate-in fade-in duration-300">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={navigateToList} className="rounded-full">
+        <Button variant="ghost" size="icon" aria-label="Retour à la liste" onClick={navigateToList} className="rounded-full">
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <h1 className="text-2xl font-bold">Fiche Convention</h1>

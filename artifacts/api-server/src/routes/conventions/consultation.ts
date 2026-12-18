@@ -43,7 +43,8 @@ conventionListRouter.get("/conventions", async (req, res): Promise<void> => {
       .select(conventionColumns)
       .from(conventionsTable)
       .where(where)
-      .orderBy(...buildConventionSort(tri, ordre))
+      // Même départage que l’export pour les ex æquo entre deux pages.
+      .orderBy(...buildConventionSort(tri, ordre), asc(conventionsTable.id))
       .limit(pageSize)
       .offset((page - 1) * pageSize),
     db.select({ valeur: count() }).from(conventionsTable).where(where),

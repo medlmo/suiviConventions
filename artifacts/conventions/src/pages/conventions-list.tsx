@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { z } from "zod";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "wouter";
 import { 
   useListConventions,
@@ -43,10 +44,82 @@ function readSessionFilter(searchParams: URLSearchParams): string | undefined {
   return sessionYear && /^(?!0000)\d{4}$/.test(sessionYear) ? sessionYear : undefined;
 }
 
+// Les critères libres ne doivent pas figurer dans l’URL ni dans un stockage partagé.
+const listViewSchema = z.object({
+  page: z.number().int().positive(),
+  q: z.string(),
+  rattachement: z.string().optional(),
+  service: z.string().optional(),
+  partenaires: z.array(z.string()),
+  natureProjet: z.string().optional(),
+  competenceFilter: z.string().optional(),
+  tri: z.enum(ListConventionsTri),
+  ordre: z.enum(ListConventionsOrdre),
+});
+
+type ListView = z.infer<typeof listViewSchema>;
+const initialView: ListView = { page: 1, q: "", partenaires: [], tri: "urgence", ordre: "asc" };
+
+function restoreView(owner: string): ListView {
+  const entry = window.history.state?.conventionList;
+  if (entry?.owner !== owner) return initialView;
+  const parsed = listViewSchema.safeParse(entry.view);
+  return parsed.success ? parsed.data : initialView;
+}
+
+function useListNavigation(owner: string) {
+  const [params, navigate] = useSearchParams();
+  const [view, setView] = useState(() => restoreView(owner));
+  useEffect(() => {
+    // Un retour entre deux jeux de filtres peut laisser le composant monté.
+    const restore = () => setView(restoreView(owner));
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [owner]);
+
+  const state = useMemo(() => ({ conventionList: { owner, view } }), [owner, view]);
+  const remember = useCallback(() => {
+    window.history.replaceState({ ...window.history.state, ...state }, "");
+  }, [state]);
+  useLayoutEffect(() => {
+    // Effacer une recherche doit aussi la retirer de l’entrée courante avant un rechargement.
+    if (!view.q) {
+      remember();
+      return;
+    }
+    // Ne pas réécrire l’historique à chaque frappe. Le clic sur une fiche force la sauvegarde.
+    const timer = window.setTimeout(remember, 250);
+    window.addEventListener("pagehide", remember);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", remember);
+    };
+  }, [remember, view.q]);
+  const setSearchParams = useCallback((update: (prev: URLSearchParams) => URLSearchParams, reset = false) => {
+    remember();
+    const next = reset
+      ? { ...initialView, tri: view.tri, ordre: view.ordre }
+      : { ...view, page: 1 };
+    setView(next);
+    navigate(update, { state: { conventionList: { owner, view: next } } });
+  }, [navigate, owner, remember, view]);
+  const filter = (patch: Partial<ListView>) => setView(prev => ({ ...prev, ...patch, page: 1 }));
+  const setPage = useCallback((page: number) => setView(prev => ({ ...prev, page })), []);
+
+  return { params, setSearchParams, view, filter, setPage, linkProps: { state, onClick: remember } };
+}
+
 export default function ConventionsList() {
   const { user } = useAuth();
+  const owner = JSON.stringify([user?.id, user?.role, user?.direction, user?.division, user?.service]);
+  return <ConventionListView key={owner} owner={owner} />;
+}
+
+function ConventionListView({ owner }: { owner: string }) {
+  const { user } = useAuth();
   const isServiceManager = user?.role === "chef_service";
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { params: searchParams, setSearchParams, view, filter, setPage, linkProps } = useListNavigation(owner);
+  const { page, q, rattachement, service, partenaires, natureProjet, competenceFilter, tri, ordre } = view;
   const sessionFilter = isServiceManager ? readSessionFilter(searchParams) : undefined;
   const sessionSelection = sessionFilter ?? "all";
   const alerteParam = searchParams.get("alerte");
@@ -56,9 +129,6 @@ export default function ConventionsList() {
   const etape = Object.values(ListConventionsEtape).find(value => value === searchParams.get("etape"));
   const periode = Object.values(ListConventionsPeriode).find(value => value === searchParams.get("periode"));
   const etapeLabel = etape === "ensemble" ? "Ensemble des trois statuts" : etape === "visees" ? "Visées" : etape === "enCoursDeVisa" ? "En cours de visa" : "En cours de signature";
-  const [page, setPage] = useState(1);
-  const [q, setQ] = useState("");
-  useEffect(() => { setPage(1); }, [alerte, statutConvention, etape, periode]);
   useEffect(() => {
     if (!statutRetireFiltre) return;
     setSearchParams((previous) => {
@@ -75,16 +145,7 @@ export default function ConventionsList() {
       next.delete("etape");
       return next;
     });
-    setPage(1);
   };
-  const [rattachement, setRattachement] = useState<string | undefined>();
-  const [service, setService] = useState<string | undefined>();
-  const [partenaires, setPartenaires] = useState<string[]>([]);
-  const [natureProjet, setNatureProjet] = useState<string | undefined>();
-  const [competenceFilter, setCompetenceFilter] = useState<string | undefined>();
-  const [tri, setTri] = useState<ListConventionsTri>("urgence");
-  // Urgence ascendante = les échéances dépassées en tête (rang 0), « Échéance non renseignée » en fin.
-  const [ordre, setOrdre] = useState<ListConventionsOrdre>("asc");
   const rattachementFiltre =
     user?.role === "chef_service" || user?.role === "chef_division"
       ? undefined
@@ -100,48 +161,6 @@ export default function ConventionsList() {
     : isServiceManager || user?.role === "chef_division"
       ? "Aucune convention attribuée à votre périmètre. Les anciennes conventions sans rattachement restent accessibles à l'administration."
       : "Aucune convention trouvée avec ces filtres.";
-
-  const { data, isLoading, isError, error, refetch } = useListConventions({
-    page,
-    pageSize: 25,
-    q: q || undefined,
-    alerte,
-    rattachement: rattachementFiltre === "all" ? undefined : rattachementFiltre,
-    responsableProjet: serviceFiltre === "all" ? undefined : serviceFiltre,
-    partenaires: partenaires.length ? partenaires : undefined,
-    statutConvention: statutConvention === "all" ? undefined : statutConvention,
-    etape,
-    periode,
-    anneeSession: sessionYear,
-    dateSession: sessionDate,
-    nature: natureProjet,
-    competence: competenceFilter,
-    tri,
-    ordre,
-  });
-
-  const { data: options, isPending: optionsEnChargement, isError: optionsEnErreur } = useGetOptionsFiltres();
-  const sessions = options?.sessions ?? [];
-  const anneesSession = [...new Set(sessions.map(date => date.slice(0, 4)))];
-  const statutsDisponibles = [...new Set([
-    ...STATUT_CONVENTION_INITIAL_OPTIONS,
-    ...(options?.statuts ?? []),
-  ])].filter((statut) => statut !== STATUT_CONVENTION_RETIREE);
-  const availableCompetences = [...new Set([
-    "Propre",
-    "Partagée",
-    "Transférée",
-    ...(options?.competences ?? []),
-  ])];
-
-  const handleSort = (field: ListConventionsTri) => {
-    if (tri === field) {
-      setOrdre(ordre === "asc" ? "desc" : "asc");
-    } else {
-      setTri(field);
-      setOrdre("asc");
-    }
-  };
 
   const exportFilters = useMemo<ConventionExportFilters>(() => ({
     q: q || undefined,
@@ -159,6 +178,33 @@ export default function ConventionsList() {
     tri,
     ordre,
   }), [q, alerte, rattachementFiltre, serviceFiltre, partenaires, statutConvention, etape, periode, sessionYear, sessionDate, natureProjet, competenceFilter, tri, ordre]);
+
+  const { data, isLoading, isError, error, refetch } = useListConventions({
+    ...exportFilters, page, pageSize: 25,
+  });
+
+  // Après suppression du dernier élément de la page ou changement de périmètre.
+  useEffect(() => {
+    if (data && data.page === page && page > Math.max(1, data.totalPages)) setPage(Math.max(1, data.totalPages));
+  }, [data, page, setPage]);
+
+  const { data: options, isPending: optionsEnChargement, isError: optionsEnErreur } = useGetOptionsFiltres();
+  const sessions = options?.sessions ?? [];
+  const anneesSession = [...new Set(sessions.map(date => date.slice(0, 4)))];
+  const statutsDisponibles = [...new Set([
+    ...STATUT_CONVENTION_INITIAL_OPTIONS,
+    ...(options?.statuts ?? []),
+  ])].filter((statut) => statut !== STATUT_CONVENTION_RETIREE);
+  const availableCompetences = [...new Set([
+    "Propre",
+    "Partagée",
+    "Transférée",
+    ...(options?.competences ?? []),
+  ])];
+
+  const handleSort = (field: ListConventionsTri) => {
+    filter({ tri: field, ordre: tri === field && ordre === "asc" ? "desc" : "asc" });
+  };
 
   const SortIcon = ({ field }: { field: ListConventionsTri }) => {
     if (tri !== field) return <div className="w-4 h-4" />;
@@ -205,7 +251,7 @@ export default function ConventionsList() {
               <Input 
                 placeholder="Rechercher (intitulé en arabe ou en français, responsable, etc.)..."
                 value={q}
-                onChange={(e) => { setQ(e.target.value); setPage(1); }}
+                onChange={(e) => filter({ q: e.target.value })}
                 className="pl-9 h-10 w-full bg-accent/20"
                 dir="auto"
               />
@@ -214,7 +260,7 @@ export default function ConventionsList() {
             <div className="grid grid-cols-1 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-3 [&_button[role=combobox]]:w-full lg:[&_button[role=combobox]]:w-auto">
               {/* Les statuts de pré-visa restent filtrables même avant la première
                   convention enregistrée avec ces valeurs. */}
-              <Select value={statutConvention || "all"} onValueChange={(v) => { setStatutConvention(v); setPage(1); }}>
+              <Select value={statutConvention || "all"} onValueChange={(v) => setStatutConvention(v)}>
                 <SelectTrigger className="w-[160px] h-10">
                   <SelectValue placeholder="Statut" />
                 </SelectTrigger>
@@ -239,7 +285,6 @@ export default function ConventionsList() {
                     }
                     return next;
                   });
-                  setPage(1);
                 }}>
                   <SelectTrigger className="h-10 min-w-[185px] gap-2 [&>span]:mr-auto" aria-label="Session">
                     <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -274,7 +319,7 @@ export default function ConventionsList() {
               )}
 
               {user?.role === "chef_division" && (options?.responsables.length ?? 0) > 0 && (
-                <Select value={service || "all"} onValueChange={(v) => { setService(v === "all" ? undefined : v); setPage(1); }}>
+                <Select value={service || "all"} onValueChange={(v) => filter({ service: v === "all" ? undefined : v })}>
                   <SelectTrigger className="w-[200px] h-10 [&>span]:truncate" data-testid="select-filter-service">
                     <SelectValue placeholder="Service" />
                   </SelectTrigger>
@@ -288,7 +333,7 @@ export default function ConventionsList() {
               )}
 
               {(options?.naturesProjet.length ?? 0) > 0 && (
-                <Select value={natureProjet || "all"} onValueChange={(v) => { setNatureProjet(v === "all" ? undefined : v); setPage(1); }}>
+                <Select value={natureProjet || "all"} onValueChange={(v) => filter({ natureProjet: v === "all" ? undefined : v })}>
                   <SelectTrigger className="w-[200px] h-10 [&>span]:truncate" data-testid="select-filter-nature-projet">
                     <SelectValue placeholder="Objet" />
                   </SelectTrigger>
@@ -301,7 +346,7 @@ export default function ConventionsList() {
                 </Select>
               )}
 
-              <Select value={competenceFilter || "all"} onValueChange={(v) => { setCompetenceFilter(v === "all" ? undefined : v); setPage(1); }}>
+              <Select value={competenceFilter || "all"} onValueChange={(v) => filter({ competenceFilter: v === "all" ? undefined : v })}>
                 <SelectTrigger className="w-[200px] h-10 [&>span]:truncate" data-testid="select-filter-competence">
                   <SelectValue placeholder="Compétence" />
                 </SelectTrigger>
@@ -314,7 +359,7 @@ export default function ConventionsList() {
               </Select>
 
               {user?.role !== "chef_service" && user?.role !== "chef_division" && (options?.rattachements.length ?? 0) > 0 && (
-              <Select value={rattachement || "all"} onValueChange={(v) => { setRattachement(v); setPage(1); }}>
+              <Select value={rattachement || "all"} onValueChange={(v) => filter({ rattachement: v === "all" ? undefined : v })}>
                 <SelectTrigger className="w-[200px] h-10 [&>span]:truncate">
                   <SelectValue placeholder="Rattachement" />
                 </SelectTrigger>
@@ -331,7 +376,7 @@ export default function ConventionsList() {
                 <PartenaireMultiSelect
                   options={options?.partenaires ?? []}
                   selected={partenaires}
-                  onChange={(next) => { setPartenaires(next); setPage(1); }}
+                  onChange={(next) => filter({ partenaires: next })}
                 />
               )}
 
@@ -349,14 +394,7 @@ export default function ConventionsList() {
                       next.delete("dateSession");
                       next.delete("anneeSession");
                       return next;
-                    });
-                    setQ("");
-                    setRattachement(undefined);
-                    setService(undefined);
-                    setPartenaires([]);
-                    setNatureProjet(undefined);
-                    setCompetenceFilter(undefined);
-                    setPage(1);
+                    }, true);
                   }}
                   className="h-10 w-10 text-muted-foreground hover:text-destructive"
                   title="Effacer les filtres"
@@ -392,7 +430,7 @@ export default function ConventionsList() {
             data?.items.map((conv) => (
               <div key={conv.id} className="p-4 transition-colors">
                 <div className="min-w-0">
-                <Link href={detailHref(conv.id)}>
+                <Link href={detailHref(conv.id)} {...linkProps}>
                   <div className="active:bg-accent/40 transition-colors">
                     {CLOSED_CONVENTION_STATUSES.includes(conv.statutConvention ?? "") ? (
                       <span className="inline-flex rounded-full border bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground">
@@ -521,7 +559,7 @@ export default function ConventionsList() {
                     <td className="px-4 py-4 align-top text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Button variant="secondary" size="sm" asChild className="font-medium">
-                          <Link href={detailHref(conv.id)}>Ouvrir</Link>
+                          <Link href={detailHref(conv.id)} {...linkProps}>Ouvrir</Link>
                         </Button>
                         <FicheTechniqueButton conventionId={conv.id} />
                       </div>
@@ -543,7 +581,7 @@ export default function ConventionsList() {
               <Button 
                 variant="outline" 
                 size="sm" 
-                onClick={() => setPage(p => Math.max(1, p - 1))}
+                onClick={() => setPage(Math.max(1, page - 1))}
                 disabled={page === 1}
               >
                 Précédent
@@ -551,7 +589,7 @@ export default function ConventionsList() {
               <Button 
                 variant="outline" 
                 size="sm" 
-                onClick={() => setPage(p => Math.min(data.totalPages, p + 1))}
+                onClick={() => setPage(Math.min(data.totalPages, page + 1))}
                 disabled={page === data.totalPages}
               >
                 Suivant
