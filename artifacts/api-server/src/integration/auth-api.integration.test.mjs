@@ -1413,6 +1413,65 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.equal(entry.reasonCode, "PDF_TRAILER_INVALID");
       assert.equal(entry.status, 423);
       assert.equal(entry.route, "/storage/uploads/complete");
+      assert.equal(entry.category, "document");
+    });
+
+    await t.test("les mesures distinguent réception, attente, refus de structure et total", async () => {
+      const path = "/admin/operations/document-storage";
+      assert.equal((await apiRequest(baseUrl, path, { cookie: cookies.chef_service })).status, 403);
+      let metrics;
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const response = await apiRequest(baseUrl, path, { cookie });
+        assert.equal(response.status, 200);
+        const data = await response.json();
+        assert.equal(data.retentionDays, 30);
+        assert.ok(!JSON.stringify(data).includes("preuve.pdf"));
+        assert.ok(!JSON.stringify(data).includes(ticketUpload.objectPath));
+        metrics = new Map(data.operations.map(row => [row.operation, row]));
+        if (["upload_transfer", "validation_wait", "structure_check", "upload_total"].every(k => metrics.has(k))) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      assert.equal(metrics.get("upload_transfer")?.requestCount, 1, "le PUT rejoué est ignoré");
+      assert.equal(metrics.get("upload_transfer")?.bytesProcessed, octetsPdf.length);
+      assert.equal(metrics.get("validation_wait")?.failedCount, 0);
+      assert.equal(metrics.get("structure_check")?.failedCount, 1);
+      assert.equal(metrics.get("upload_total")?.failedCount, 1);
+      assert.equal(metrics.get("upload_total")?.requestCount, 1);
+      assert.equal(metrics.has("document_upload"), false, "aucune écriture pour le PDF refusé");
+    });
+
+    await t.test("le journal conserve les sessions et filtre avant de paginer", async () => {
+      const path = "/admin/operations/errors";
+      async function readPage(query) {
+        const response = await apiRequest(baseUrl, path + "?" + query, { cookie });
+        assert.equal(response.status, 200);
+        return response.json();
+      }
+      assert.equal((await apiRequest(baseUrl, path + "?category=session", { cookie: cookies.chef_service })).status, 403);
+      assert.equal((await apiRequest(baseUrl, path + "?category=unknown", { cookie })).status, 400);
+      for (let index = 0; index < 2; index++) {
+        assert.equal((await apiRequest(baseUrl, "/auth/me")).status, 401);
+      }
+      let sessions;
+      for (let attempt = 0; attempt < 50; attempt++) {
+        sessions = await readPage("category=session&limit=1");
+        if (sessions.total >= 2) break;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      assert.ok(sessions.total >= 2);
+      assert.equal(sessions.items.length, 1);
+      assert.equal(sessions.items[0].route, "/auth/me");
+      assert.equal(sessions.items[0].status, 401);
+      const second = await readPage("category=session&limit=1&offset=1");
+      assert.notEqual(second.items[0].id, sessions.items[0].id);
+      const incidents = await readPage("category=incidents&limit=100");
+      assert.ok(incidents.items.every(item => item.category !== "session"));
+      assert.ok(incidents.items.some(item => item.status === 403 && item.category === "security"));
+      assert.ok(incidents.items.some(item => item.errorCode === "DOCUMENT_REJECTED"));
+      const docs = await readPage("category=document&statusClass=client");
+      assert.ok(docs.items.length && docs.items.every(item => item.errorCode === "DOCUMENT_REJECTED"));
+      assert.equal((await readPage("category=session&statusClass=server")).total, 0);
+      assert.equal((await readPage("category=session")).total + incidents.total, (await readPage("")).total);
     });
 
     await t.test("la perte d’une connexion PostgreSQL inactive est journalisée et l’API se reconnecte", async () => {
@@ -1427,6 +1486,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
 
       const entry = await waitForOperationalError(baseUrl, cookie, "IDLE_DATABASE_CONNECTION_LOST");
       assert.equal(entry.databaseCode, "57P01");
+      assert.equal(entry.category, "technical");
       assert.equal(entry.databaseSeverity, "FATAL");
       assert.match(entry.databaseRoutine, /^[\w]+$/u);
       assert.equal(entry.databaseMessage, "terminating connection due to administrator command");

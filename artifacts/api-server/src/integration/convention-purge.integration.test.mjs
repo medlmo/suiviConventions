@@ -90,20 +90,34 @@ before(async () => {
 
   const mockStoragePath = join(temporaryDirectory, "mock-object-storage.mjs");
   writeFileSync(mockStoragePath, `
+    export class InvalidDocumentError extends Error {}
+    export function validateUploadBytes() {}
     export class ObjectStorageService {
+      async readQuarantinedUpload(id) {
+        globalThis.__quarantineReads.push(id);
+        if (globalThis.__storageOffline) throw new Error("offline");
+        return Buffer.from("test");
+      }
+      async finalizeUploadedDocument(bytes, name, id) {
+        return { objectPath: "/objects/documents/" + id, generation: "1" };
+      }
+      async deleteQuarantinedUpload(id) {
+        globalThis.__quarantineDeletes.push(id);
+      }
       async deleteDocumentObject(objectPath) {
         globalThis.__purgedDocumentPaths.push(objectPath);
       }
     }
   `);
   const mockLoggerPath = join(temporaryDirectory, "mock-logger.mjs");
-  writeFileSync(mockLoggerPath, "export const logger = { error() {} };");
+  writeFileSync(mockLoggerPath, "export const logger = { error() {}, warn() {}, info() {} };");
   const mockErrorLoggingPath = join(temporaryDirectory, "mock-error-logging.mjs");
   writeFileSync(mockErrorLoggingPath, "export function safeErrorFields() { return {}; }");
   purgeBundlePath = join(workspaceRoot, "lib/db/dist", `test-convention-purge-${process.pid}.mjs`);
   purgeEntryPath = join(packageDir, "src/integration", `.convention-purge-entry-${process.pid}.ts`);
   writeFileSync(purgeEntryPath, `
     export { purgeDeletedConventions as purgerConventionsSupprimees } from "../lib/convention-purge.ts";
+    export { runQuarantineCycle } from "../lib/document-quarantine.ts";
     export { pool } from "@workspace/db";
   `);
   await build({
@@ -166,7 +180,7 @@ test("la purge respecte la rétention, supprime les documents et conserve l’au
 
   globalThis.__purgedDocumentPaths = [];
   const { purgerConventionsSupprimees, pool } = await import(
-    `${pathToFileURL(purgeBundlePath).href}?integration=${Date.now()}`
+    pathToFileURL(purgeBundlePath).href
   );
   databasePool = pool;
   const result = await purgerConventionsSupprimees();
@@ -183,4 +197,60 @@ test("la purge respecte la rétention, supprime les documents et conserve l’au
   assert.equal(query(`SELECT COUNT(*) FROM conventions WHERE id = ${expiredId}`), "0");
   assert.equal(query("SELECT COUNT(*) FROM convention_audit WHERE action = 'delete'"), "2");
   delete globalThis.__purgedDocumentPaths;
+});
+
+test("la quarantaine traite les anciens dépôts et garde les documents liés", async t => {
+  const { runQuarantineCycle, pool } = await import(pathToFileURL(purgeBundlePath).href);
+  databasePool = pool;
+  globalThis.__quarantineReads = [];
+  globalThis.__quarantineDeletes = [];
+  globalThis.__purgedDocumentPaths = [];
+  t.after(() => {
+    delete globalThis.__quarantineReads;
+    delete globalThis.__quarantineDeletes;
+    delete globalThis.__purgedDocumentPaths;
+    delete globalThis.__storageOffline;
+  });
+  assert.equal(await runQuarantineCycle(), null);
+  const owner = Number(query(`INSERT INTO app_users (username, password_hash, role)
+    VALUES ('legacy-test', 'unused', 'admin') RETURNING id`));
+  const pending = query(`INSERT INTO quarantined_document_uploads
+      (id, owner_id, name, content_type, size, state, next_attempt_at, expires_at)
+    VALUES (gen_random_uuid(), ${owner}, 'test.pdf', 'application/pdf', 4,
+            'pending', now() + interval '10 minutes', now() + interval '1 hour') RETURNING id`);
+  const scanning = query(`INSERT INTO quarantined_document_uploads
+      (id, owner_id, name, content_type, size, state, lease_expires_at, expires_at)
+    VALUES (gen_random_uuid(), ${owner}, 'test.pdf', 'application/pdf', 4,
+            'scanning', now() + interval '3 minutes', now() - interval '1 minute') RETURNING id`);
+  const wait = await runQuarantineCycle();
+  assert.ok(wait > 150_000 && wait <= 180_000);
+  assert.deepEqual(globalThis.__quarantineReads, []);
+  assert.deepEqual(globalThis.__quarantineDeletes, []);
+
+  query(`UPDATE quarantined_document_uploads SET lease_expires_at = now() WHERE state = 'scanning';
+         UPDATE quarantined_document_uploads SET next_attempt_at = now() WHERE state = 'pending'`);
+  globalThis.__storageOffline = true;
+  const retry = await runQuarantineCycle();
+  assert.ok(retry > 45_000 && retry <= 60_000);
+  assert.deepEqual(globalThis.__quarantineDeletes, [scanning]);
+  assert.deepEqual(globalThis.__quarantineReads, [pending]);
+  assert.equal(query("SELECT state, attempts FROM quarantined_document_uploads"), "pending|1");
+
+  globalThis.__storageOffline = false;
+  query("UPDATE quarantined_document_uploads SET next_attempt_at = now()");
+  assert.ok(await runQuarantineCycle() > 3_500_000);
+  assert.equal(query("SELECT state, attempts FROM quarantined_document_uploads"), "ready|2");
+  insertConvention({
+    name: "Dépôt lié à une convention restaurable", deletedAt: 1,
+    documents: [{ objectPath: "/objects/documents/" + pending }],
+  });
+  query(`INSERT INTO quarantined_document_uploads
+      (id, owner_id, name, content_type, size, state, expires_at)
+    SELECT gen_random_uuid(), ${owner}, 'test.pdf', 'application/pdf', 4, state, now()
+    FROM (VALUES ('rejected'), ('storing')) s(state);
+    UPDATE quarantined_document_uploads SET expires_at = now()`);
+  assert.equal(await runQuarantineCycle(), null);
+  assert.equal(query("SELECT COUNT(*) FROM quarantined_document_uploads"), "0");
+  assert.deepEqual(globalThis.__purgedDocumentPaths, []);
+  assert.deepEqual(globalThis.__quarantineReads, [pending, pending]);
 });
