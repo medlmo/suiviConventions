@@ -1,3 +1,5 @@
+import { observeUploadResponse } from "../lib/upload-timing";
+import { recordDocumentStorageMetric } from "../lib/document-storage-metrics";
 import { raw, Router, type IRouter } from "express";
 import {
   CompleteUploadBody,
@@ -90,6 +92,7 @@ router.put("/storage/uploads/:token", (req, res, next): void => {
   if (upload.state !== "waiting") {
     res.status(409).json({ error: "Cet envoi a déjà été utilisé." }); return;
   }
+  observeUploadResponse(res, "transfer", upload.reservedAt, upload.size, recordDocumentStorageMetric);
   const declaredLength = req.get("Content-Length");
   if ((declaredLength !== undefined && Number(declaredLength) > DOCUMENT_MAX_SIZE_BYTES)) {
     discardUpload(objectPath);
@@ -203,6 +206,7 @@ router.post("/storage/uploads/complete", async (req, res): Promise<void> => {
     res.status(409).json({ error: "Le fichier n’est pas prêt ou son contrôle de structure est en cours." });
     return;
   }
+  observeUploadResponse(res, "completion", upload.reservedAt, upload.size, recordDocumentStorageMetric);
   try {
     const document = await finalizeTrackedUpload(upload);
     res.json(CompleteUploadResponse.parse(document));

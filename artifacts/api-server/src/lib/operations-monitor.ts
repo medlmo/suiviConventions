@@ -49,6 +49,7 @@ function pruneBuckets(now: number): void {
 /** Store bounded, aggregate-only request data; never retain user IDs or URLs. */
 export function recordHttpRequest(input: {
   route: string;
+  method: string;
   status: number;
   durationMs: number;
 }): void {
@@ -59,7 +60,8 @@ export function recordHttpRequest(input: {
   buckets.set(startedAt, bucket);
   bucket.total++;
   if (input.status >= 500) bucket.serverErrors++;
-  else if (input.status >= 400) bucket.rejected++;
+  else if (input.status >= 400 &&
+    !(input.status === 401 && input.method === "GET" && input.route === "/auth/me")) bucket.rejected++;
   if (input.durationMs >= 2_000) bucket.slow++;
   const index = BUCKETS.findIndex(bound => input.durationMs <= bound);
   bucket.latencies[index < 0 ? BUCKETS.length : index]++;

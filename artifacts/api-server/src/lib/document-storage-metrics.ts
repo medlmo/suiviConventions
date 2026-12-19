@@ -6,7 +6,11 @@ import { safeErrorFields } from "./error-logging";
 export const DOCUMENT_STORAGE_METRIC_RETENTION_DAYS = 30;
 
 export const DOCUMENT_STORAGE_OPERATIONS = [
+  "upload_transfer",
+  "validation_wait",
+  "structure_check",
   "document_upload",
+  "upload_total",
   "document_download",
   "document_delete",
   "quarantine_download",

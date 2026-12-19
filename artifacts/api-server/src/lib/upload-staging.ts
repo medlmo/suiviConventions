@@ -9,6 +9,7 @@ export interface StagedUpload {
   name: string;
   size: number;
   contentType: string;
+  reservedAt: number; // Horloge monotone locale, distincte de l’expiration.
   expiresAt: number;
   state: "waiting" | "receiving" | "ready" | "finalizing" | "completed";
   bytes?: Buffer;
@@ -39,7 +40,7 @@ export function reserveUpload(input: Pick<StagedUpload, "ownerId" | "name" | "si
   }
   const token = randomUUID();
   const objectPath = `/objects/uploads/${token}`;
-  uploads.set(objectPath, { ...input, expiresAt: Date.now() + UPLOAD_TTL_MS, state: "waiting" });
+  uploads.set(objectPath, { ...input, reservedAt: performance.now(), expiresAt: Date.now() + UPLOAD_TTL_MS, state: "waiting" });
   return { uploadURL: `/api/storage/uploads/${token}`, objectPath };
 }
 

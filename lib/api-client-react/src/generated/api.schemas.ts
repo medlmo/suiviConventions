@@ -1327,6 +1327,10 @@ export type AdminDocumentStorageOperation = typeof AdminDocumentStorageOperation
 
 
 export const AdminDocumentStorageOperation = {
+  upload_transfer: 'upload_transfer',
+  validation_wait: 'validation_wait',
+  structure_check: 'structure_check',
+  upload_total: 'upload_total',
   document_upload: 'document_upload',
   document_download: 'document_download',
   document_delete: 'document_delete',
@@ -1415,7 +1419,19 @@ export const DocumentRejectionReason = {
   DOC_TEXT_TABLE_INVALID: 'DOC_TEXT_TABLE_INVALID',
 } as const;
 
+export type OperationalEventCategory = typeof OperationalEventCategory[keyof typeof OperationalEventCategory];
+
+
+export const OperationalEventCategory = {
+  session: 'session',
+  security: 'security',
+  document: 'document',
+  technical: 'technical',
+  request: 'request',
+} as const;
+
 export interface AdminOperationalError {
+  category: OperationalEventCategory;
   id: number;
   occurredAt: string;
   /** @nullable */
@@ -1529,6 +1545,10 @@ limit?: number;
  */
 offset?: number;
 statusClass?: GetAdminOperationalErrorsStatusClass;
+/**
+ * Filtre avant pagination. incidents exclut les vérifications de session sans connexion active.
+ */
+category?: GetAdminOperationalErrorsCategory;
 };
 
 export type GetAdminOperationalErrorsStatusClass = typeof GetAdminOperationalErrorsStatusClass[keyof typeof GetAdminOperationalErrorsStatusClass];
@@ -1537,6 +1557,18 @@ export type GetAdminOperationalErrorsStatusClass = typeof GetAdminOperationalErr
 export const GetAdminOperationalErrorsStatusClass = {
   client: 'client',
   server: 'server',
+} as const;
+
+export type GetAdminOperationalErrorsCategory = typeof GetAdminOperationalErrorsCategory[keyof typeof GetAdminOperationalErrorsCategory];
+
+
+export const GetAdminOperationalErrorsCategory = {
+  incidents: 'incidents',
+  session: 'session',
+  security: 'security',
+  document: 'document',
+  technical: 'technical',
+  request: 'request',
 } as const;
 
 export type ListConventionsParams = {

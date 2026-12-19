@@ -624,7 +624,7 @@ export const GetAdminDocumentStorageMetricsResponse = zod.object({
   "generatedAt": zod.coerce.date(),
   "retentionDays": zod.literal(30),
   "operations": zod.array(zod.object({
-  "operation": zod.enum(['document_upload', 'document_download', 'document_delete', 'quarantine_download', 'quarantine_delete']),
+  "operation": zod.enum(['upload_transfer', 'validation_wait', 'structure_check', 'upload_total', 'document_upload', 'document_download', 'document_delete', 'quarantine_download', 'quarantine_delete']),
   "requestCount": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemRequestCountMin),
   "failedCount": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemFailedCountMin),
   "averageDurationMs": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemAverageDurationMsMin),
@@ -650,7 +650,8 @@ export const getAdminOperationalErrorsQueryOffsetMin = 0;
 export const GetAdminOperationalErrorsQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(getAdminOperationalErrorsQueryLimitMax).default(getAdminOperationalErrorsQueryLimitDefault),
   "offset": zod.coerce.number().int().min(getAdminOperationalErrorsQueryOffsetMin).default(getAdminOperationalErrorsQueryOffsetDefault),
-  "statusClass": zod.enum(['client', 'server']).optional()
+  "statusClass": zod.enum(['client', 'server']).optional(),
+  "category": zod.enum(['incidents', 'session', 'security', 'document', 'technical', 'request']).optional().describe('Filtre avant pagination. incidents exclut les vérifications de session sans connexion active.')
 })
 
 export const getAdminOperationalErrorsResponseItemsItemStatusMin = 400;
@@ -669,6 +670,7 @@ export const GetAdminOperationalErrorsResponse = zod.object({
   "offset": zod.int(),
   "total": zod.int(),
   "items": zod.array(zod.object({
+  "category": zod.enum(['session', 'security', 'document', 'technical', 'request']),
   "id": zod.int(),
   "occurredAt": zod.coerce.date(),
   "requestId": zod.string().nullable(),

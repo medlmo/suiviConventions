@@ -10,6 +10,10 @@ export type AdminDocumentStorageOperation = typeof AdminDocumentStorageOperation
 
 
 export const AdminDocumentStorageOperation = {
+  upload_transfer: 'upload_transfer',
+  validation_wait: 'validation_wait',
+  structure_check: 'structure_check',
+  upload_total: 'upload_total',
   document_upload: 'document_upload',
   document_download: 'document_download',
   document_delete: 'document_delete',

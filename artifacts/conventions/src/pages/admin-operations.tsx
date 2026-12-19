@@ -1,4 +1,4 @@
-import type { AdminOperationalError } from "@workspace/api-client-react";
+import type { AdminOperationalError, GetAdminOperationalErrorsParams } from "@workspace/api-client-react";
 import { useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, HardDrive, RefreshCw, ShieldAlert } from "lucide-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -73,13 +73,35 @@ function formatStorageBytes(value: number): string {
   return `${(megabytes / 1_024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
 }
 
+const eventLabels = {
+  session: "Session inactive",
+  security: "Authentification et accès",
+  document: "Document refusé",
+  technical: "Incident technique",
+  request: "Autre requête refusée",
+} satisfies Record<AdminOperationalError["category"], string>;
+
+const journalFilters = {
+  incidents: "Incidents hors sessions",
+  all: "Tous les événements",
+  ...eventLabels,
+  server: "Erreurs serveur (5xx)",
+  client: "Requêtes refusées (4xx)",
+};
+type JournalFilter = keyof typeof journalFilters;
+
 const storageOperationLabels = {
-  document_upload: "Écriture d’un document",
+  upload_transfer: "1 · Réception du fichier",
+  validation_wait: "2 · Attente du contrôle",
+  structure_check: "3 · Contrôle de structure",
+  document_upload: "4 · Écriture du document",
+  upload_total: "Total du dépôt",
   document_download: "Lecture d’un document",
   document_delete: "Suppression d’un document",
   quarantine_download: "Lecture en quarantaine",
   quarantine_delete: "Suppression en quarantaine",
 } as const;
+const storageOrder = Object.keys(storageOperationLabels);
 
 function formatStatus(status: "unknown" | "ready" | "unavailable") {
   if (status === "ready") return "Disponible";
@@ -108,12 +130,10 @@ function MetricCard({ title, value, detail, icon: Icon, testId }: {
 
 export default function AdminOperations() {
   const [errorOffset, setErrorOffset] = useState(0);
-  const [errorStatusClass, setErrorStatusClass] = useState<"all" | "client" | "server">("all");
-  const errorParams = {
-    limit: 25,
-    offset: errorOffset,
-    ...(errorStatusClass === "all" ? {} : { statusClass: errorStatusClass }),
-  };
+  const [filter, setFilter] = useState<JournalFilter>("incidents");
+  const errorParams: GetAdminOperationalErrorsParams = { limit: 25, offset: errorOffset };
+  if (filter === "client" || filter === "server") errorParams.statusClass = filter;
+  else if (filter !== "all") errorParams.category = filter;
   const query = useOperationsSnapshot();
   const storageMetrics = useAdminDocumentStorageMetrics();
   const errorJournal = useOperationalErrorJournal(errorParams);
@@ -166,9 +186,11 @@ export default function AdminOperations() {
 
     <section aria-label="Performances du stockage documentaire" className="space-y-3" data-testid="document-storage-performance">
       <div>
-        <h2 className="text-lg font-semibold">Stockage documentaire</h2>
+        <h2 className="text-lg font-semibold">Téléversements et stockage documentaire</h2>
         <p className="text-sm text-muted-foreground">
-          Durées mesurées pendant les opérations réelles sur App Storage · toutes les instances · conservation de 30 jours.
+          Le total va de la réservation à la réponse du serveur, y compris les pauses et les reprises.
+          Chaque tentative de finalisation ou transfert échoué compte une fois. Les étapes sont mesurées séparément.
+          Toutes les instances · 30 jours.
         </p>
       </div>
       {storageMetrics.isPending ? (
@@ -181,7 +203,7 @@ export default function AdminOperations() {
       ) : storageMetrics.data.operations.length === 0 ? (
         <Card><CardContent className="flex items-center gap-3 py-6 text-sm text-muted-foreground" data-testid="empty-document-storage-metrics">
           <HardDrive className="h-5 w-5 shrink-0" aria-hidden="true" />
-          Aucune opération de stockage enregistrée pendant les 30 derniers jours.
+          Aucune opération documentaire enregistrée pendant les 30 derniers jours.
         </CardContent></Card>
       ) : (
         <Card>
@@ -200,7 +222,9 @@ export default function AdminOperations() {
                 </tr>
               </thead>
               <tbody>
-                {storageMetrics.data.operations.map(operation => (
+                {[...storageMetrics.data.operations].sort((a, b) =>
+                  storageOrder.indexOf(a.operation) - storageOrder.indexOf(b.operation)
+                ).map(operation => (
                   <tr key={operation.operation} className="border-b last:border-0" data-testid={`document-storage-${operation.operation}`}>
                     <th scope="row" className="px-4 py-3 text-left font-medium">{storageOperationLabels[operation.operation]}</th>
                     <td className="px-3 py-3 text-right tabular-nums">{operation.requestCount.toLocaleString("fr-FR")}</td>
@@ -209,7 +233,8 @@ export default function AdminOperations() {
                     <td className="px-3 py-3 text-right tabular-nums">{duree(operation.p50DurationMs)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{duree(operation.p95DurationMs)}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{duree(operation.maxDurationMs)}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{formatStorageBytes(operation.bytesProcessed)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{operation.operation === "validation_wait" || operation.operation === "structure_check"
+                      ? "—" : formatStorageBytes(operation.bytesProcessed)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -225,7 +250,7 @@ export default function AdminOperations() {
     <section aria-label="Métriques HTTP sur cinq minutes" className="space-y-3">
       <div><h2 className="text-lg font-semibold">Performances HTTP</h2><p className="text-sm text-muted-foreground">Fenêtre glissante de cinq minutes · disponibilité de cette instance</p></div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard title="Requêtes" value={snapshot.requests.total.toLocaleString("fr-FR")} detail={`${snapshot.requests.rejected} refus client (4xx)`} icon={Activity} testId="metric-request-count" />
+        <MetricCard title="Requêtes" value={snapshot.requests.total.toLocaleString("fr-FR")} detail={`${snapshot.requests.rejected} refus 4xx hors vérifications de session`} icon={Activity} testId="metric-request-count" />
         <MetricCard title="Erreurs serveur" value={`${snapshot.requests.errorRatePercent.toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`} detail={`${snapshot.requests.serverErrors} réponses 5xx`} icon={ShieldAlert} testId="metric-error-rate" />
         <MetricCard title="Latence p95" value={duree(snapshot.requests.p95LatencyMs)} detail={`p50 ${duree(snapshot.requests.p50LatencyMs)} · p99 ${duree(snapshot.requests.p99LatencyMs)}`} icon={Clock3} testId="metric-latency-percentiles" />
         <MetricCard title="Requêtes lentes" value={snapshot.requests.slow.toLocaleString("fr-FR")} detail="Durée supérieure ou égale à 2 secondes" icon={Clock3} testId="metric-slow-requests" />
@@ -237,22 +262,23 @@ export default function AdminOperations() {
         <div>
           <CardTitle>Journal des erreurs</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Erreurs HTTP et échecs des traitements internes · conservation de 30 jours.
+            Les vérifications de session sans connexion active sont conservées sous « Session inactive ».
+            Conservation de 30 jours.
           </p>
         </div>
-        <Select value={errorStatusClass} onValueChange={value => {
-          if (value === "all" || value === "client" || value === "server") {
-            setErrorStatusClass(value);
+        <Select value={filter} onValueChange={value => {
+          if (Object.hasOwn(journalFilters, value)) {
+            setFilter(value as JournalFilter);
             setErrorOffset(0);
           }
         }}>
-          <SelectTrigger className="w-full sm:w-56" aria-label="Filtrer le journal des erreurs">
+          <SelectTrigger className="w-full sm:w-72" aria-label="Filtrer le journal des erreurs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Toutes les erreurs</SelectItem>
-            <SelectItem value="server">Erreurs serveur (5xx)</SelectItem>
-            <SelectItem value="client">Requêtes refusées (4xx)</SelectItem>
+            {Object.entries(journalFilters).map(([key, label]) => (
+              <SelectItem key={key} value={key}>{label}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </CardHeader>
@@ -266,7 +292,7 @@ export default function AdminOperations() {
           </div>
         ) : errorJournal.data.items.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground" data-testid="empty-operational-error-journal">
-            Aucune erreur enregistrée dans cette sélection pendant les 30 derniers jours.
+            Aucun événement pour ce filtre sur les 30 derniers jours.
           </p>
         ) : (
           <>
@@ -280,12 +306,15 @@ export default function AdminOperations() {
                 <article key={entry.id} className="space-y-2 rounded-lg border p-3" data-testid={`operational-error-${entry.id}`}>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant={entry.status >= 500 ? "destructive" : "outline"}>{entry.status}</Badge>
+                    <Badge variant="outline">{eventLabels[entry.category]}</Badge>
                     <code className="break-all text-xs">{entry.method ?? "WORKER"} {entry.route}</code>
                     <time className="ml-auto text-xs text-muted-foreground" dateTime={entry.occurredAt}>
                       {dateFormatter.format(new Date(entry.occurredAt))}
                     </time>
                   </div>
-                  <p className="text-sm font-medium">{entry.errorCode} · {entry.errorType ?? "Type non précisé"}</p>
+                  <p className="text-sm font-medium">{entry.category === "session"
+                    ? "Aucune session active lors de la vérification."
+                    : entry.errorCode + (entry.errorType ? " · " + entry.errorType : "")}</p>
                   <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                     <span>Événement : <code>{entry.event}</code></span>
                     <span>Opération : <code>{entry.operation}</code></span>

@@ -549,6 +549,10 @@ paths:
         - name: statusClass
           in: query
           schema: { type: string, enum: [client, server] }
+        - name: category
+          in: query
+          description: Filtre avant pagination. incidents exclut les vérifications de session sans connexion active.
+          schema: { type: string, enum: [incidents, session, security, document, technical, request] }
       responses:
         "200":
           description: Erreurs récentes conservées pendant 30 jours
@@ -2161,7 +2165,7 @@ components:
           items: { $ref: "#/components/schemas/AdminMailReminder" }
     AdminDocumentStorageOperation:
       type: string
-      enum: [document_upload, document_download, document_delete, quarantine_download, quarantine_delete]
+      enum: [upload_transfer, validation_wait, structure_check, upload_total, document_upload, document_download, document_delete, quarantine_download, quarantine_delete]
     AdminDocumentStorageMetric:
       type: object
       required: [operation, requestCount, failedCount, averageDurationMs, p50DurationMs, p95DurationMs, maxDurationMs, bytesProcessed]
@@ -2228,10 +2232,14 @@ components:
         - DOC_ENCRYPTED
         - DOC_FIB_STRUCTURE_INVALID
         - DOC_TEXT_TABLE_INVALID
+    OperationalEventCategory:
+      type: string
+      enum: [session, security, document, technical, request]
     AdminOperationalError:
       type: object
-      required: [id, occurredAt, requestId, method, route, status, event, operation, errorCode, reasonCode, errorType, databaseCode, databaseRelation, databaseRoutine, databaseSeverity, databaseConstraint, databaseMessage, systemCode, durationMs]
+      required: [category, id, occurredAt, requestId, method, route, status, event, operation, errorCode, reasonCode, errorType, databaseCode, databaseRelation, databaseRoutine, databaseSeverity, databaseConstraint, databaseMessage, systemCode, durationMs]
       properties:
+        category: { $ref: "#/components/schemas/OperationalEventCategory" }
         id: { type: integer }
         occurredAt: { type: string, format: date-time }
         requestId: { type: ["string", "null"] }

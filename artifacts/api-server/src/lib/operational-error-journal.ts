@@ -1,4 +1,5 @@
-import { and, count, desc, gte, lte, lt } from "drizzle-orm";
+import type { OpenApiTypes } from "@workspace/api-zod";
+import { and, count, desc, eq, getTableColumns, gte, lte, lt, ne, sql } from "drizzle-orm";
 import { db, operationalErrorEventsTable } from "@workspace/db";
 import { logger } from "./logger";
 import { safeErrorFields, type SafeErrorFields } from "./error-logging";
@@ -54,7 +55,20 @@ export function recordBackgroundOperationalError(input: {
   });
 }
 
+// Même règle pour le badge et le filtre, y compris sur les événements déjà stockés.
+// Le filtrage précède la pagination. Un 401 de connexion reste visible dans les incidents.
+const events = operationalErrorEventsTable;
+const category = sql<OpenApiTypes.OperationalEventCategory>`CASE
+  WHEN ${events.status} >= 500 THEN 'technical'
+  WHEN ${events.errorCode} = 'DOCUMENT_REJECTED' THEN 'document'
+  WHEN ${events.status} = 401 AND ${events.method} = 'GET' AND ${events.route} = '/auth/me' THEN 'session'
+  WHEN ${events.status} IN (401, 403) OR (${events.route} = '/auth/login' AND ${events.status} = 429)
+    THEN 'security'
+  ELSE 'request'
+END`;
+
 export async function getOperationalErrorPage(input: {
+  category?: OpenApiTypes.GetAdminOperationalErrorsCategory;
   limit: number;
   offset: number;
   statusClass?: "client" | "server";
@@ -66,11 +80,13 @@ export async function getOperationalErrorPage(input: {
   } else if (input.statusClass === "server") {
     conditions.push(gte(operationalErrorEventsTable.status, 500));
   }
+  if (input.category === "incidents") conditions.push(ne(category, "session"));
+  else if (input.category) conditions.push(eq(category, input.category));
   const where = and(...conditions);
   const limit = Math.min(Math.max(1, input.limit), 100);
   const offset = Math.max(0, input.offset);
   const [items, totals] = await Promise.all([
-    db.select().from(operationalErrorEventsTable)
+    db.select({ ...getTableColumns(events), category }).from(events)
       .where(where)
       .orderBy(desc(operationalErrorEventsTable.occurredAt), desc(operationalErrorEventsTable.id))
       .limit(limit)

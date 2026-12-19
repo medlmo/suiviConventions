@@ -84,7 +84,7 @@ function completionFields(req: Request, res: Response, durationMs: number, error
       durationMs: Number.isFinite(durationMs) ? Math.max(0, Math.round(durationMs)) : null,
     });
   }
-  recordHttpRequest({ route, status: res.statusCode, durationMs });
+  recordHttpRequest({ route, method: req.method, status: res.statusCode, durationMs });
   return {
     event: event ?? (interrupted ? "http.request.interrupted"
       : status >= 500 ? "http.request.failed"

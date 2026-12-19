@@ -6,8 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DocumentRejectionReason } from './documentRejectionReason';
+import type { OperationalEventCategory } from './operationalEventCategory';
 
 export interface AdminOperationalError {
+  category: OperationalEventCategory;
   id: number;
   occurredAt: Date;
   /** @nullable */
