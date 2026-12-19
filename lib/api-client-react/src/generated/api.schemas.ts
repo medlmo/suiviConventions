@@ -728,6 +728,32 @@ export interface ConventionUpdate {
   commentaires?: string | null;
 }
 
+export interface ConventionRow {
+  id: number;
+  nomConvention: string;
+  /** @nullable */
+  rattachement: string | null;
+  /** @nullable */
+  statutConvention: string | null;
+  /** @nullable */
+  dernierComite: string | null;
+  /** @nullable */
+  prochaineEcheance: string | null;
+  /** @nullable */
+  enveloppeBudgetaire: number | null;
+  /** @nullable */
+  contributionRegion: number | null;
+  alerte: Alerte;
+}
+
+export interface ConventionRowPage {
+  items: ConventionRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+}
+
 export interface ConventionPage {
   items: Convention[];
   total: number;
@@ -1693,6 +1719,104 @@ partenaire?: string;
  */
 page?: number;
 };
+
+export type ListConventionRowsParams = {
+/**
+ * Recherche texte dans les conventions, responsables, porteurs de projet, maîtrises d'ouvrage, partenaires et territoires. Supporte l'arabe.
+ */
+q?: string;
+/**
+ * Filtre les conventions associées à au moins un des partenaires sélectionnés.
+ */
+partenaires?: string[];
+/**
+ * Filtre sur le niveau d'alerte recalculé
+ */
+alerte?: NiveauAlerte;
+statutConvention?: string;
+/**
+ * Statut du tableau de bord à filtrer, ou ensemble des trois statuts suivis.
+ */
+etape?: ListConventionRowsEtape;
+/**
+ * Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.
+ */
+periode?: ListConventionRowsPeriode;
+/**
+ * Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.
+ * @pattern ^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$
+ */
+dateSession?: string;
+/**
+ * Année civile de la session (AAAA), réservée aux chefs de service.
+ * @pattern ^(?!0000)[0-9]{4}$
+ */
+anneeSession?: string;
+rattachement?: string;
+responsableProjet?: string;
+/**
+ * Filtre sur la nature du projet
+ */
+nature?: string;
+/**
+ * Filtre sur la compétence de la convention
+ */
+competence?: string;
+natureFonds?: string;
+decision?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+pageSize?: number;
+/**
+ * Champ de tri
+ */
+tri?: ListConventionRowsTri;
+ordre?: ListConventionRowsOrdre;
+};
+
+export type ListConventionRowsEtape = typeof ListConventionRowsEtape[keyof typeof ListConventionRowsEtape];
+
+
+export const ListConventionRowsEtape = {
+  visees: 'visees',
+  enCoursDeVisa: 'enCoursDeVisa',
+  enCoursDeSignature: 'enCoursDeSignature',
+  ensemble: 'ensemble',
+} as const;
+
+export type ListConventionRowsPeriode = typeof ListConventionRowsPeriode[keyof typeof ListConventionRowsPeriode];
+
+
+export const ListConventionRowsPeriode = {
+  avant2021: 'avant2021',
+  de2021A2026: 'de2021A2026',
+} as const;
+
+export type ListConventionRowsTri = typeof ListConventionRowsTri[keyof typeof ListConventionRowsTri];
+
+
+export const ListConventionRowsTri = {
+  urgence: 'urgence',
+  nomConvention: 'nomConvention',
+  prochaineEcheance: 'prochaineEcheance',
+  dernierComite: 'dernierComite',
+  responsableProjet: 'responsableProjet',
+  statutConvention: 'statutConvention',
+} as const;
+
+export type ListConventionRowsOrdre = typeof ListConventionRowsOrdre[keyof typeof ListConventionRowsOrdre];
+
+
+export const ListConventionRowsOrdre = {
+  asc: 'asc',
+  desc: 'desc',
+} as const;
 
 export type ListAlertesParams = {
 /**

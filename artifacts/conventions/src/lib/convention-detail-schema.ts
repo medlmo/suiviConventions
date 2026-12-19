@@ -4,9 +4,9 @@ import {
   dateCalendaireValide,
   natureAvancementEligible,
   parseTaux,
-} from "@/components/avancement-physique-volet";
-import { erreursVersements } from "@/components/situation-versements-volet";
-import { parseMontant } from "@/components/suivi-financier-editor";
+} from "./avancement-physique";
+import { erreursVersements } from "./situation-versements";
+import { parseMontant } from "./suivi-financier";
 import { montantOptionnel } from "./convention-form-schema-common";
 
 export const conventionDetailSchema = z.object({

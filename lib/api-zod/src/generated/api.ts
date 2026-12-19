@@ -1254,6 +1254,65 @@ export const GetOverviewConventionsResponse = zod.object({
 
 
 /**
+ * @summary Liste paginée limitée aux champs du tableau et des cartes
+ */
+export const listConventionRowsQueryDateSessionRegExp = new RegExp('^(?!0000)[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+export const listConventionRowsQueryAnneeSessionRegExp = new RegExp('^(?!0000)[0-9]{4}$');
+export const listConventionRowsQueryPageDefault = 1;
+
+export const listConventionRowsQueryPageSizeDefault = 25;
+export const listConventionRowsQueryPageSizeMax = 200;
+
+export const listConventionRowsQueryTriDefault = `urgence`;
+export const listConventionRowsQueryOrdreDefault = `asc`;
+
+export const ListConventionRowsQueryParams = zod.object({
+  "q": zod.coerce.string().optional().describe('Recherche texte dans les conventions, responsables, porteurs de projet, maîtrises d\'ouvrage, partenaires et territoires. Supporte l\'arabe.'),
+  "partenaires": zod.array(zod.coerce.string()).optional().describe('Filtre les conventions associées à au moins un des partenaires sélectionnés.'),
+  "alerte": zod.enum(['EN_RETARD', 'A_DECLENCHER', 'A_PREPARER', 'TENU', 'A_JOUR', 'A_SURVEILLER', 'A_QUALIFIER']).optional().describe('Filtre sur le niveau d\'alerte recalculé'),
+  "statutConvention": zod.coerce.string().optional(),
+  "etape": zod.enum(['visees', 'enCoursDeVisa', 'enCoursDeSignature', 'ensemble']).optional().describe('Statut du tableau de bord à filtrer, ou ensemble des trois statuts suivis.'),
+  "periode": zod.enum(['avant2021', 'de2021A2026']).optional().describe('Période de session pour les conventions en cours de visa ou de signature, de visa pour les autres.'),
+  "dateSession": zod.coerce.string().regex(listConventionRowsQueryDateSessionRegExp).optional().describe('Date exacte de la session (AAAA-MM-JJ), réservée aux chefs de service.'),
+  "anneeSession": zod.coerce.string().regex(listConventionRowsQueryAnneeSessionRegExp).optional().describe('Année civile de la session (AAAA), réservée aux chefs de service.'),
+  "rattachement": zod.coerce.string().optional(),
+  "responsableProjet": zod.coerce.string().optional(),
+  "nature": zod.coerce.string().optional().describe('Filtre sur la nature du projet'),
+  "competence": zod.coerce.string().optional().describe('Filtre sur la compétence de la convention'),
+  "natureFonds": zod.coerce.string().optional(),
+  "decision": zod.coerce.string().optional(),
+  "page": zod.coerce.number().int().min(1).default(listConventionRowsQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(1).max(listConventionRowsQueryPageSizeMax).default(listConventionRowsQueryPageSizeDefault),
+  "tri": zod.enum(['urgence', 'nomConvention', 'prochaineEcheance', 'dernierComite', 'responsableProjet', 'statutConvention']).default(listConventionRowsQueryTriDefault).describe('Champ de tri'),
+  "ordre": zod.enum(['asc', 'desc']).default(listConventionRowsQueryOrdreDefault)
+})
+
+export const ListConventionRowsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "nomConvention": zod.string(),
+  "rattachement": zod.string().nullable(),
+  "statutConvention": zod.string().nullable(),
+  "dernierComite": zod.coerce.date().nullable(),
+  "prochaineEcheance": zod.coerce.date().nullable(),
+  "enveloppeBudgetaire": zod.number().nullable(),
+  "contributionRegion": zod.number().nullable(),
+  "alerte": zod.object({
+  "niveau": zod.enum(['EN_RETARD', 'A_DECLENCHER', 'A_PREPARER', 'TENU', 'A_JOUR', 'A_SURVEILLER', 'A_QUALIFIER']).describe('Niveau d\'alerte recalculé par rapport à la date du jour.\nEN_RETARD : échéance dépassée (libellé affiché : « Hors échéance »).\nA_DECLENCHER : échéance dans 0 à 30 jours (libellé affiché : « À tenir entre 0 et 30 jours »).\nA_PREPARER : échéance dans 31 à 60 jours (libellé affiché : « À tenir entre 31 et 60 jours »).\nTENU : dernière échéance respectée d\'après l\'historique avant/après de la date du comité.\nA_JOUR : échéance au-delà de 60 jours sans preuve historique d\'une échéance respectée (libellé affiché : « Sans échéance prioritaire »); non compté dans les indicateurs du dashboard.\nA_SURVEILLER : pas d\'échéance, fréquence conditionnelle (libellé affiché : « Fréquence conditionnelle »).\nA_QUALIFIER : pas d\'échéance, donnée manquante (libellé affiché : « Échéance non renseignée »).\n'),
+  "libelle": zod.string().describe('Libellé français affichable, ex. "Hors échéance"'),
+  "action": zod.string().describe('Action type associée au niveau'),
+  "couleur": zod.enum(['rouge', 'orange', 'jaune', 'vert', 'gris']).describe('Clé de couleur de la légende'),
+  "joursRestants": zod.int().nullish().describe('Jours avant l\'échéance (négatif si dépassée), null si pas d\'échéance')
+})
+})),
+  "total": zod.int(),
+  "page": zod.int(),
+  "pageSize": zod.int(),
+  "totalPages": zod.int()
+})
+
+
+/**
  * @summary Compteurs par niveau d'alerte et indicateurs de pilotage
  */
 export const GetResumeAlertesResponse = zod.object({

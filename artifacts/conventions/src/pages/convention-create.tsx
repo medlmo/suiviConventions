@@ -1,12 +1,7 @@
 import { useLocation } from "wouter";
-import { 
-  useCreateConvention,
-  getGetResumeAlertesQueryKey,
-  getListAlertesQueryKey,
-  getListConventionsQueryKey,
-  getGetAgendaQueryKey,
-  getGetOptionsFiltresQueryKey,
-} from "@workspace/api-client-react";
+import { useCreateConvention } from "@workspace/api-client-react";
+import { invalidateConventionViews } from "@/lib/convention-cache";
+import { createPayload } from "@/lib/convention-payload";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { useEffect, useRef, useState } from "react";
@@ -88,24 +83,13 @@ export default function ConventionCreate() {
     if (user.role === "chef_service" && data.responsableProjet !== user.service) {
       toast({ variant: "destructive", title: "Service non autorisé", description: "Choisissez votre service." }); return;
     }
-    const cleanData = Object.fromEntries(
-      Object.entries(data).map(([k, v]) => [k, v === "" ? null : v])
-    );
-    const calcul = calculerEcheance(data);
-    if (calcul) cleanData.prochaineEcheance = calcul.date;
-    
-    // Type casting pour l'input
-    createMutation.mutate({ data: cleanData as any }, {
+    createMutation.mutate({ data: createPayload(data) }, {
       onSuccess: (newConvention) => {
         toast({
           title: "Convention créée",
           description: "La convention a été enregistrée avec succès.",
         });
-        queryClient.invalidateQueries({ queryKey: getGetResumeAlertesQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getListAlertesQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getListConventionsQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetAgendaQueryKey() });
-        queryClient.invalidateQueries({ queryKey: getGetOptionsFiltresQueryKey() });
+        invalidateConventionViews(queryClient);
         setLocation(`/conventions/${newConvention.id}`);
       },
       onError: (error) => {
@@ -134,7 +118,7 @@ export default function ConventionCreate() {
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
           <fieldset disabled={createMutation.isPending} className="space-y-8 min-w-0">
-          
+
           <ConventionCreateTitleFields form={form} />
           <ConventionCreateIdentityFields
             form={form}
@@ -143,7 +127,7 @@ export default function ConventionCreate() {
           />
 
           <ConventionCreateFinancialFields form={form} />
-          
+
           <ConventionCreateCommitteeFields
             form={form}
             echeanceCalculee={echeanceCalculee}

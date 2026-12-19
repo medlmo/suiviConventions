@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { db, conventionsTable, conventionAuditTable } from "@workspace/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { conventionsTable, conventionAuditTable } from "@workspace/db";
 import { UpdateConventionBody, UpdateConventionParams, UpdateConventionResponse } from "@workspace/api-zod";
 import { isConventionAccessible, areAssignmentsValid, canEditConventions } from "../../lib/convention-access";
 import { notifyConventionChange } from "../../lib/notifications";
@@ -10,12 +10,12 @@ import { enqueueDetachedDocumentsForPurge } from "../../lib/convention-purge";
 import { updateCommitteeDeadlineProof } from "../../lib/convention-deadline-proofs";
 import { prepareDocumentHistory } from "../../lib/document-history";
 import { getConventionDocuments } from "../../lib/document-history-mapper";
-import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
+import { attachPendingDocuments, lockPendingUploads } from "../../lib/pending-document-uploads";
 import { getFinancialPartnerValidationError } from "../../lib/suivi-financier";
 import { getPaymentSituationChangeError } from "../../lib/situation-versements";
 import { createPhysicalProgressRecord, supportsPhysicalProgress } from "../../lib/avancement-physique";
 import { recordRequestFailure } from "../../lib/http-logging";
-import { loadReferenceData, loadReferenceDataFrom } from "../../lib/reference-data";
+import { withConventionWrite } from "../../lib/convention-transaction";
 import { verifyStoredDocument, createConventionSnapshot, assertValidApiResponse } from "./commun";
 import {
   doesContributionExceedBudget,
@@ -60,10 +60,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
   }
 
   const user = req.user!;
-  await loadReferenceData();
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
-    const reference = await loadReferenceDataFrom(tx);
+  const result = await withConventionWrite(async (tx, reference) => {
     const [current] = await tx.select().from(conventionsTable)
       .where(and(eq(conventionsTable.id, params.data.id), isNull(conventionsTable.deletedAt)))
       .for("update");
@@ -126,11 +123,12 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       return { status: 400 as const, error: "L'initiateur, le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
 
+    const pending = await lockPendingUploads(tx, user.id, parsed.data);
     const documents = await prepareDocumentHistory(
       current,
       parsed.data,
       verifyStoredDocument,
-      objectPath => isPendingUploadOwnedBy(tx, objectPath, user.id),
+      objectPath => pending.has(objectPath),
     );
     if (!documents) return { status: 400 as const, error: "Ajout ou retrait de document invalide. Seuls les documents de cette fiche peuvent être retirés et les nouveaux fichiers doivent avoir été téléversés par votre compte et vérifiés." };
     valeurs.documents = documents;
@@ -189,7 +187,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
       after: createConventionSnapshot(updated),
     });
     await notifyConventionChange(tx, user, current, updated, reference);
-    await attachPendingDocuments(tx, documents);
+    await attachPendingDocuments(tx, documents, pending);
     const remainingDocumentPaths = new Set(getConventionDocuments(updated).map(document => document.objectPath));
     const detachedDocumentPaths = getConventionDocuments(current)
       .map(document => document.objectPath)

@@ -56,14 +56,40 @@ export function mapPaymentsToApi(lines: SituationVersementAnnuelle[]): PaymentSi
   });
 }
 
+// Projection explicite sans historiques, commentaires ni pièces jointes.
+export const conventionRowColumns = {
+  id: conventionColumns.id,
+  nomConvention: conventionColumns.nomConvention,
+  rattachement: conventionColumns.rattachement,
+  dernierComite: conventionColumns.dernierComite,
+  statutConvention: conventionColumns.statutConvention,
+  prochaineEcheance: conventionColumns.prochaineEcheance,
+  enveloppeBudgetaire: conventionColumns.enveloppeBudgetaire,
+  contributionRegion: conventionColumns.contributionRegion,
+  niveauAlerte: conventionColumns.niveauAlerte,
+  joursRestants: conventionColumns.joursRestants,
+};
+
+export function toApiConventionRow(ligne: Pick<LigneConvention, keyof typeof conventionRowColumns>) {
+  return {
+    id: ligne.id,
+    nomConvention: ligne.nomConvention,
+    rattachement: ligne.rattachement,
+    dernierComite: ligne.dernierComite,
+    statutConvention: ligne.statutConvention,
+    prochaineEcheance: ligne.prochaineEcheance,
+    enveloppeBudgetaire: toNumberOrNull(ligne.enveloppeBudgetaire),
+    contributionRegion: toNumberOrNull(ligne.contributionRegion),
+    alerte: buildAlert(ligne.niveauAlerte, ligne.joursRestants),
+  };
+}
+
 /** Ligne de base -> objet Convention du contrat OpenAPI. */
 export function toApiConvention(ligne: LigneConvention) {
   return {
-    id: ligne.id,
+    ...toApiConventionRow(ligne),
     version: ligne.version,
-    nomConvention: ligne.nomConvention,
     objetConventionFr: ligne.objetConventionFr,
-    rattachement: ligne.rattachement,
     responsableProjet: ligne.responsableProjet,
     typeSession: ligne.typeSession,
     session: ligne.session,
@@ -71,8 +97,6 @@ export function toApiConvention(ligne: LigneConvention) {
     presidenceComite: ligne.presidenceComite,
     membresComite: ligne.membresComite,
     frequenceReunions: ligne.frequenceReunions,
-    enveloppeBudgetaire: toNumberOrNull(ligne.enveloppeBudgetaire),
-    contributionRegion: toNumberOrNull(ligne.contributionRegion),
     porteurProjet: ligne.porteurProjet,
     maitriseOuvrage: ligne.maitrisesOuvrage ?? (ligne.maitriseOuvrage ? [ligne.maitriseOuvrage] : []),
     maitriseOuvrageDeleguee: ligne.maitrisesOuvrageDeleguees ??
@@ -84,7 +108,6 @@ export function toApiConvention(ligne: LigneConvention) {
     provincesPrefectures: ligne.provincesPrefectures ?? [],
     communes: ligne.communes ?? [],
     prochainComite: ligne.prochainComite,
-    dernierComite: ligne.dernierComite,
     dernierComiteNote: ligne.dernierComiteNote,
     pv: ligne.pv,
     decision: ligne.decision,
@@ -95,13 +118,10 @@ export function toApiConvention(ligne: LigneConvention) {
     documentConvention: ligne.documentConvention,
     documents: getConventionDocuments(ligne),
     ficheTechnique: ligne.ficheTechnique,
-    statutConvention: ligne.statutConvention,
-    prochaineEcheance: ligne.prochaineEcheance,
     prochaineEcheanceNote: ligne.prochaineEcheanceNote,
     natureFonds: ligne.natureFonds,
     commentaires: ligne.commentaires,
     sourceImport: ligne.sourceImport,
-    alerte: buildAlert(ligne.niveauAlerte, ligne.joursRestants),
     creeLe: ligne.createdAt.toISOString(),
     modifieLe: ligne.updatedAt.toISOString(),
   };

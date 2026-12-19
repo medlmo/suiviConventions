@@ -1,10 +1,10 @@
 import type { Convention } from "@workspace/api-client-react";
 import {
   versBrouillon as financialDraftFromApi,
-} from "@/components/suivi-financier-editor";
+} from "./suivi-financier";
 import {
   versBrouillonVersements as paymentDraftFromApi,
-} from "@/components/situation-versements-volet";
+} from "./situation-versements";
 import type { ConventionDetailInput } from "@/lib/convention-detail-schema";
 
 export type DraftField = keyof ConventionDetailInput;

@@ -10,7 +10,7 @@ import {
   secteursTable,
 } from "@workspace/db";
 import { adminRequired } from "../../lib/auth";
-import { loadReferenceData } from "../../lib/reference-data";
+import { initializeReferenceData, loadReferenceData } from "../../lib/reference-data";
 import { postgresErrorCode } from "../../lib/database-errors";
 import { isReferenceDataKind, renameReferenceDataEntry } from "../../lib/reference-data-rename";
 import { isCommuneName, isProvinceOrPrefecture } from "../conventions/validation";
@@ -53,7 +53,7 @@ router.post("/admin/reference-data/:kind", adminRequired, async (req, res): Prom
     return;
   }
 
-  await loadReferenceData();
+  await initializeReferenceData();
   try {
     const result = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
@@ -113,7 +113,7 @@ router.patch("/admin/reference-data/:kind/:id", adminRequired, async (req, res):
     return;
   }
 
-  await loadReferenceData();
+  await initializeReferenceData();
   try {
     if (associationOnly) {
       const provincePrefectureId = params.data.provincePrefectureId;

@@ -9,7 +9,7 @@ import {
   toSessionUser,
 } from "../../lib/auth";
 import {
-  loadReferenceData,
+  initializeReferenceData,
   loadReferenceDataFrom,
   isKnownDirectorate,
   divisionBelongsToDirectorate,
@@ -112,7 +112,7 @@ router.post("/admin/users", adminRequired, async (req, res): Promise<void> => {
     division: typeof body.division === "string" ? body.division : null,
     service: typeof body.service === "string" ? body.service : null,
   };
-  await loadReferenceData();
+  await initializeReferenceData();
   try {
     const passwordHash = await hashPassword(body.password);
     const outcome = await db.transaction(async (tx) => {
@@ -189,7 +189,7 @@ router.patch("/admin/users/:id", adminRequired, async (req, res): Promise<void> 
     return;
   }
   try {
-    await loadReferenceData();
+    await initializeReferenceData();
     const outcome = await db.transaction(async (tx) => {
       await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
       const reference = await loadReferenceDataFrom(tx);

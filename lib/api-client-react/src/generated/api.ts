@@ -36,6 +36,7 @@ import type {
   ConventionExportInput,
   ConventionInput,
   ConventionPage,
+  ConventionRowPage,
   ConventionUpdate,
   DeleteConventionParams,
   DocumentUploadBytes,
@@ -48,6 +49,7 @@ import type {
   HealthStatus,
   ListAlertesParams,
   ListAuditParams,
+  ListConventionRowsParams,
   ListConventionsParams,
   ListNotificationsParams,
   LoginInput,
@@ -2933,6 +2935,98 @@ export function useGetOverviewConventions<TData = Awaited<ReturnType<typeof getO
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetOverviewConventionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListConventionRowsUrl = (params?: ListConventionRowsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["partenaires"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/conventions/liste?${stringifiedParams}` : `/api/conventions/liste`
+}
+
+/**
+ * @summary Liste paginée limitée aux champs du tableau et des cartes
+ */
+export const listConventionRows = async (params?: ListConventionRowsParams, options?: Parameters<typeof customFetch>[1]): Promise<ConventionRowPage> => {
+
+  return customFetch<ConventionRowPage>(getListConventionRowsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConventionRowsQueryKey = (params?: ListConventionRowsParams,) => {
+    return [
+    `/api/conventions/liste`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListConventionRowsQueryOptions = <TData = Awaited<ReturnType<typeof listConventionRows>>, TError = ErrorType<Erreur>>(params?: ListConventionRowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConventionRows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConventionRowsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConventionRows>>> = ({ signal }) => listConventionRows(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConventionRows>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConventionRowsQueryResult = NonNullable<Awaited<ReturnType<typeof listConventionRows>>>
+export type ListConventionRowsQueryError = ErrorType<Erreur>
+
+
+/**
+ * @summary Liste paginée limitée aux champs du tableau et des cartes
+ */
+
+export function useListConventionRows<TData = Awaited<ReturnType<typeof listConventionRows>>, TError = ErrorType<Erreur>>(
+ params?: ListConventionRowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConventionRows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConventionRowsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

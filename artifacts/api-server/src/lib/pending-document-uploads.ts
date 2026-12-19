@@ -43,27 +43,40 @@ export async function finalizeTrackedUpload(upload: StagedUpload): Promise<Verif
   });
 }
 
-/** Called within the convention transaction, after its shared advisory lock. */
-export async function isPendingUploadOwnedBy(
-  tx: Transaction, objectPath: string, ownerId: number,
-): Promise<boolean> {
-  const [pending] = await tx.select({ objectPath: pendingDocumentUploadsTable.objectPath })
+// Bloquer les dépôts dans un ordre stable même lorsque deux formulaires
+// les joignent en ordre inverse. L’ordre métier des documents reste intact.
+export async function lockPendingUploads(
+  tx: Transaction,
+  ownerId: number,
+  input: {
+    documentsAjoutes?: readonly { objectPath: string }[] | null;
+    documentConvention?: string | null;
+    pv?: string | null;
+  },
+): Promise<ReadonlySet<string>> {
+  const paths = [
+    ...(input.documentsAjoutes ?? []).map(item => item.objectPath),
+    input.documentConvention, input.pv,
+  ].filter((path): path is string => Boolean(path));
+  if (!paths.length) return new Set();
+  const pending = await tx.select({ objectPath: pendingDocumentUploadsTable.objectPath })
     .from(pendingDocumentUploadsTable)
     .where(and(
-      eq(pendingDocumentUploadsTable.objectPath, objectPath),
+      inArray(pendingDocumentUploadsTable.objectPath, paths),
       eq(pendingDocumentUploadsTable.ownerId, ownerId),
       eq(pendingDocumentUploadsTable.state, "ready"),
       gt(pendingDocumentUploadsTable.expiresAt, sql`now()`),
     ))
+    .orderBy(pendingDocumentUploadsTable.objectPath)
     .for("update");
-  return !!pending;
+  return new Set(pending.map(row => row.objectPath));
 }
 
 /** Removing the intent commits or rolls back together with the convention. */
 export async function attachPendingDocuments(
-  tx: Transaction, documents: readonly { objectPath: string }[],
+  tx: Transaction, documents: readonly { objectPath: string }[], pending: ReadonlySet<string>,
 ): Promise<void> {
-  const paths = [...new Set(documents.map(document => document.objectPath))];
+  const paths = documents.map(document => document.objectPath).filter(path => pending.has(path));
   if (paths.length) {
     await tx.delete(pendingDocumentUploadsTable)
       .where(inArray(pendingDocumentUploadsTable.objectPath, paths));

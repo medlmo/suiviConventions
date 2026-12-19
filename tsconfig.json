@@ -4,6 +4,9 @@
   "files": [],
   "references": [
     {
+      "path": "./lib/convention-domain"
+    },
+    {
       "path": "./lib/db"
     },
     {

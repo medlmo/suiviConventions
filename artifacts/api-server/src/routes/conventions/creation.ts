@@ -1,15 +1,16 @@
 import { Router, type IRouter } from "express";
-import { eq, sql } from "drizzle-orm";
-import { db, conventionsTable, conventionAuditTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { conventionsTable, conventionAuditTable } from "@workspace/db";
 import { CreateConventionBody, CreateConventionResponse } from "@workspace/api-zod";
 import { areAssignmentsValid, canEditConventions } from "../../lib/convention-access";
 import { notifyConventionChange } from "../../lib/notifications";
 import { conventionColumns, toApiConvention, toConventionColumns } from "../../lib/conventions-mapper";
 import { calculateDeadline } from "../../lib/echeances";
 import { prepareDocumentHistory } from "../../lib/document-history";
-import { attachPendingDocuments, isPendingUploadOwnedBy } from "../../lib/pending-document-uploads";
+import { attachPendingDocuments, lockPendingUploads } from "../../lib/pending-document-uploads";
 import { recordRequestFailure } from "../../lib/http-logging";
-import { loadReferenceData, loadReferenceDataFrom, getServiceScope } from "../../lib/reference-data";
+import { withConventionWrite } from "../../lib/convention-transaction";
+import { getServiceScope } from "../../lib/reference-data";
 import { verifyStoredDocument, createConventionSnapshot, assertValidApiResponse } from "./commun";
 import {
   doesContributionExceedBudget,
@@ -51,17 +52,15 @@ router.post("/conventions", async (req, res): Promise<void> => {
     return;
   }
   const user = req.user!;
-  await loadReferenceData();
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
+  const result = await withConventionWrite(async (tx, reference) => {
+    const pending = await lockPendingUploads(tx, user.id, parsed.data);
     const documents = await prepareDocumentHistory(
       null,
       parsed.data,
       verifyStoredDocument,
-      objectPath => isPendingUploadOwnedBy(tx, objectPath, user.id),
+      objectPath => pending.has(objectPath),
     );
     if (!documents) return { status: 400 as const, error: ERREUR_DOCUMENT };
-    const reference = await loadReferenceDataFrom(tx);
     const valeurs = toConventionColumns(parsed.data);
     valeurs.documents = documents;
     applyAddedDocumentColumns(valeurs, parsed.data.documentsAjoutes);
@@ -119,7 +118,7 @@ router.post("/conventions", async (req, res): Promise<void> => {
       after: createConventionSnapshot(created),
     });
     await notifyConventionChange(tx, user, null, created, reference);
-    await attachPendingDocuments(tx, documents);
+    await attachPendingDocuments(tx, documents, pending);
     const [line] = await tx.select(conventionColumns)
       .from(conventionsTable)
       .where(eq(conventionsTable.id, created.id));

@@ -1,9 +1,9 @@
 import { Router, type IRouter } from "express";
-import { and, eq, isNull, sql } from "drizzle-orm";
-import { db, conventionsTable, conventionAuditTable } from "@workspace/db";
+import { and, eq, isNull } from "drizzle-orm";
+import { conventionsTable, conventionAuditTable } from "@workspace/db";
 import { DeleteConventionParams } from "@workspace/api-zod";
 import { isConventionAccessible, canEditConventions } from "../../lib/convention-access";
-import { loadReferenceData, loadReferenceDataFrom } from "../../lib/reference-data";
+import { withConventionWrite } from "../../lib/convention-transaction";
 import { createConventionSnapshot } from "./commun";
 
 const router: IRouter = Router();
@@ -24,10 +24,7 @@ router.delete("/conventions/:id", async (req, res): Promise<void> => {
     res.status(400).json({ error: "Le paramètre version est obligatoire." });
     return;
   }
-  await loadReferenceData();
-  const result = await db.transaction(async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
-    const reference = await loadReferenceDataFrom(tx);
+  const result = await withConventionWrite(async (tx, reference) => {
     const [current] = await tx.select().from(conventionsTable)
       .where(and(eq(conventionsTable.id, params.data.id), isNull(conventionsTable.deletedAt)))
       .for("update");

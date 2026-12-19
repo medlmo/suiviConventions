@@ -611,7 +611,7 @@ paths:
       operationId: listConventions
       tags: [conventions]
       summary: Liste paginée et filtrée des conventions
-      parameters:
+      parameters: &conventionListParameters
         - name: q
           in: query
           description: Recherche texte dans les conventions, responsables, porteurs de projet, maîtrises d'ouvrage, partenaires et territoires. Supporte l'arabe.
@@ -867,6 +867,25 @@ paths:
               schema: { $ref: "#/components/schemas/OverviewConventionPage" }
         "400":
           description: Filtres invalides
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Erreur" }
+
+  /conventions/liste:
+    get:
+      operationId: listConventionRows
+      tags: [conventions]
+      summary: Liste paginée limitée aux champs du tableau et des cartes
+      parameters: *conventionListParameters
+      responses:
+        "200":
+          description: Page de résultats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConventionRowPage"
+        "403":
+          description: Le filtre par session est réservé aux chefs de service
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Erreur" }
@@ -1596,6 +1615,32 @@ components:
         prochaineEcheanceNote: { type: ["string", "null"] }
         natureFonds: { type: ["string", "null"] }
         commentaires: { type: ["string", "null"] }
+
+    ConventionRow:
+      type: object
+      required: [id, nomConvention, rattachement, statutConvention, dernierComite, prochaineEcheance, enveloppeBudgetaire, contributionRegion, alerte]
+      properties:
+        id: { type: integer }
+        nomConvention: { type: string }
+        rattachement: { type: ["string", "null"] }
+        statutConvention: { type: ["string", "null"] }
+        dernierComite: { type: ["string", "null"], format: date }
+        prochaineEcheance: { type: ["string", "null"], format: date }
+        enveloppeBudgetaire: { type: ["number", "null"] }
+        contributionRegion: { type: ["number", "null"] }
+        alerte: { $ref: "#/components/schemas/Alerte" }
+
+    ConventionRowPage:
+      type: object
+      required: [items, total, page, pageSize, totalPages]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ConventionRow" }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        totalPages: { type: integer }
 
     ConventionPage:
       type: object

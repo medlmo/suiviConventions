@@ -22,7 +22,7 @@ export async function enqueueDetachedDocumentsForPurge(
   tx: DatabaseExecutor,
   objectPaths: Iterable<string>,
 ): Promise<void> {
-  const managedPaths = [...new Set(objectPaths)].filter(path => DOCUMENT_OBJECT_PATH.test(path));
+  const managedPaths = [...new Set(objectPaths)].filter(path => DOCUMENT_OBJECT_PATH.test(path)).sort();
   if (managedPaths.length === 0) return;
 
   const purgeAfter = new Date(Date.now() + RETENTION_MS);

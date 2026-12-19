@@ -26,7 +26,7 @@ type ReferenceExecutor = Pick<typeof db, "select">;
 
 let referenceDataInitialized = false;
 
-async function initializeReferenceData(): Promise<void> {
+export async function initializeReferenceData(): Promise<void> {
   if (referenceDataInitialized) return;
   await db.transaction(async (tx) => {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(741024, 1)`);
