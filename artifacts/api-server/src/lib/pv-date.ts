@@ -1,3 +1,4 @@
+import { isCalendarDate } from "../../../../lib/convention-domain/src/suivi.ts";
 export type NormalizedCommitteeMinutesDate =
   | { ok: true; date: string | null }
   | { ok: false };
@@ -18,11 +19,7 @@ export function normalizeCommitteeMinutesDate(value: unknown): NormalizedCommitt
     return { ok: false };
   }
 
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year!, month! - 1, day!));
-  return date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month! - 1 &&
-    date.getUTCDate() === day
+  return isCalendarDate(value)
     ? { ok: true, date: value }
     : { ok: false };
 }

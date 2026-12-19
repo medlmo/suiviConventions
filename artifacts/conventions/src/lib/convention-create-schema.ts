@@ -1,3 +1,4 @@
+import { doesContributionExceedBudget } from "../../../../lib/convention-domain/src/finances.ts";
 import * as z from "zod";
 import { montantOptionnel } from "./convention-form-schema-common";
 
@@ -42,8 +43,7 @@ export const conventionCreateSchema = z.object({
   })).max(50).default([]),
   commentaires: z.string().nullable().optional(),
 }).superRefine((values, context) => {
-  if (values.enveloppeBudgetaire != null && values.contributionRegion != null &&
-      values.contributionRegion > values.enveloppeBudgetaire) {
+  if (doesContributionExceedBudget(values.enveloppeBudgetaire, values.contributionRegion)) {
     context.addIssue({
       code: "custom",
       path: ["contributionRegion"],

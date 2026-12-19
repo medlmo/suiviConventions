@@ -1,3 +1,4 @@
+import { isValidAmount, MONTANT_MAX, toBigCents } from "../../../../lib/convention-domain/src/finances.ts";
 import type { SuiviFinancier } from "@workspace/api-client-react";
 
 /** Brouillon éditable : une cellule vide signifie « non renseigné », jamais zéro. */
@@ -7,14 +8,13 @@ export type SuiviFinancierBrouillon = {
 };
 
 export const MONTANT_REGEX = /^\d{1,13}([.,]\d{1,2})?$/;
-export const MONTANT_MAX = 9999999999999.99;
+export { MONTANT_MAX };
 
 export function parseMontant(valeur: string): number | null {
   const v = valeur.trim().replace(/\s/g, "");
   if (!v || !MONTANT_REGEX.test(v)) return null;
   const n = Number(v.replace(",", "."));
-  // Même contrôle strict que le serveur : aucune tolérance sur les décimales.
-  return Number.isFinite(n) && n >= 0 && n <= MONTANT_MAX && Number(n.toFixed(2)) === n ? n : null;
+  return isValidAmount(n) ? n : null;
 }
 
 export function versBrouillon(suivi?: SuiviFinancier | null): SuiviFinancierBrouillon {
@@ -43,5 +43,5 @@ export function versApi(brouillon: SuiviFinancierBrouillon): SuiviFinancier {
 
 export function somme(valeurs: string[]): bigint | null {
   const nombres = valeurs.map(parseMontant).filter((n): n is number => n !== null);
-  return nombres.length ? nombres.reduce((total, n) => total + BigInt(Math.round(n * 100)), 0n) : null;
+  return nombres.length ? nombres.reduce((total, n) => total + toBigCents(n), 0n) : null;
 }

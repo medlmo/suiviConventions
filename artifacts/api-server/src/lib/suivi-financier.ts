@@ -1,10 +1,8 @@
+import { isValidYear, isValidAmount } from "../../../../lib/convention-domain/src/finances.ts";
 import type { SuiviFinancier } from "@workspace/db";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-const isValidYear = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 1900 && value <= 2200;
-
 /** Validate raw JSON before generated numeric coercions can turn blank amounts into zero. */
 export function getFinancialTrackingValidationError(value: unknown): string | null {
   if (!isRecord(value) || !Array.isArray(value.annees) || !Array.isArray(value.lignes)) {
@@ -33,8 +31,7 @@ export function getFinancialTrackingValidationError(value: unknown): string | nu
       }
       presentes.add(contribution.annee);
       const montant = contribution.montant;
-      if (typeof montant !== "number" || !Number.isFinite(montant) || montant < 0 ||
-          montant > 9999999999999.99 || Number(montant.toFixed(2)) !== montant) {
+      if (!isValidAmount(montant)) {
         return "Les contributions doivent être des montants positifs ou nuls en MAD, avec deux décimales maximum.";
       }
     }

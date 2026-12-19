@@ -1,3 +1,4 @@
+import { totalPaid } from "../../../../lib/convention-domain/src/finances.ts";
 import { getTableColumns, or, sql, type SQL } from "drizzle-orm";
 import { conventionsTable, type SituationVersementAnnuelle, type SuiviFinancier } from "@workspace/db";
 import { getConventionDocuments } from "./document-history-mapper";
@@ -35,8 +36,7 @@ export function mapPaymentsToApi(lines: SituationVersementAnnuelle[]): PaymentSi
         montant: installment.montant,
         ...(installment.dateVersement ? { dateVersement: installment.dateVersement } : {}),
       }));
-      const paidAmountCents = tranches.reduce((total, tranche) => total + Math.round(tranche.montant * 100), 0);
-      const paidAmount = tranches.length > 0 ? paidAmountCents / 100 : line.montantVerse;
+      const paidAmount = tranches.length > 0 ? totalPaid(tranches, t => t.montant) : line.montantVerse;
       return {
         annee: line.annee,
         partenaire: "partenaire" in line ? getDisplayPartnerName(line.partenaire) : PARTENAIRE_REGION,
@@ -228,7 +228,7 @@ export function toConventionColumns(payload: ChampsEcrivables): ConventionColumn
     columns.situationVersements = payload.situationVersements.map(line => ({
       annee: line.annee,
       partenaire: getDisplayPartnerName(line.partenaire),
-      montantVerse: line.tranches.reduce((total, tranche) => total + Math.round(tranche.montant * 100), 0) / 100,
+      montantVerse: totalPaid(line.tranches, tranche => tranche.montant),
       tranches: line.tranches.map((tranche) => {
         const dateVersement = toCalendarDate(tranche.dateVersement);
         return { montant: tranche.montant, ...(dateVersement ? { dateVersement } : {}) };

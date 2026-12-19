@@ -1,3 +1,5 @@
+import { isCalendarDate } from "../../../../../lib/convention-domain/src/suivi.ts";
+import { doesContributionExceedBudget, isValidAmount } from "../../../../../lib/convention-domain/src/finances.ts";
 import { getFinancialTrackingValidationError } from "../../lib/suivi-financier";
 import { getPhysicalProgressValidationError } from "../../lib/avancement-physique";
 import { getPaymentSituationValidationError } from "../../lib/situation-versements";
@@ -13,7 +15,6 @@ const CHAMPS_DATE_CORPS = [
 ] as const;
 
 const CHAMPS_MONTANT_CORPS = ["enveloppeBudgetaire", "contributionRegion"] as const;
-const MONTANT_MAXIMUM = 9999999999999.99;
 export const ERREUR_CONTRIBUTION = "La contribution de la Région (MAD) ne peut pas dépasser l'enveloppe budgétaire (MAD).";
 export const ERREUR_DOCUMENT = "Les documents ajoutés doivent avoir été téléversés par votre compte et être des PDF ou des documents Word de 10 Mo maximum.";
 
@@ -33,24 +34,14 @@ function normaliserMontantOptionnel(
     return { ok: false };
   }
 
-  if (
-    !Number.isFinite(montant) ||
-    montant < 0 ||
-    montant > MONTANT_MAXIMUM ||
-    Number(montant.toFixed(2)) !== montant
-  ) {
+  if (!isValidAmount(montant)) {
     return { ok: false };
   }
 
   return { ok: true, montant };
 }
 
-export function doesContributionExceedBudget(
-  enveloppe: number | string | null | undefined,
-  contribution: number | string | null | undefined,
-): boolean {
-  return enveloppe != null && contribution != null && Number(contribution) > Number(enveloppe);
-}
+export { doesContributionExceedBudget };
 
 const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -98,13 +89,7 @@ export function normalizeConventionPayload(
     if (typeof rawValue !== "string" || !JOUR_ISO.test(rawValue)) {
       return { ok: false, error: `Le champ « ${field} » doit être une date au format AAAA-MM-JJ.` };
     }
-    const [year, month, day] = rawValue.split("-").map(Number);
-    const parsedDate = new Date(Date.UTC(year!, month! - 1, day!));
-    if (
-      parsedDate.getUTCFullYear() !== year ||
-      parsedDate.getUTCMonth() !== month! - 1 ||
-      parsedDate.getUTCDate() !== day
-    ) {
+    if (!isCalendarDate(rawValue)) {
       return { ok: false, error: `Le champ « ${field} » ne correspond pas à une date réelle du calendrier.` };
     }
   }

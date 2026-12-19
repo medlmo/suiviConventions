@@ -1,3 +1,4 @@
+import { doesContributionExceedBudget, isValidYear } from "../../../../lib/convention-domain/src/finances.ts";
 import * as z from "zod";
 import {
   COMMENTAIRE_MAX,
@@ -80,7 +81,7 @@ export const conventionDetailSchema = z.object({
   }
   const suivi = values.suiviFinancier;
   const addError = (message: string) => context.addIssue({ code: "custom", path: ["suiviFinancier"], message });
-  if (suivi.annees.some((year) => !Number.isInteger(year) || year < 1900 || year > 2200)) addError("Les années doivent être des entiers entre 1900 et 2200.");
+  if (suivi.annees.some((year) => !isValidYear(year))) addError("Les années doivent être des entiers entre 1900 et 2200.");
   if (new Set(suivi.annees).size !== suivi.annees.length) addError("Une année est présente plusieurs fois.");
   const eligiblePartners = values.partenaires ?? [];
   const seen = new Set<string>();
@@ -94,8 +95,7 @@ export const conventionDetailSchema = z.object({
       if (raw && parseMontant(raw) === null) addError(`Montant invalide pour « ${line.partenaire || "ligne sans partenaire"} » en ${year} (positif ou nul, 2 décimales, 9 999 999 999 999,99 maximum).`);
     }
   });
-  if (values.enveloppeBudgetaire != null && values.contributionRegion != null &&
-      values.contributionRegion > values.enveloppeBudgetaire) {
+  if (doesContributionExceedBudget(values.enveloppeBudgetaire, values.contributionRegion)) {
     context.addIssue({
       code: "custom",
       path: ["contributionRegion"],

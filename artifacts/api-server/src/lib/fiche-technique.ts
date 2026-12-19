@@ -1,3 +1,4 @@
+import { paymentRate, toBigCents as montantCentimes } from "../../../../lib/convention-domain/src/finances.ts";
 import {
   AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, Packer,
   PageNumber, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun,
@@ -52,10 +53,6 @@ function pourcentageContributionRegion(contribution?: number | null, enveloppe?:
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   }).format(arrondiSuperieur)} %`;
-}
-
-function montantCentimes(value: number): bigint {
-  return BigInt(Math.round(value * 100));
 }
 
 function formaterCentimes(value: bigint): string {
@@ -268,7 +265,7 @@ function tableauSituationVersements(convention: ConventionApi): Table {
         ? "— (contribution non renseignée)"
         : contributionCentimes === 0n
           ? "— (contribution nulle)"
-          : `${(Number(totalCentimes) / Number(contributionCentimes) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
+          : `${paymentRate(totalCentimes, contributionCentimes).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
       const dates = ligne.tranches.length > 0
         ? ligne.tranches.map(tranche => texte(dateFr(tranche.dateVersement)))
         : [texte("—", false, BLACK)];

@@ -1,3 +1,4 @@
+import { getDisplayPartnerName, PARTENAIRE_REGION, isValidYear, MONTANT_MAX, totalPaid, toCents, paymentRate } from "../../../../lib/convention-domain/src/finances.ts";
 import type { SituationVersementAnnuelleInput } from "@workspace/api-client-react";
 import { parseMontant } from "./suivi-financier";
 import { dateCalendaireValide } from "./avancement-physique";
@@ -16,9 +17,7 @@ export type VersementApi = {
 };
 
 export const VERSEMENTS_MAX_LIGNES = 301;
-export const PARTENAIRE_REGION = "Région Souss Massa";
-export const nomPartenaireNormalise = (partenaire: string) =>
-  partenaire === "Région Souss-Massa" ? PARTENAIRE_REGION : partenaire;
+export { PARTENAIRE_REGION, getDisplayPartnerName as nomPartenaireNormalise };
 
 export function versBrouillonVersements(values?: VersementApi[] | null): VersementBrouillon[] {
   return [...(values ?? [])]
@@ -42,7 +41,7 @@ export function versBrouillonVersements(values?: VersementApi[] | null): Verseme
           : [];
       return {
         annee: v.annee,
-        partenaire: nomPartenaireNormalise(v.partenaire || PARTENAIRE_REGION),
+        partenaire: getDisplayPartnerName(v.partenaire || PARTENAIRE_REGION),
         tranches,
       };
     });
@@ -69,7 +68,7 @@ export function erreursVersements(draft: VersementBrouillon[]): string[] {
   if (draft.length > VERSEMENTS_MAX_LIGNES) erreurs.push(`Situation des versements : ${VERSEMENTS_MAX_LIGNES} lignes au maximum.`);
   for (const v of draft) {
     const a = v.annee;
-    if (!Number.isInteger(a) || a < 1900 || a > 2200) erreurs.push(`Versements : année ${a} hors de l'intervalle 1900–2200.`);
+    if (!isValidYear(a)) erreurs.push(`Versements : année ${a} hors de l'intervalle 1900–2200.`);
     if (!v.partenaire.trim()) erreurs.push(`Versements ${a} : choisissez un partenaire.`);
     if (v.tranches.length > 100) erreurs.push(`Versements ${a} : 100 tranches au maximum.`);
     v.tranches.forEach((t, index) => {
@@ -81,18 +80,14 @@ export function erreursVersements(draft: VersementBrouillon[]): string[] {
       if (date && !dateCalendaireValide(date)) erreurs.push(`Versements ${a}, tranche ${tranche} : date de versement invalide (AAAA-MM-JJ).`);
     });
     const montantVerse = totalVerse(v);
-    if (montantVerse > 9999999999999.99) erreurs.push(`Versements ${a} : le total versé dépasse la limite autorisée.`);
+    if (montantVerse > MONTANT_MAX) erreurs.push(`Versements ${a} : le total versé dépasse la limite autorisée.`);
   }
   return erreurs;
 }
 
 type Taux = { valeur: number } | { indisponible: string };
 export function totalVerse(v: VersementBrouillon): number {
-  const centimes = v.tranches.reduce((total, tranche) => {
-    const montant = parseMontant(tranche.montant);
-    return total + (montant === null ? 0 : Math.round(montant * 100));
-  }, 0);
-  return centimes / 100;
+  return totalPaid(v.tranches, tranche => parseMontant(tranche.montant) ?? 0);
 }
 
 export function contributionPartenaire(
@@ -114,5 +109,5 @@ export function calculTaux(total: number, contribution: number | null): Taux {
   if (contribution === null) return { indisponible: "Contribution du partenaire non renseignée pour cette année." };
   if (contribution === 0) return { indisponible: "Contribution du partenaire nulle : division par zéro impossible." };
   // Calcul en centimes pour éviter les erreurs d'arrondi flottant.
-  return { valeur: (Math.round(total * 100) / Math.round(contribution * 100)) * 100 };
+  return { valeur: paymentRate(toCents(total), toCents(contribution)) };
 }

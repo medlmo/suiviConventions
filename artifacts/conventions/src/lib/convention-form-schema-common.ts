@@ -1,10 +1,10 @@
+import { MONTANT_MAX } from "../../../../lib/convention-domain/src/finances.ts";
 import * as z from "zod";
 
-const MONTANT_MAXIMUM = 9999999999999.99;
 const montantNumerique = z.number()
   .finite()
   .min(0, "Le montant doit être positif ou nul.")
-  .max(MONTANT_MAXIMUM, "Le montant ne peut pas dépasser 9 999 999 999 999,99 MAD.")
+  .max(MONTANT_MAX, "Le montant ne peut pas dépasser 9 999 999 999 999,99 MAD.")
   .refine(value => Number(value.toFixed(2)) === value, "Le montant doit comporter deux décimales maximum.");
 
 const montantTexte = z.string()

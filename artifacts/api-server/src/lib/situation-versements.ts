@@ -1,19 +1,11 @@
+import { isCalendarDate } from "../../../../lib/convention-domain/src/suivi.ts";
+import { PARTENAIRE_REGION, getDisplayPartnerName, isRegionalPartner, isValidAmount, isValidYear, toCents } from "../../../../lib/convention-domain/src/finances.ts";
 import { isDeepStrictEqual } from "node:util";
 import type { SituationVersementAnnuelle } from "@workspace/db";
 
 export type PaymentSituationLine = Extract<SituationVersementAnnuelle, { partenaire: string }>;
 
-/** Contrôle du JSON brut avant les coercitions numériques et calendaires générées. */
-export const PARTENAIRE_REGION = "Région Souss Massa";
-const PARTENAIRE_REGION_HISTORIQUE = "Région Souss-Massa";
-
-export function isRegionalPartner(partner: string): boolean {
-  return partner === PARTENAIRE_REGION || partner === PARTENAIRE_REGION_HISTORIQUE;
-}
-
-export function getDisplayPartnerName(partner: string): string {
-  return isRegionalPartner(partner) ? PARTENAIRE_REGION : partner;
-}
+export { PARTENAIRE_REGION, getDisplayPartnerName, isRegionalPartner };
 
 export function getPaymentSituationValidationError(value: unknown): string | null {
   if (!Array.isArray(value) || value.length > 301) {
@@ -24,14 +16,13 @@ export function getPaymentSituationValidationError(value: unknown): string | nul
       return "Chaque ligne de versement doit contenir une année, un partenaire et ses montants.";
     }
     const { annee, partenaire, montantVerse, tranches } = line;
-    if (typeof annee !== "number" || !Number.isInteger(annee) || annee < 1900 || annee > 2200) {
+    if (!isValidYear(annee)) {
       return "Les années de la situation des versements doivent être comprises entre 1900 et 2200.";
     }
     if (typeof partenaire !== "string" || !partenaire.trim() || partenaire !== partenaire.trim()) {
       return "Chaque ligne de versement doit désigner un partenaire.";
     }
-    if (typeof montantVerse !== "number" || !Number.isFinite(montantVerse) || montantVerse < 0 ||
-        montantVerse > 9999999999999.99 || Number(montantVerse.toFixed(2)) !== montantVerse) {
+    if (!isValidAmount(montantVerse)) {
       return "Le montant versé doit être en MAD, positif ou nul, avec deux décimales maximum.";
     }
     if (!Array.isArray(tranches) || tranches.length > 100) {
@@ -43,21 +34,18 @@ export function getPaymentSituationValidationError(value: unknown): string | nul
         return "Chaque tranche doit contenir un montant.";
       }
       const { montant, dateVersement } = tranche;
-      if (typeof montant !== "number" || !Number.isFinite(montant) || montant <= 0 ||
-          montant > 9999999999999.99 || Number(montant.toFixed(2)) !== montant) {
+      if (!isValidAmount(montant) || montant <= 0) {
         return "Le montant de chaque tranche doit être supérieur à zéro, en MAD, avec deux décimales maximum.";
       }
       if (dateVersement !== undefined) {
         if (typeof dateVersement !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(dateVersement)) {
           return "La date de versement doit être une date réelle au format AAAA-MM-JJ.";
         }
-        const [a, m, j] = dateVersement.split("-").map(Number);
-        const d = new Date(Date.UTC(a!, m! - 1, j!));
-        if (d.getUTCFullYear() !== a || d.getUTCMonth() !== m! - 1 || d.getUTCDate() !== j) {
+        if (!isCalendarDate(dateVersement)) {
           return "La date de versement doit être une date réelle du calendrier.";
         }
       }
-      totalCentimes += Math.round(montant * 100);
+      totalCentimes += toCents(montant);
     }
     if (totalCentimes > 999999999999999 || Number((totalCentimes / 100).toFixed(2)) !== montantVerse) {
       return "Le total versé doit être égal à la somme des tranches de versement.";
