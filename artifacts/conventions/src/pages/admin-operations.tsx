@@ -1,8 +1,8 @@
 import type { AdminOperationalError } from "@workspace/api-client-react";
 import { useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, RefreshCw, ShieldAlert } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, Clock3, Database, HardDrive, RefreshCw, ShieldAlert } from "lucide-react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useOperationalErrorJournal, useOperationsSnapshot } from "@/hooks/use-operational-health";
+import { useAdminDocumentStorageMetrics, useOperationalErrorJournal, useOperationsSnapshot } from "@/hooks/use-operational-health";
 import { errorMessage } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -66,6 +66,21 @@ function duree(value: number | null): string {
   return value >= 1_000 ? `${(value / 1_000).toFixed(1)} s` : `${value} ms`;
 }
 
+function formatStorageBytes(value: number): string {
+  if (value < 1_024) return `${value.toLocaleString("fr-FR")} o`;
+  const megabytes = value / (1_024 * 1_024);
+  if (megabytes < 1_024) return `${megabytes.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`;
+  return `${(megabytes / 1_024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go`;
+}
+
+const storageOperationLabels = {
+  document_upload: "Écriture d’un document",
+  document_download: "Lecture d’un document",
+  document_delete: "Suppression d’un document",
+  quarantine_download: "Lecture en quarantaine",
+  quarantine_delete: "Suppression en quarantaine",
+} as const;
+
 function formatStatus(status: "unknown" | "ready" | "unavailable") {
   if (status === "ready") return "Disponible";
   if (status === "unavailable") return "Indisponible";
@@ -100,6 +115,7 @@ export default function AdminOperations() {
     ...(errorStatusClass === "all" ? {} : { statusClass: errorStatusClass }),
   };
   const query = useOperationsSnapshot();
+  const storageMetrics = useAdminDocumentStorageMetrics();
   const errorJournal = useOperationalErrorJournal(errorParams);
   if (query.isPending) {
     return <div className="space-y-6" aria-label="Chargement de la surveillance">
@@ -129,7 +145,7 @@ export default function AdminOperations() {
         <h1 className="mt-2 text-3xl font-semibold">État du service</h1>
         <p className="mt-1 text-muted-foreground">Disponibilité, performances et alertes actives.</p>
       </div>
-       <Button variant="outline" onClick={() => { void query.refetch(); void errorJournal.refetch(); }} disabled={query.isFetching || errorJournal.isFetching} data-testid="button-refresh-operations">
+       <Button variant="outline" onClick={() => { void query.refetch(); void storageMetrics.refetch(); void errorJournal.refetch(); }} disabled={query.isFetching || storageMetrics.isFetching || errorJournal.isFetching} data-testid="button-refresh-operations">
         <RefreshCw className={`mr-2 h-4 w-4 ${query.isFetching ? "animate-spin" : ""}`} /> Actualiser
       </Button>
     </div>
@@ -146,6 +162,64 @@ export default function AdminOperations() {
           </div>
         </CardContent>
       </Card>
+    </section>
+
+    <section aria-label="Performances du stockage documentaire" className="space-y-3" data-testid="document-storage-performance">
+      <div>
+        <h2 className="text-lg font-semibold">Stockage documentaire</h2>
+        <p className="text-sm text-muted-foreground">
+          Durées mesurées pendant les opérations réelles sur App Storage · toutes les instances · conservation de 30 jours.
+        </p>
+      </div>
+      {storageMetrics.isPending ? (
+        <Skeleton className="h-36 w-full" />
+      ) : storageMetrics.isError || !storageMetrics.data ? (
+        <Card><CardContent className="flex flex-wrap items-center gap-3 py-5" role="alert">
+          <p className="text-sm text-destructive">Les performances du stockage documentaire sont indisponibles : {errorMessage(storageMetrics.error)}</p>
+          <Button size="sm" variant="outline" onClick={() => void storageMetrics.refetch()}>Réessayer</Button>
+        </CardContent></Card>
+      ) : storageMetrics.data.operations.length === 0 ? (
+        <Card><CardContent className="flex items-center gap-3 py-6 text-sm text-muted-foreground" data-testid="empty-document-storage-metrics">
+          <HardDrive className="h-5 w-5 shrink-0" aria-hidden="true" />
+          Aucune opération de stockage enregistrée pendant les 30 derniers jours.
+        </CardContent></Card>
+      ) : (
+        <Card>
+          <CardContent className="overflow-x-auto p-0">
+            <table className="w-full min-w-[850px] text-sm">
+              <thead>
+                <tr className="border-b text-left text-xs text-muted-foreground">
+                  <th className="px-4 py-3 font-medium">Opération</th>
+                  <th className="px-3 py-3 text-right font-medium">Nombre</th>
+                  <th className="px-3 py-3 text-right font-medium">Échecs</th>
+                  <th className="px-3 py-3 text-right font-medium">Moyenne</th>
+                  <th className="px-3 py-3 text-right font-medium">p50</th>
+                  <th className="px-3 py-3 text-right font-medium">p95</th>
+                  <th className="px-3 py-3 text-right font-medium">Maximum</th>
+                  <th className="px-4 py-3 text-right font-medium">Volume réussi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {storageMetrics.data.operations.map(operation => (
+                  <tr key={operation.operation} className="border-b last:border-0" data-testid={`document-storage-${operation.operation}`}>
+                    <th scope="row" className="px-4 py-3 text-left font-medium">{storageOperationLabels[operation.operation]}</th>
+                    <td className="px-3 py-3 text-right tabular-nums">{operation.requestCount.toLocaleString("fr-FR")}</td>
+                    <td className={`px-3 py-3 text-right tabular-nums ${operation.failedCount ? "font-semibold text-destructive" : ""}`}>{operation.failedCount.toLocaleString("fr-FR")}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{duree(operation.averageDurationMs)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{duree(operation.p50DurationMs)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{duree(operation.p95DurationMs)}</td>
+                    <td className="px-3 py-3 text-right tabular-nums">{duree(operation.maxDurationMs)}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{formatStorageBytes(operation.bytesProcessed)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </CardContent>
+        </Card>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Les durées couvrent les appels de lecture, écriture et suppression auprès du stockage; le contrôle des fichiers n’est pas inclus dans la durée d’écriture.
+      </p>
     </section>
 
     <section aria-label="Métriques HTTP sur cinq minutes" className="space-y-3">

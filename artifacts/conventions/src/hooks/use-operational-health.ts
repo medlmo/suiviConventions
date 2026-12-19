@@ -1,7 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import {
+  getGetAdminDocumentStorageMetricsQueryKey,
   getGetAdminOperationalErrorsQueryKey,
   getGetAdminMailReminderLogQueryKey,
+  useGetAdminDocumentStorageMetrics,
   useGetAdminOperationalErrors,
   useGetAdminMailReminderLog,
   type GetAdminOperationalErrorsParams,
@@ -81,6 +83,19 @@ export function useOperationalErrorJournal(
   return useGetAdminOperationalErrors(params, {
     query: {
       queryKey: getGetAdminOperationalErrorsQueryKey(params),
+      enabled,
+      staleTime: 10_000,
+      refetchInterval: enabled ? 30_000 : false,
+      refetchOnWindowFocus: true,
+      retry: false,
+    },
+  });
+}
+
+export function useAdminDocumentStorageMetrics(enabled = true) {
+  return useGetAdminDocumentStorageMetrics({
+    query: {
+      queryKey: getGetAdminDocumentStorageMetricsQueryKey(),
       enabled,
       staleTime: 10_000,
       refetchInterval: enabled ? 30_000 : false,

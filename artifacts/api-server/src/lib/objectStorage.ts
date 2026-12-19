@@ -3,6 +3,7 @@ import type { File } from "@google-cloud/storage";
 import { inspectDocument, DOCUMENT_SECURITY_POLICY } from "./document-security";
 import { documentRejected } from "./document-security-errors";
 import { objectStorageClient } from "./object-storage-client";
+import { measureDocumentStorageOperation } from "./document-storage-metrics";
 
 export { objectStorageClient } from "./object-storage-client";
 
@@ -96,13 +97,19 @@ export class ObjectStorageService {
     let privateDir = this.getPrivateObjectDir();
     if (!privateDir.endsWith("/")) privateDir = `${privateDir}/`;
     const { bucketName, objectName } = parseObjectPath(`${privateDir}${relativePath}`);
-    await objectStorageClient.bucket(bucketName).file(objectName).delete({ ignoreNotFound: true });
+    await measureDocumentStorageOperation("document_delete", () =>
+      objectStorageClient.bucket(bucketName).file(objectName).delete({ ignoreNotFound: true }),
+    );
   }
 
   async readQuarantinedUpload(id: string): Promise<Buffer> {
     if (!UUID_PATTERN.test(id)) throw new ObjectNotFoundError();
     const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/quarantine/${id}`);
-    const [bytes] = await objectStorageClient.bucket(bucketName).file(objectName).download();
+    const [bytes] = await measureDocumentStorageOperation(
+      "quarantine_download",
+      () => objectStorageClient.bucket(bucketName).file(objectName).download(),
+      result => result[0].length,
+    );
     if (bytes.length < 1 || bytes.length > DOCUMENT_MAX_SIZE_BYTES) throw new InvalidDocumentError();
     return bytes;
   }
@@ -110,7 +117,9 @@ export class ObjectStorageService {
   async deleteQuarantinedUpload(id: string): Promise<void> {
     if (!UUID_PATTERN.test(id)) throw new ObjectNotFoundError();
     const { bucketName, objectName } = parseObjectPath(`${this.getPrivateObjectDir()}/quarantine/${id}`);
-    await objectStorageClient.bucket(bucketName).file(objectName).delete({ ignoreNotFound: true });
+    await measureDocumentStorageOperation("quarantine_delete", () =>
+      objectStorageClient.bucket(bucketName).file(objectName).delete({ ignoreNotFound: true }),
+    );
   }
 
   async finalizeUploadedDocument(bytes: Buffer, rawName: string, stableId?: string): Promise<VerifiedDocument> {
@@ -125,54 +134,56 @@ export class ObjectStorageService {
     if (stableId !== undefined && !UUID_PATTERN.test(stableId)) throw new InvalidDocumentError();
     const objectId = stableId ?? randomUUID();
     const objectPath = `/objects/documents/${objectId}`;
-    const { bucketName, objectName } = parseObjectPath(
-      `${this.getPrivateObjectDir()}/documents/${objectId}`,
-    );
-    const destination = objectStorageClient.bucket(bucketName).file(objectName);
-    const [alreadyExists] = await destination.exists();
-    if (alreadyExists) {
-      const existing = await this.getVerifiedDocumentInfo(objectPath);
-      if (existing && existing.name === name && existing.size === size) {
-        const existingFile = await this.getObjectEntityFile(objectPath, existing.generation);
-        const [existingMetadata] = await existingFile.getMetadata();
-        if (existingMetadata.metadata?.securityHash === security.securityHash) return existing;
+    return measureDocumentStorageOperation("document_upload", async () => {
+      const { bucketName, objectName } = parseObjectPath(
+        `${this.getPrivateObjectDir()}/documents/${objectId}`,
+      );
+      const destination = objectStorageClient.bucket(bucketName).file(objectName);
+      const [alreadyExists] = await destination.exists();
+      if (alreadyExists) {
+        const existing = await this.getVerifiedDocumentInfo(objectPath);
+        if (existing && existing.name === name && existing.size === size) {
+          const existingFile = await this.getObjectEntityFile(objectPath, existing.generation);
+          const [existingMetadata] = await existingFile.getMetadata();
+          if (existingMetadata.metadata?.securityHash === security.securityHash) return existing;
+        }
+        await destination.delete({ ignoreNotFound: true });
       }
-      await destination.delete({ ignoreNotFound: true });
-    }
-    let generation: string;
-    try {
-      await destination.save(bytes, {
-        resumable: false,
-        preconditionOpts: { ifGenerationMatch: 0 },
-        metadata: {
-          contentType: expectedContentType,
-          metadata: { ...security, originalName: name, documentVerified: "false", securityStatus: "structure_validated" },
-        },
-      });
-      const [metadata] = await destination.getMetadata();
-      generation = String(metadata.generation);
-      if (Number(metadata.size) !== size || metadata.contentType !== expectedContentType) {
-        throw new InvalidDocumentError();
+      let generation: string;
+      try {
+        await destination.save(bytes, {
+          resumable: false,
+          preconditionOpts: { ifGenerationMatch: 0 },
+          metadata: {
+            contentType: expectedContentType,
+            metadata: { ...security, originalName: name, documentVerified: "false", securityStatus: "structure_validated" },
+          },
+        });
+        const [metadata] = await destination.getMetadata();
+        generation = String(metadata.generation);
+        if (Number(metadata.size) !== size || metadata.contentType !== expectedContentType) {
+          throw new InvalidDocumentError();
+        }
+        const finalFile = objectStorageClient.bucket(bucketName).file(objectName, { generation });
+        await finalFile.setMetadata({
+          metadata: {
+            ...security, documentVerified: "true", securityStatus: "structure_validated",
+            securityGeneration: generation, originalName: name,
+          },
+        });
+      } catch (error) {
+        // Ne pas laisser de copie incomplète après un échec de stockage.
+        await destination.delete({ ignoreNotFound: true });
+        throw error;
       }
-      const finalFile = objectStorageClient.bucket(bucketName).file(objectName, { generation });
-      await finalFile.setMetadata({
-        metadata: {
-          ...security, documentVerified: "true", securityStatus: "structure_validated",
-          securityGeneration: generation, originalName: name,
-        },
-      });
-    } catch (error) {
-      // Ne pas laisser de copie incomplète après un échec de stockage.
-      await destination.delete({ ignoreNotFound: true });
-      throw error;
-    }
-    return {
-      objectPath,
-      name,
-      contentType: expectedContentType,
-      size,
-      generation,
-    };
+      return {
+        objectPath,
+        name,
+        contentType: expectedContentType,
+        size,
+        generation,
+      };
+    }, () => size);
   }
 
   async getVerifiedDocumentInfo(objectPath: string): Promise<VerifiedDocument | null> {

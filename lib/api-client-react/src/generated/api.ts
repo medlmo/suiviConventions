@@ -20,6 +20,7 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminDocumentStorageMetrics,
   AdminMailReminderLog,
   AdminOperationalErrorPage,
   AdminUser,
@@ -2015,6 +2016,83 @@ export function useGetAdminMailReminderLog<TData = Awaited<ReturnType<typeof get
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAdminMailReminderLogQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminDocumentStorageMetricsUrl = () => {
+
+
+
+
+  return `/api/admin/operations/document-storage`
+}
+
+/**
+ * @summary Consulter les performances du stockage documentaire (administrateur uniquement)
+ */
+export const getAdminDocumentStorageMetrics = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminDocumentStorageMetrics> => {
+
+  return customFetch<AdminDocumentStorageMetrics>(getGetAdminDocumentStorageMetricsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminDocumentStorageMetricsQueryKey = () => {
+    return [
+    `/api/admin/operations/document-storage`
+    ] as const;
+    }
+
+
+export const getGetAdminDocumentStorageMetricsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminDocumentStorageMetricsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>> = ({ signal }) => getAdminDocumentStorageMetrics({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAdminDocumentStorageMetricsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>>
+export type GetAdminDocumentStorageMetricsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Consulter les performances du stockage documentaire (administrateur uniquement)
+ */
+
+export function useGetAdminDocumentStorageMetrics<TData = Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminDocumentStorageMetrics>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAdminDocumentStorageMetricsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

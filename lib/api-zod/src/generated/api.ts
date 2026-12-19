@@ -602,6 +602,41 @@ export const GetAdminMailReminderLogResponse = zod.object({
 
 
 /**
+ * @summary Consulter les performances du stockage documentaire (administrateur uniquement)
+ */
+export const getAdminDocumentStorageMetricsResponseOperationsItemRequestCountMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemFailedCountMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemAverageDurationMsMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemP50DurationMsMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemP95DurationMsMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemMaxDurationMsMin = 0;
+
+export const getAdminDocumentStorageMetricsResponseOperationsItemBytesProcessedMin = 0;
+
+
+
+export const GetAdminDocumentStorageMetricsResponse = zod.object({
+  "generatedAt": zod.coerce.date(),
+  "retentionDays": zod.literal(30),
+  "operations": zod.array(zod.object({
+  "operation": zod.enum(['document_upload', 'document_download', 'document_delete', 'quarantine_download', 'quarantine_delete']),
+  "requestCount": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemRequestCountMin),
+  "failedCount": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemFailedCountMin),
+  "averageDurationMs": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemAverageDurationMsMin),
+  "p50DurationMs": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemP50DurationMsMin),
+  "p95DurationMs": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemP95DurationMsMin),
+  "maxDurationMs": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemMaxDurationMsMin),
+  "bytesProcessed": zod.int().min(getAdminDocumentStorageMetricsResponseOperationsItemBytesProcessedMin)
+}))
+})
+
+
+/**
  * @summary Consulter le journal des erreurs (administrateur uniquement)
  */
 export const getAdminOperationalErrorsQueryLimitDefault = 50;

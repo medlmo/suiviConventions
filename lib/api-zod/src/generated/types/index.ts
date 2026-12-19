@@ -6,6 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './adminDocumentStorageMetric';
+export * from './adminDocumentStorageMetrics';
+export * from './adminDocumentStorageMetricsRetentionDays';
+export * from './adminDocumentStorageOperation';
 export * from './adminMailReminder';
 export * from './adminMailReminderLog';
 export * from './adminMailReminderLogSummary';

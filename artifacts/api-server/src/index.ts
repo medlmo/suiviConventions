@@ -13,6 +13,7 @@ import {
   purgeExpiredOperationalErrors,
   recordBackgroundOperationalError,
 } from "./lib/operational-error-journal";
+import { purgeExpiredDocumentStorageMetrics } from "./lib/document-storage-metrics";
 
 const SESSION_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
 const CONVENTION_PURGE_INTERVAL_MS = 24 * 60 * 60 * 1000;
@@ -116,13 +117,23 @@ async function start(): Promise<void> {
 
     const purgeErrorJournal = async (): Promise<void> => {
       try {
-        const removed = await purgeExpiredOperationalErrors();
-        if (removed > 0) {
+        const [removedErrors, removedStorageMetrics] = await Promise.all([
+          purgeExpiredOperationalErrors(),
+          purgeExpiredDocumentStorageMetrics(),
+        ]);
+        if (removedErrors > 0) {
           logger.info({
             event: "operations.error_journal.purged",
             operation: "operations.error_journal.cleanup",
-            removed,
+            removed: removedErrors,
           }, "Expired operational error events removed");
+        }
+        if (removedStorageMetrics > 0) {
+          logger.info({
+            event: "document.storage_metrics.purged",
+            operation: "document.storage_metrics.cleanup",
+            removed: removedStorageMetrics,
+          }, "Expired document storage metrics removed");
         }
       } catch (cleanupError) {
         logger.error({

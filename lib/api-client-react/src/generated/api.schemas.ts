@@ -1297,6 +1297,48 @@ export interface AdminMailReminderLog {
   items: AdminMailReminder[];
 }
 
+export type AdminDocumentStorageOperation = typeof AdminDocumentStorageOperation[keyof typeof AdminDocumentStorageOperation];
+
+
+export const AdminDocumentStorageOperation = {
+  document_upload: 'document_upload',
+  document_download: 'document_download',
+  document_delete: 'document_delete',
+  quarantine_download: 'quarantine_download',
+  quarantine_delete: 'quarantine_delete',
+} as const;
+
+export interface AdminDocumentStorageMetric {
+  operation: AdminDocumentStorageOperation;
+  /** @minimum 0 */
+  requestCount: number;
+  /** @minimum 0 */
+  failedCount: number;
+  /** @minimum 0 */
+  averageDurationMs: number;
+  /** @minimum 0 */
+  p50DurationMs: number;
+  /** @minimum 0 */
+  p95DurationMs: number;
+  /** @minimum 0 */
+  maxDurationMs: number;
+  /** @minimum 0 */
+  bytesProcessed: number;
+}
+
+export type AdminDocumentStorageMetricsRetentionDays = typeof AdminDocumentStorageMetricsRetentionDays[keyof typeof AdminDocumentStorageMetricsRetentionDays];
+
+
+export const AdminDocumentStorageMetricsRetentionDays = {
+  NUMBER_30: 30,
+} as const;
+
+export interface AdminDocumentStorageMetrics {
+  generatedAt: string;
+  retentionDays: AdminDocumentStorageMetricsRetentionDays;
+  operations: AdminDocumentStorageMetric[];
+}
+
 /**
  * @nullable
  */

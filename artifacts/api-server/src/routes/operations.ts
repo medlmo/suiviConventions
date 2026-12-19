@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import {
+  GetAdminDocumentStorageMetricsResponse,
   GetAdminMailReminderLogResponse,
   GetAdminOperationalErrorsQueryParams,
   GetAdminOperationalErrorsResponse,
@@ -7,6 +8,7 @@ import {
 import { adminRequired } from "../lib/auth";
 import { getAdminMailReminderLog } from "../lib/committee-mail-dashboard";
 import { getOperationalErrorPage } from "../lib/operational-error-journal";
+import { getAdminDocumentStorageMetrics } from "../lib/document-storage-metrics";
 import { assertValidApiResponse } from "./conventions/commun";
 import { checkDatabaseReadiness, getOperationsSnapshot } from "../lib/operations-monitor";
 
@@ -22,6 +24,12 @@ router.get("/admin/operations/mail-reminders", adminRequired, async (_req, res):
   const log = await getAdminMailReminderLog();
   res.setHeader("Cache-Control", "no-store");
   res.json(assertValidApiResponse(GetAdminMailReminderLogResponse, log));
+});
+
+router.get("/admin/operations/document-storage", adminRequired, async (_req, res): Promise<void> => {
+  const metrics = await getAdminDocumentStorageMetrics();
+  res.setHeader("Cache-Control", "no-store");
+  res.json(assertValidApiResponse(GetAdminDocumentStorageMetricsResponse, metrics));
 });
 
 router.get("/admin/operations/errors", adminRequired, async (req, res): Promise<void> => {

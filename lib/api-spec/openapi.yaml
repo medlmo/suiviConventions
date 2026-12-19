@@ -519,6 +519,21 @@ paths:
           description: Authentification requise
         "403":
           description: Administrateur requis
+  /admin/operations/document-storage:
+    get:
+      operationId: getAdminDocumentStorageMetrics
+      tags: [admin]
+      summary: Consulter les performances du stockage documentaire (administrateur uniquement)
+      responses:
+        "200":
+          description: Durées, volumes et échecs des opérations de stockage conservés pendant 30 jours
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminDocumentStorageMetrics" }
+        "401":
+          description: Authentification requise
+        "403":
+          description: Administrateur requis
   /admin/operations/errors:
     get:
       operationId: getAdminOperationalErrors
@@ -2099,6 +2114,30 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/AdminMailReminder" }
+    AdminDocumentStorageOperation:
+      type: string
+      enum: [document_upload, document_download, document_delete, quarantine_download, quarantine_delete]
+    AdminDocumentStorageMetric:
+      type: object
+      required: [operation, requestCount, failedCount, averageDurationMs, p50DurationMs, p95DurationMs, maxDurationMs, bytesProcessed]
+      properties:
+        operation: { $ref: "#/components/schemas/AdminDocumentStorageOperation" }
+        requestCount: { type: integer, minimum: 0 }
+        failedCount: { type: integer, minimum: 0 }
+        averageDurationMs: { type: integer, minimum: 0 }
+        p50DurationMs: { type: integer, minimum: 0 }
+        p95DurationMs: { type: integer, minimum: 0 }
+        maxDurationMs: { type: integer, minimum: 0 }
+        bytesProcessed: { type: integer, minimum: 0 }
+    AdminDocumentStorageMetrics:
+      type: object
+      required: [generatedAt, retentionDays, operations]
+      properties:
+        generatedAt: { type: string, format: date-time }
+        retentionDays: { type: integer, enum: [30] }
+        operations:
+          type: array
+          items: { $ref: "#/components/schemas/AdminDocumentStorageMetric" }
     DocumentRejectionReason:
       type: ["string", "null"]
       enum:

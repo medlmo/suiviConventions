@@ -6,6 +6,7 @@ import { buildVisibleConventionConditions } from "../../lib/convention-access";
 import { conventionColumns, getConventionDocuments, toApiConvention } from "../../lib/conventions-mapper";
 import { generateTechnicalSheet } from "../../lib/fiche-technique";
 import { recordRequestFailure } from "../../lib/http-logging";
+import { recordDocumentStorageMetric } from "../../lib/document-storage-metrics";
 import { loadReferenceData } from "../../lib/reference-data";
 import { verifyStoredDocument, objectStorageService } from "./commun";
 
@@ -81,13 +82,38 @@ conventionDocumentsRouter.get("/conventions/:id/documents/:field", async (req, r
     res.status(404).json({ error: "Convention ou document introuvable." });
     return;
   }
-  const document = await verifyStoredDocument(chemin);
+  const storageStartedAt = performance.now();
+  let metricRecorded = false;
+  const recordDownloadMetric = (success: boolean, bytesProcessed = 0) => {
+    if (metricRecorded) return;
+    metricRecorded = true;
+    recordDocumentStorageMetric({
+      operation: "document_download",
+      durationMs: performance.now() - storageStartedAt,
+      bytesProcessed,
+      success,
+    });
+  };
+
+  let document: Awaited<ReturnType<typeof verifyStoredDocument>>;
+  let fichier: Awaited<ReturnType<typeof objectStorageService.getObjectEntityFile>>;
+  try {
+    document = await verifyStoredDocument(chemin);
+    if (!document) {
+      recordDownloadMetric(false);
+      res.status(404).json({ error: "Convention ou document introuvable." });
+      return;
+    }
+    fichier = await objectStorageService.getObjectEntityFile(chemin, document.generation);
+  } catch (error) {
+    recordDownloadMetric(false);
+    throw error;
+  }
   if (!document) {
     res.status(404).json({ error: "Convention ou document introuvable." });
     return;
   }
 
-  const fichier = await objectStorageService.getObjectEntityFile(chemin, document.generation);
   const nomAscii = document.name.replace(/[^A-Za-z0-9._-]/g, "_") || "document";
   const nomEncode = encodeURIComponent(document.name).replace(/[!'()*]/g, (caractere) =>
     `%${caractere.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -99,8 +125,17 @@ conventionDocumentsRouter.get("/conventions/:id/documents/:field", async (req, r
   );
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Cache-Control", "private, no-store");
-  fichier.createReadStream()
+  const storageStream = fichier.createReadStream();
+  storageStream.once("end", () => recordDownloadMetric(true, document.size));
+  res.once("close", () => {
+    if (!res.writableFinished) {
+      storageStream.destroy();
+      recordDownloadMetric(false);
+    }
+  });
+  storageStream
     .on("error", (error) => {
+      recordDownloadMetric(false);
       recordRequestFailure(res, error, {
         event: "document.download.failed", operation: "document.download",
         status: 500, errorCode: "INTERNAL_ERROR",

@@ -27,3 +27,4 @@ export * from "./mail-reminders";
 export * from "./convention-purge-queue";
 export * from "./operational-error-events";
 export * from "./convention-deadline-proofs";
+export * from "./document-storage-metrics";
