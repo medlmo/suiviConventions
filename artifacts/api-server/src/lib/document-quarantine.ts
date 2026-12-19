@@ -1,3 +1,4 @@
+import { createQuarantineWorker } from "./quarantine-scheduler";
 import { pool } from "@workspace/db";
 import {
   InvalidDocumentError,
@@ -10,7 +11,7 @@ import { logger } from "./logger";
 import { safeErrorFields } from "./error-logging";
 import { recordBackgroundOperationalError } from "./operational-error-journal";
 
-const RETENTION_MS = 24 * 60 * 60 * 1000;
+const CLEANUP_RETRY_MS = 60 * 60 * 1000;
 const RETRY_MS = 60 * 1000;
 const LEASE_MS = 4 * 60 * 1000;
 const WORKER_INTERVAL_MS = 15 * 1000;
@@ -46,7 +47,10 @@ export async function getQuarantineStatus(
     [uploadId, ownerId],
   );
   const row = rows[0];
-  if (!row || row.state === "storing") return null;
+  if (!row) return null;
+  // A legacy row may have been restored since the last empty check.
+  startQuarantinedUploadWorker();
+  if (row.state === "storing") return null;
   if (row.state === "ready" && row.document_object_path && row.document_generation) {
     return {
       status: "ready",
@@ -175,7 +179,8 @@ async function processOneQuarantinedUpload(): Promise<void> {
   }
 }
 
-async function cleanupExpiredQuarantinedUploads(): Promise<void> {
+async function cleanupExpiredQuarantinedUploads(): Promise<boolean> {
+  let failed = false;
   const { rows } = await pool.query<{
     id: string;
     state: QuarantineState | "storing";
@@ -183,6 +188,7 @@ async function cleanupExpiredQuarantinedUploads(): Promise<void> {
   }>(
     `SELECT id, state, document_object_path FROM quarantined_document_uploads
      WHERE expires_at <= now()
+       AND (state <> 'scanning' OR lease_expires_at IS NULL OR lease_expires_at <= now())
      ORDER BY expires_at
      LIMIT 50`,
   );
@@ -205,6 +211,7 @@ async function cleanupExpiredQuarantinedUploads(): Promise<void> {
       }
       await pool.query("DELETE FROM quarantined_document_uploads WHERE id = $1", [row.id]);
     } catch (error) {
+      failed = true;
       logger.warn({
         event: "document.quarantine.expiry_cleanup.failed",
         operation: "document.quarantine",
@@ -213,40 +220,68 @@ async function cleanupExpiredQuarantinedUploads(): Promise<void> {
       }, "Expired quarantined upload could not be fully removed");
     }
   }
+  return failed;
 }
 
-let workerRunning = false;
-let lastCleanupAt = 0;
+// Use the database clock for both deadlines and eligibility. All states,
+// including ready/rejected/storing, still require expiry cleanup.
+async function readDeadlines() {
+  const { rows } = await pool.query<{ work_ms: number | null; cleanup_ms: number | null }>(
+    `SELECT
+       CEIL(EXTRACT(EPOCH FROM (MIN(CASE
+         WHEN state = 'pending' THEN next_attempt_at
+         WHEN state = 'scanning' THEN lease_expires_at
+       END) FILTER (WHERE expires_at > now()) - now())) * 1000)::float8 AS work_ms,
+       CEIL(EXTRACT(EPOCH FROM (MIN(CASE
+         WHEN state = 'scanning' THEN GREATEST(expires_at, lease_expires_at)
+         ELSE expires_at
+       END) - now())) * 1000)::float8 AS cleanup_ms
+     FROM quarantined_document_uploads`,
+  );
+  const deadlines = rows[0];
+  if (!deadlines) throw new Error("Missing quarantine deadlines");
+  return deadlines;
+}
 
-async function tick(): Promise<void> {
-  if (workerRunning) return;
-  workerRunning = true;
-  try {
-    if (Date.now() - lastCleanupAt >= 60 * 60 * 1000) {
-      await cleanupExpiredQuarantinedUploads();
-      lastCleanupAt = Date.now();
-    }
-    await processOneQuarantinedUpload();
-  } catch (error) {
-    recordBackgroundOperationalError({
+let cleanupRetryAt = 0;
+
+export async function runQuarantineCycle(): Promise<number | null> {
+  let deadlines = await readDeadlines();
+  const cleanupDue = deadlines.cleanup_ms !== null && deadlines.cleanup_ms <= 0
+    && Date.now() >= cleanupRetryAt;
+  const workDue = deadlines.work_ms !== null && deadlines.work_ms <= 0;
+
+  if (cleanupDue) {
+    const failed = await cleanupExpiredQuarantinedUploads();
+    cleanupRetryAt = failed ? Date.now() + CLEANUP_RETRY_MS : 0;
+  }
+  if (workDue) await processOneQuarantinedUpload();
+  if (cleanupDue || workDue) deadlines = await readDeadlines();
+
+  // expires_at is mandatory. Only an empty table returns a null cleanup deadline.
+  if (deadlines.cleanup_ms === null) return null;
+  const cleanupDelay = Math.max(deadlines.cleanup_ms, cleanupRetryAt - Date.now());
+  const next = Math.min(deadlines.work_ms ?? Infinity, cleanupDelay);
+  return Math.max(WORKER_INTERVAL_MS, next);
+}
+
+export const startQuarantinedUploadWorker = createQuarantineWorker(
+  runQuarantineCycle,
+  (error, retryMs) => {
+    const incident = {
       event: "document.quarantine.worker.failed",
       operation: "document.quarantine",
       errorCode: "QUARANTINE_WORKER_FAILED",
-      error,
-    });
+    };
+    recordBackgroundOperationalError({ ...incident, error });
     logger.error({
-      event: "document.quarantine.worker.failed",
-      operation: "document.quarantine",
-      errorCode: "QUARANTINE_WORKER_FAILED",
+      ...incident,
+      retryMs,
       ...safeErrorFields(error),
     }, "Quarantined upload worker failed");
-  } finally {
-    workerRunning = false;
-  }
-}
-
-export function startQuarantinedUploadWorker(): void {
-  void tick();
-  const timer = setInterval(() => void tick(), WORKER_INTERVAL_MS);
-  timer.unref();
-}
+  },
+  () => logger.info({
+    event: "document.quarantine.drained",
+    operation: "document.quarantine",
+  }, "Legacy quarantine is empty, worker stopped"),
+);
