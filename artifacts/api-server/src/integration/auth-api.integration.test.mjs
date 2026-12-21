@@ -265,7 +265,7 @@ function insertConventionForFiche() {
   return { id: Number(output.trim()), nomConvention };
 }
 
-function lireXmlDocumentWord(fichier) {
+function lireXmlDocumentWord(fichier, chemin = "word/document.xml") {
   return new Promise((resolveXml, reject) => {
     yauzl.fromBuffer(fichier, { lazyEntries: true }, (erreur, archive) => {
       if (erreur || !archive) {
@@ -273,8 +273,9 @@ function lireXmlDocumentWord(fichier) {
         return;
       }
       archive.on("error", reject);
+      archive.once("end", () => reject(new Error("Partie Word manquante " + chemin)));
       archive.on("entry", entree => {
-        if (entree.fileName !== "word/document.xml") {
+        if (entree.fileName !== chemin) {
           archive.readEntry();
           return;
         }
@@ -568,7 +569,17 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       ficheTechnique.headers.get("content-type") ?? "",
       /application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document/,
     );
-    const contenuFiche = await lireXmlDocumentWord(Buffer.from(await ficheTechnique.arrayBuffer()));
+    const fichierFiche = Buffer.from(await ficheTechnique.arrayBuffer());
+    const contenuFiche = await lireXmlDocumentWord(fichierFiche);
+    const entete = await lireXmlDocumentWord(fichierFiche, "word/header1.xml");
+    const relations = await lireXmlDocumentWord(fichierFiche, "word/_rels/header1.xml.rels");
+    assert.match(contenuFiche, /<w:headerReference[^>]*w:type="default"/);
+    assert.doesNotMatch(contenuFiche, /<w:footerReference/);
+    assert.match(entete, /<wp:anchor[^>]*behindDoc="1"/);
+    assert.match(entete, /<wp:positionH relativeFrom="page"><wp:posOffset>0</);
+    assert.match(entete, /<wp:positionV relativeFrom="page"><wp:posOffset>0</);
+    assert.match(entete, /<wp:extent cx="7562089" cy="10689336"/);
+    assert.match(relations, /Target="media\/[^"]+\.jpg"/);
     assert.ok(contenuFiche.includes("MONTAGE FINANCIER"), "le tableau financier reste présent dans la fiche");
     assert.ok(contenuFiche.includes("Partenaire de test"));
     assert.ok(contenuFiche.includes("1.250,50"), "le montant financier est rendu au format MAD");

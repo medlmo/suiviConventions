@@ -1,21 +1,21 @@
 import { paymentRate, toBigCents as montantCentimes } from "../../../../lib/convention-domain/src/finances.ts";
 import {
-  AlignmentType, BorderStyle, Document, Footer, Header, ImageRun, Packer,
-  PageNumber, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun,
-  VerticalAlign, WidthType,
+  AlignmentType, BorderStyle, Document, Header, HorizontalPositionRelativeFrom, ImageRun,
+  Packer, Paragraph, Table, TableCell, TableLayoutType, TableRow, TextRun,
+  VerticalAlign, VerticalPositionRelativeFrom, WidthType,
 } from "docx";
-import logo from "./logo-crsm-word.png";
+import papierEntete from "./papier-entete-crsm.jpg";
 import type { ConventionApi } from "./conventions-mapper";
 import { supportsPhysicalProgress } from "./avancement-physique";
 import { isRegionalPartner } from "./situation-versements";
 
 const NAVY = "17365D";
-const GOLD = "C38B37";
 const LIGHT = "F3F6FA";
 const BLACK = "000000";
 const FONT = "Georgia";
 const FONT_SIZE = 24;
 const TITLE_SIZE = 28;
+const VERSEMENT_SIZE = 19;
 const NONE = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
 const RULE = { style: BorderStyle.SINGLE, size: 4, color: "DFE5ED" };
 const WIDTH = 9800;
@@ -63,13 +63,14 @@ function formaterCentimes(value: bigint): string {
 function celluleMontage(
   value: string,
   width: number,
-  options: { fill?: string; color?: string; bold?: boolean; center?: boolean } = {},
+  options: { fill?: string; color?: string; bold?: boolean; center?: boolean; compact?: boolean } = {},
 ): TableCell {
+  const retrait = options.compact ? 45 : 100;
   const rtl = /[\u0600-\u06FF]/u.test(value);
   return new TableCell({
     width: { size: width, type: WidthType.DXA },
     ...(options.fill ? { shading: { fill: options.fill } } : {}),
-    margins: { top: 90, bottom: 80, left: 100, right: 100 },
+    margins: { top: 90, bottom: 80, left: retrait, right: retrait },
     verticalAlign: VerticalAlign.CENTER,
     children: [new Paragraph({
       bidirectional: rtl,
@@ -78,7 +79,7 @@ function celluleMontage(
       children: [new TextRun({
         text: value,
         font: FONT,
-        size: FONT_SIZE,
+        size: options.compact ? VERSEMENT_SIZE : FONT_SIZE,
         bold: options.bold ?? false,
         color: options.color ?? BLACK,
         rightToLeft: rtl,
@@ -199,7 +200,15 @@ function tableauxMontage(convention: ConventionApi): Table[] {
 function tableauSituationVersements(convention: ConventionApi): Table {
   const lignes = [...(convention.situationVersements ?? [])].sort((a, b) =>
     a.annee - b.annee || a.partenaire.localeCompare(b.partenaire, "fr"));
-  const largeurs = [650, 1500, 1700, 1400, 1400, 1700, 1450];
+  // Les sept colonnes doivent tenir entre les bordures du papier à en-tête.
+  const largeurs = [750, 1400, 1650, 1300, 1550, 1650, 1500];
+  const texteTranche = (valeur: string) => new Paragraph({
+    alignment: AlignmentType.CENTER,
+    spacing: { before: 0, after: 0, line: 240 },
+    children: [new TextRun({ text: valeur, font: FONT, size: VERSEMENT_SIZE, color: BLACK })],
+  });
+  const celluleVersement = (valeur: string, largeur: number, options: { fill?: string; bold?: boolean } = {}) =>
+    celluleMontage(valeur, largeur, { ...options, center: true, compact: true });
   const borders = {
     top: RULE, bottom: RULE, left: RULE, right: RULE,
     insideHorizontal: RULE, insideVertical: RULE,
@@ -240,13 +249,13 @@ function tableauSituationVersements(convention: ConventionApi): Table {
     rows.push(new TableRow({
       cantSplit: true,
       children: [
-        celluleMontage("Année", largeurs[0]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Partenaire", largeurs[1]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Contribution du partenaire", largeurs[2]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Date de versement", largeurs[3]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Montant des tranches", largeurs[4]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Total versé", largeurs[5]!, { fill: LIGHT, bold: true, center: true }),
-          celluleMontage("Taux de versement", largeurs[6]!, { fill: LIGHT, bold: true, center: true }),
+        celluleVersement("Année", largeurs[0]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Partenaire", largeurs[1]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Contribution du partenaire", largeurs[2]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Date de versement", largeurs[3]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Montant des tranches", largeurs[4]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Total versé", largeurs[5]!, { fill: LIGHT, bold: true }),
+        celluleVersement("Taux de versement", largeurs[6]!, { fill: LIGHT, bold: true }),
       ],
     }));
 
@@ -267,32 +276,32 @@ function tableauSituationVersements(convention: ConventionApi): Table {
           ? "— (contribution nulle)"
           : `${paymentRate(totalCentimes, contributionCentimes).toLocaleString("fr-FR", { maximumFractionDigits: 2 })} %`;
       const dates = ligne.tranches.length > 0
-        ? ligne.tranches.map(tranche => texte(dateFr(tranche.dateVersement)))
-        : [texte("—", false, BLACK)];
+        ? ligne.tranches.map(tranche => texteTranche(dateFr(tranche.dateVersement)))
+        : [texteTranche("—")];
       const montantsTranches = ligne.tranches.length > 0
-        ? ligne.tranches.map(tranche => texte(montant(tranche.montant)))
-        : [texte("—", false, BLACK)];
+        ? ligne.tranches.map(tranche => texteTranche(montant(tranche.montant)))
+        : [texteTranche("—")];
 
       rows.push(new TableRow({
         cantSplit: false,
         children: [
-          celluleMontage(String(ligne.annee), largeurs[0]!, { center: true, bold: true }),
-          celluleMontage(ligne.partenaire, largeurs[1]!, { center: true }),
-          celluleMontage(contribution === null ? "—" : montant(contribution), largeurs[2]!, { center: true }),
+          celluleVersement(String(ligne.annee), largeurs[0]!, { bold: true }),
+          celluleVersement(ligne.partenaire, largeurs[1]!),
+          celluleVersement(contribution === null ? "—" : montant(contribution), largeurs[2]!),
           new TableCell({
             width: { size: largeurs[3]!, type: WidthType.DXA },
-            margins: { top: 90, bottom: 80, left: 100, right: 100 },
+            margins: { top: 90, bottom: 80, left: 45, right: 45 },
             verticalAlign: VerticalAlign.CENTER,
             children: dates,
           }),
           new TableCell({
             width: { size: largeurs[4]!, type: WidthType.DXA },
-            margins: { top: 90, bottom: 80, left: 100, right: 100 },
+            margins: { top: 90, bottom: 80, left: 45, right: 45 },
             verticalAlign: VerticalAlign.CENTER,
             children: montantsTranches,
           }),
-          celluleMontage(formaterCentimes(totalCentimes), largeurs[5]!, { center: true, bold: true }),
-          celluleMontage(taux, largeurs[6]!, { center: true }),
+          celluleVersement(formaterCentimes(totalCentimes), largeurs[5]!, { bold: true }),
+          celluleVersement(taux, largeurs[6]!),
         ],
       }));
     }
@@ -452,23 +461,30 @@ function rubrique(label: string): TableRow {
 /** Génération à la demande : ni données inventées, ni fichier sauvegardé dans la fiche. */
 export async function generateTechnicalSheet(convention: ConventionApi): Promise<Buffer> {
   const dateGeneration = new Date();
+  // Le modèle Word réunit en-tête, filigrane, cadre et pied de page sur une seule image.
+  // Les dimensions du dessin sont en EMU dans le modèle, en pixels dans docx.
+  const emuParPixel = 9525;
   const header = new Header({
-    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [new ImageRun({
-      type: "png", data: Buffer.from(logo, "base64"), transformation: { width: 60, height: 81 },
-      altText: { name: "Logo Région Souss Massa", title: "Région Souss Massa", description: "Logo officiel de la Région Souss Massa" },
-    })] })],
+    children: [new Paragraph({
+      spacing: { before: 0, after: 0 },
+      children: [new ImageRun({
+        type: "jpg",
+        data: Buffer.from(papierEntete, "base64"),
+        transformation: { width: 7562089 / emuParPixel, height: 10689336 / emuParPixel },
+        floating: {
+          horizontalPosition: { relative: HorizontalPositionRelativeFrom.PAGE, offset: 0 },
+          verticalPosition: { relative: VerticalPositionRelativeFrom.PAGE, offset: 0 },
+          behindDocument: true,
+          allowOverlap: true,
+        },
+        altText: {
+          name: "Papier à en-tête de la Région Souss Massa",
+          title: "Région Souss Massa",
+          description: "Royaume du Maroc — Ministère de l’Intérieur — Région Souss Massa — Direction générale des services",
+        },
+      })],
+    })],
   });
-  const footer = new Footer({ children: [new Paragraph({
-    border: { top: { color: GOLD, style: BorderStyle.SINGLE, size: 6, space: 8 } },
-    spacing: { before: 100 },
-    alignment: AlignmentType.RIGHT,
-    children: [
-      new TextRun({ text: "Page ", font: FONT, color: BLACK, size: FONT_SIZE }),
-      new TextRun({ children: [PageNumber.CURRENT], font: FONT, color: BLACK, size: FONT_SIZE }),
-      new TextRun({ text: " / ", font: FONT, color: BLACK, size: FONT_SIZE }),
-      new TextRun({ children: [PageNumber.TOTAL_PAGES], font: FONT, color: BLACK, size: FONT_SIZE }),
-    ],
-  })] });
   const rows = [
     rubrique("I. OBJET DE LA CONVENTION"),
     ligne("Intitulé de la convention (arabe)", convention.nomConvention),
@@ -505,8 +521,8 @@ export async function generateTechnicalSheet(convention: ConventionApi): Promise
     styles: { default: { document: { run: { font: FONT, size: FONT_SIZE, color: BLACK, language: { value: "fr-MA", bidirectional: "ar-MA" } } } } },
     sections: [{
       properties: { page: { size: { width: 11906, height: 16838 },
-        margin: { top: 1900, bottom: 1000, left: 1050, right: 1050, header: 320, footer: 450 } } },
-      headers: { default: header }, footers: { default: footer },
+        margin: { top: 2850, bottom: 1950, left: 1050, right: 1050, header: 708, footer: 708 } } },
+      headers: { default: header },
       children: [
         new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 120 }, children: [new TextRun({
           text: "FICHE TECHNIQUE", font: FONT, bold: true, size: TITLE_SIZE, color: BLACK,
