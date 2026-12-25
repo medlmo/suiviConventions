@@ -54,7 +54,7 @@ const fieldLabels: Partial<Record<DraftField, string>> = {
   maitriseOuvrage: "Maîtrise d’ouvrage",
   maitriseOuvrageDeleguee: "Maîtrise d’ouvrage déléguée",
   partenaires: "Partenaires",
-  provincesPrefectures: "Provinces et préfectures",
+  provincesPrefectures: "Préfectures et provinces",
   communes: "Communes",
   documentConvention: "Document de la convention",
   documentsAjoutes: "Documents ajoutés",

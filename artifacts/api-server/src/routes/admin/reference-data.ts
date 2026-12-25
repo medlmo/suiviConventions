@@ -138,7 +138,7 @@ router.patch("/admin/reference-data/:kind/:id", adminRequired, async (req, res):
         return;
       }
       if (outcome === "invalid-parent") {
-        res.status(400).json({ error: "La province ou préfecture sélectionnée est invalide." });
+        res.status(400).json({ error: "La préfecture ou province sélectionnée est invalide." });
         return;
       }
       res.json(RenameReferenceDataEntryResponse.parse(await loadReferenceData()));

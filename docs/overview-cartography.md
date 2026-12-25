@@ -3,7 +3,7 @@
 ## Fonctionnement
 
 La page `/overview` propose les modes Répartition, Couverture et Géolocalisation.
-La répartition s’affiche par commune ou par province/préfecture. En vue province,
+La répartition s’affiche par commune ou par préfecture/province. En vue territoriale,
 les contours communaux sont colorés ensemble avec le compteur distinct de leur
 province ; il ne s’agit pas d’une somme des compteurs communaux.
 
@@ -12,7 +12,7 @@ centre géométrique du plus grand polygone de chaque commune, pas la position
 réelle d’un projet. Aucune nouvelle coordonnée GPS n’est saisie ou déduite pour
 une convention.
 
-Les filtres Province/Préfecture, Commune, Année, Secteur, Statut et Partenaire
+Les filtres Préfecture/Province, Commune, Année, Secteur, Statut et Partenaire
 s’appliquent à tous les indicateurs et aux listes de dossiers. La liste des communes
 est limitée à la province sélectionnée. L’année utilise la session pour les statuts
 « En cours de signature » et « En cours de visa », et la date de visa pour les
@@ -52,7 +52,7 @@ des zéros. Les états d’erreur permettent de relancer le chargement.
 ## Source locale et licence
 
 Le fichier `artifacts/api-server/src/data/souss-massa.geojson.json` contient
-175 contours communaux dans les six provinces/préfectures de Souss-Massa.
+175 contours communaux dans les six préfectures/provinces de Souss-Massa.
 Il est embarqué avec le serveur, sans requête externe au chargement des contours.
 Les géométries proviennent d’**OpenStreetMap**, associées aux codes du HCP par le
 projet ouvert [morocco-communes](https://github.com/zkousama/morocco-communes).
@@ -82,7 +82,7 @@ neutre. Il n’y a plus de couche de tuiles mondiale ni d’appel à un fourniss
 de fond cartographique. Les données dérivées d’OpenStreetMap restent attribuées
 sous ODbL ; l’autorisation CSP pour l’ancien serveur de tuiles a été retirée.
 
-Les limites régionales et les frontières entre provinces/préfectures sont
+Les limites régionales et les frontières entre préfectures/provinces sont
 extraites des segments partagés des 175 contours communaux : les segments internes
 à une même province sont éliminés, sans approximation par rectangle ou enveloppe
 convexe. Une double ligne contrastée distingue ces frontières des limites

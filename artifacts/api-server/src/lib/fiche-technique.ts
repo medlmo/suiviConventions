@@ -500,7 +500,7 @@ export async function generateTechnicalSheet(convention: ConventionApi): Promise
     ligne("Compétence", convention.competence),
     ligne("Date de Visa", dateFr(convention.dateVisa)),
     rubrique("III. LOCALISATION"),
-    ligne("Province(s) / préfecture(s)", convention.provincesPrefectures),
+    ligne("Préfecture(s) / province(s)", convention.provincesPrefectures),
     ligne("Commune(s)", convention.communes),
     rubrique("IV. PARTIES PRENANTES"),
     ligne("Partenaires", convention.partenaires),

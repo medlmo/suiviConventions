@@ -120,7 +120,7 @@ export function MaitriseOuvrageSelect({
       }}
     >
       <PopoverTrigger asChild><Button data-testid={`button-select-${label}`} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={intitule} disabled={query.isPending || query.isError || (territoiresParents !== undefined && territoiresParents.length === 0)} className="w-full justify-between min-h-10 h-auto text-left font-normal">
-        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : displayMaitriseName(selected[0])) : territoiresParents !== undefined && territoiresParents.length === 0 ? "Choisir d’abord une province/préfecture" : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
+        <span dir="auto" className="truncate">{query.isPending ? "Chargement du référentiel…" : selected.length ? (multiple ? `${selected.length} sélection${selected.length > 1 ? "s" : ""}` : displayMaitriseName(selected[0])) : territoiresParents !== undefined && territoiresParents.length === 0 ? "Choisir d’abord une préfecture/province" : "Choisir dans le référentiel"}</span><ChevronDown className="w-4 h-4 ml-2 shrink-0 opacity-60" />
       </Button></PopoverTrigger>
       <PopoverContent
         align="start"
@@ -164,7 +164,7 @@ export function MaitriseOuvrageSelect({
           {!optionsReference.length && !unknown.length ? (
             <p className="p-3 text-sm text-muted-foreground">
               {territoiresParents !== undefined && territoiresParents.length === 0
-                ? "Sélectionnez d’abord une province ou préfecture."
+                ? "Sélectionnez d’abord une préfecture ou une province."
                 : territoiresParents !== undefined
                   ? "Aucune commune n’est rattachée aux territoires sélectionnés dans le référentiel."
                   : "Aucune option dans le référentiel."}

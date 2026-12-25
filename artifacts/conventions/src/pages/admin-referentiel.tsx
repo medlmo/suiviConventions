@@ -191,8 +191,8 @@ export default function AdminReferentiel() {
                   }}
                   disabled={mutation.isPending || provincesPrefectures.length === 0}
                 >
-                  <SelectTrigger id={`territory-parent-${item.id}`} data-testid={`select-territory-parent-${item.id}`} aria-label={`Province ou préfecture de ${item.nom}`}>
-                    <SelectValue placeholder="Choisir une province ou préfecture" />
+                  <SelectTrigger id={`territory-parent-${item.id}`} data-testid={`select-territory-parent-${item.id}`} aria-label={`Préfecture ou province de ${item.nom}`}>
+                    <SelectValue placeholder="Choisir une préfecture ou une province" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="hcp">Utiliser le rattachement HCP par défaut</SelectItem>

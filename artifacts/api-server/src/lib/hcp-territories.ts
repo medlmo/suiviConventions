@@ -1,5 +1,5 @@
 // Rattachements issus des fiches communales du RGPH 2024 publiées par le HCP
-// Souss Massa (pages 199 à 204, communes regroupées par province/préfecture).
+// Souss Massa (pages 199 à 204, communes regroupées par préfecture/province).
 // https://www.hcp.ma/region-agadir/Population-legale-region-Souss-Massa-selon-les-resultats-du-Recensement-General-de-la-Population-et-de-l-Habitat-de-2024_a191.html
 const HCP_COMMUNES_PAR_TERRITOIRE: Record<string, string> = {
   "Agadir Ida Outanane": "Drargua|Aourir|Agadir|Amskroud|Aqesri|Aziar|Idmine|Imouzzer|Imsouane|Tadrart|Tamri|Taghazout|Tiqqi",

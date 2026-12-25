@@ -144,8 +144,8 @@ export function ConventionDetailIdentification({
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <FormField control={form.control} name="provincesPrefectures" render={({ field }) => (
             <FormItem>
-              <FormLabel>Province(s) / Préfecture(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="provinces et préfectures" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={field.onChange} />
+              <FormLabel>Préfecture(s) / Province(s)</FormLabel>
+              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="préfectures et provinces" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={field.onChange} />
             </FormItem>
           )} />
           <FormField control={form.control} name="communes" render={({ field }) => (

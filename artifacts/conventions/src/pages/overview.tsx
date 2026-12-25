@@ -142,7 +142,7 @@ export default function OverviewPage() {
 
       <Card className="p-4">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <FilterSelect id="province" label="Province / Préfecture" value={f.province} onChange={set("province")} options={provinces} disabled={!geo.data} />
+          <FilterSelect id="province" label="Préfecture / Province" value={f.province} onChange={set("province")} options={provinces} disabled={!geo.data} />
           <FilterSelect id="commune" label="Commune" value={f.commune} onChange={set("commune")} options={communes} disabled={!geo.data} />
           <FilterSelect id="annee" label="Année" value={f.annee} onChange={set("annee")} options={(o?.annees ?? []).map((a) => ({ value: String(a), label: String(a) }))} disabled={!o} />
           <FilterSelect id="secteur" label="Secteur d’intervention" value={f.secteur} onChange={set("secteur")} options={(o?.secteurs ?? []).map((v) => ({ value: v, label: v }))} disabled={!o} />
@@ -196,7 +196,7 @@ export default function OverviewPage() {
                 <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Niveau territorial">
                   {(["commune", "province"] as const).map((l) => (
                     <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} data-testid={`button-level-${l}`}
-                      className={`whitespace-nowrap px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Provinces / Préfectures"}</button>
+                      className={`whitespace-nowrap px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Préfectures / Provinces"}</button>
                   ))}
                 </div>
               </div>
@@ -228,7 +228,7 @@ export default function OverviewPage() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs" aria-label="Légende">
             {mode === "repartition" && (
               <div className="flex min-w-[240px] max-w-full flex-col gap-1.5" aria-label="Légende du nombre de conventions">
-                <span className="font-medium">Conventions par {level === "province" ? "province / préfecture" : "commune"}</span>
+                <span className="font-medium">Conventions par {level === "province" ? "préfecture / province" : "commune"}</span>
                 <div className="flex">
                   {legendBins(legendMax).map((bin) => (
                     <div key={bin.label} className="min-w-0 flex-1 text-center">

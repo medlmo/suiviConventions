@@ -133,7 +133,7 @@ const sections = [
         "Saisissez obligatoirement l’intitulé en arabe et l’intitulé en français.",
         "Vérifiez et complétez les champs obligatoires : Rattachement (Direction/Division), Responsable du projet et Session (date de session). Pour les chefs de service et chefs de division, les choix sont préremplis et limités à votre périmètre.",
         "Complétez les informations d’identification : Statut, Compétence, Type de la session, Date de visa, Objet, Initiateur et Secteur (liste avec recherche).",
-        "Sélectionnez la ou les Province(s) / Préfecture(s), puis la ou les Commune(s) concernées. La liste des communes s’adapte automatiquement aux provinces/préfectures choisies (un bouton permet aussi de tout sélectionner).",
+        "Sélectionnez la ou les préfectures/provinces, puis la ou les communes concernées. La liste des communes s’adapte automatiquement aux préfectures/provinces choisies (un bouton permet aussi de tout sélectionner).",
         "Renseignez le Budget & Maîtrise d’ouvrage : enveloppe budgétaire, contribution de la Région, nature des fonds, partenaires, porteur du projet et maîtrise d’ouvrage.",
         "Dans « Comité & Échéances », indiquez la fréquence, la date du dernier comité et la prochaine échéance (calculée automatiquement lorsque les données le permettent, sinon saisissable manuellement).",
         "Ajoutez éventuellement les documents initiaux, puis cliquez sur « Créer la convention ».",
@@ -147,7 +147,7 @@ const sections = [
     blocks: [
       { type: "image", file: "fiche-convention-actuelle.jpg", width: 540, height: 375, caption: "Exemple de fiche convention (données fictives)." },
       { type: "table", headers: ["Bloc", "Informations principales"], rows: [
-        ["Identification", "Intitulés (arabe et français), statut, rattachement, responsable du projet, type et date de session, date de visa, compétence, objet, initiateur, secteur, provinces/préfectures et communes."],
+        ["Identification", "Intitulés (arabe et français), statut, rattachement, responsable du projet, type et date de session, date de visa, compétence, objet, initiateur, secteur, préfectures/provinces et communes."],
         ["Budget & Maîtrise d’Ouvrage", "Enveloppe et contribution de la Région en MAD, nature des fonds, partenaires, porteur du projet et maîtrise d’ouvrage."],
         ["Comité de Suivi", "Prochaine échéance, notes, dernier comité, fréquence, décision (dont « A clôturer »), présidence et membres."],
         ["Documents & commentaires", "Convention, avenants, procès-verbaux (PV) des comités et commentaires libres."],
@@ -250,7 +250,7 @@ const sections = [
         ["Le bouton Enregistrer n’apparaît pas", "Votre compte est en lecture seule (Directeur / DGS) ou la fiche n’appartient pas à votre périmètre d’écriture."],
         ["Mot de passe refusé ou oublié", "Pour un changement, vérifiez les règles (8 caractères minimum, majuscule, minuscule, chiffre ou caractère spécial, différent de l’identifiant et de l’ancien). En cas d’oubli, contactez l’administrateur."],
         ["Le formulaire refuse l’enregistrement", "Vérifiez les champs obligatoires signalés en rouge : intitulé arabe, intitulé français, rattachement, responsable du projet et date de session. Vérifiez aussi que la contribution de la Région ne dépasse pas le budget."],
-        ["Une commune n’apparaît pas dans la liste", "Sélectionnez d’abord la ou les provinces/préfectures correspondantes : la liste des communes est filtrée automatiquement en fonction de ce choix."],
+        ["Une commune n’apparaît pas dans la liste", "Sélectionnez d’abord la ou les préfectures/provinces correspondantes : la liste des communes est filtrée automatiquement en fonction de ce choix."],
         ["La fiche a changé depuis son ouverture", "Actualisez la page, relisez les dernières valeurs enregistrées par votre collègue, puis appliquez vos modifications."],
         ["L’export Excel échoue ou est désactivé", "Assurez-vous qu’au moins une colonne est cochée. Si le nombre de conventions dépasse 5 000, ajoutez des filtres avant de relancer l’export."],
         ["Un document ne se téléverse pas", "Vérifiez qu’il s’agit d’un fichier PDF ou Word valide de 10 Mo maximum, puis attendez la fin du chargement avant de cliquer sur « Enregistrer »."],

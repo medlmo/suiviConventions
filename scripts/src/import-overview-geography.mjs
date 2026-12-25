@@ -84,4 +84,4 @@ await writeFile(new URL("souss-massa-source.json", directory), JSON.stringify({
   sha256: createHash("sha256").update(raw).digest("hex"),
   transformation: "TopoJSON to GeoJSON; 6-decimal coordinates; planar centroid of largest outer ring. No invented boundaries.",
 }, null, 2) + "\n");
-console.info(`Imported ${features.length} communes in ${new Set(features.map(f => f.properties.provinceCode)).size} provinces/prefectures.`);
+console.info(`Imported ${features.length} communes in ${new Set(features.map(f => f.properties.provinceCode)).size} prefectures/provinces.`);

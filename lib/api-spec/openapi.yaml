@@ -1449,7 +1449,7 @@ components:
           items: { $ref: "#/components/schemas/AvancementPhysiqueEntree" }
         provincesPrefectures:
           type: array
-          description: Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d'ouvrage
+          description: Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d'ouvrage
           items: { type: string }
         communes:
           type: array
@@ -1988,7 +1988,7 @@ components:
         provincePrefectureId:
           type: [integer, "null"]
           minimum: 1
-          description: Identifiant de la province/préfecture parente d'une commune, ou null pour retirer son rattachement.
+          description: Identifiant de la préfecture/province parente d'une commune, ou null pour retirer son rattachement.
     ReferenceTerritory:
       type: object
       required: [id, nom, provincePrefectureId]

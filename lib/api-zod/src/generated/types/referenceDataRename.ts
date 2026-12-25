@@ -13,7 +13,7 @@ export interface ReferenceDataRename {
      */
   nom?: string;
   /**
-     * Identifiant de la province/préfecture parente d'une commune, ou null pour retirer son rattachement.
+     * Identifiant de la préfecture/province parente d'une commune, ou null pour retirer son rattachement.
      * @minimum 1
      * @nullable
      */

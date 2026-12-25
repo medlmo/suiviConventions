@@ -423,7 +423,7 @@ export const renameReferenceDataEntryBodyNomMax = 255;
 
 export const RenameReferenceDataEntryBody = zod.object({
   "nom": zod.string().min(1).max(renameReferenceDataEntryBodyNomMax).optional(),
-  "provincePrefectureId": zod.int().min(1).nullish().describe('Identifiant de la province/préfecture parente d\'une commune, ou null pour retirer son rattachement.')
+  "provincePrefectureId": zod.int().min(1).nullish().describe('Identifiant de la préfecture/province parente d\'une commune, ou null pour retirer son rattachement.')
 })
 
 
@@ -856,7 +856,7 @@ export const ListConventionsResponse = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),
@@ -1042,7 +1042,7 @@ export const CreateConventionResponse = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),
@@ -1577,7 +1577,7 @@ export const ListAlertesResponseItem = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),
@@ -1715,7 +1715,7 @@ export const GetAgendaResponseItem = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),
@@ -1877,7 +1877,7 @@ export const GetConventionResponse = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),
@@ -2129,7 +2129,7 @@ export const UpdateConventionResponse = zod.object({
   "enregistreLe": zod.coerce.date(),
   "auteur": zod.string()
 })).optional().describe('Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent.'),
-  "provincesPrefectures": zod.array(zod.string()).describe('Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
+  "provincesPrefectures": zod.array(zod.string()).describe('Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "communes": zod.array(zod.string()).describe('Communes du projet, sélectionnées dans le référentiel des maîtrises d\'ouvrage'),
   "prochainComite": zod.coerce.date().nullish(),
   "dernierComite": zod.coerce.date().nullish(),

@@ -57,7 +57,7 @@ export interface Convention {
   situationVersements?: SituationVersementAnnuelle[];
   /** Historique conservé, même si la nature du projet change. Le taux courant est le constat le plus récent. */
   avancementPhysiqueHistorique?: AvancementPhysiqueEntree[];
-  /** Provinces et préfectures du projet, sélectionnées dans le référentiel des maîtrises d'ouvrage */
+  /** Préfectures et provinces du projet, sélectionnées dans le référentiel des maîtrises d'ouvrage */
   provincesPrefectures: string[];
   /** Communes du projet, sélectionnées dans le référentiel des maîtrises d'ouvrage */
   communes: string[];

@@ -170,7 +170,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
             <div className="text-sm space-y-1 min-w-44">
               <p className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</p>
-              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Province / Préfecture" : "Commune"}</p>
+              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</p>
               <p>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</p>
               {popup.count > 0 && <Button size="sm" className="w-full mt-1" onClick={() => onBrowse(popup.t)}>Voir les conventions</Button>}
             </div>
@@ -186,7 +186,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
         </Button>
       </div>
       <div className="absolute left-2 bottom-2 z-[500] max-w-[70%] rounded bg-card/90 px-2 py-1 text-[10px] text-muted-foreground">
-        <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Provinces / Préfectures</div>
+        <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Préfectures / Provinces</div>
         <div>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</div>
       </div>
     </div>

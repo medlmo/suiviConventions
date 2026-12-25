@@ -31,7 +31,7 @@ const FIELD_LABELS: Partial<Record<keyof Convention, string>> = {
   typeSession: "Type de session", session: "Session", dateVisa: "Date de visa",
   statutConvention: "Statut", decision: "Décision", competence: "Compétence", nature: "Objet",
   initiateur: "Initiateur", secteur: "Secteur",
-  provincesPrefectures: "Provinces / préfectures", communes: "Communes",
+  provincesPrefectures: "Préfectures / provinces", communes: "Communes",
   presidenceComite: "Présidence du comité", membresComite: "Membres du comité",
   frequenceReunions: "Fréquence des réunions", dernierComite: "Dernier comité",
   datePvComite: "Date du PV", dernierComiteNote: "Mention du dernier comité",
