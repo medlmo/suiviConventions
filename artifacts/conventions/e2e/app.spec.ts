@@ -26,11 +26,12 @@ async function signIn(
   page: import("@playwright/test").Page,
   username = "admin",
   password = adminPassword!,
+  landingHeading = "Synthèse des conventions",
 ) {
   await page.getByLabel("Nom d'utilisateur").fill(username);
   await page.locator("#password").fill(password);
   await page.getByRole("button", { name: "Se connecter" }).click();
-  await expect(page.getByRole("heading", { name: "Synthèse des conventions", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: landingHeading, exact: true })).toBeVisible();
 }
 
 async function postAsCurrentUser(
@@ -436,7 +437,7 @@ test("un directeur peut lire et exporter tout le portefeuille sans pouvoir crée
   await page.getByRole("button", { name: "Se déconnecter" }).click();
   await expect(page.getByRole("heading", { name: "Bienvenue." })).toBeVisible();
   await page.goto("/");
-  await signIn(page, fixtures.username, fixturePassword);
+  await signIn(page, fixtures.username, fixturePassword, "Overview");
   await page.goto("/conventions");
 
   await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();

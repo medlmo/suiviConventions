@@ -124,6 +124,11 @@ export function errorMessage(error: unknown): string {
   return "Impossible de joindre le serveur. Vérifiez votre connexion, puis réessayez.";
 }
 
+/** Page affichée juste après la connexion. */
+export function homePathForRole(role: Role): string {
+  return role === "directeur" || role === "directeur_general_services" ? "/overview" : "/";
+}
+
 type AuthContextValue = { user: User | null; setUser: (user: User) => Promise<void>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 const LOGOUT_PENDING_KEY = "conventions.logout.pending";

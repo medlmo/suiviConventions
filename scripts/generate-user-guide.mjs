@@ -32,7 +32,7 @@ const gray = "586574";
 const sections = [
   {
     title: "1. Accéder à l’application et gérer votre mot de passe",
-    intro: "L’application est réservée aux comptes créés par l’administrateur. Après connexion, vous arrivez directement sur le Tableau de bord de votre périmètre.",
+    intro: "L’application est réservée aux comptes créés par l’administrateur. Après connexion, vous arrivez directement sur le Tableau de bord de votre périmètre ; les directeurs et le Directeur Général des Services arrivent sur la page « Overview ».",
     blocks: [
       { type: "steps", items: [
         "Ouvrez l’adresse de l’application dans votre navigateur.",
@@ -72,7 +72,7 @@ const sections = [
     intro: "Le menu latéral et la barre supérieure regroupent tous les outils nécessaires au suivi quotidien de votre service ou de votre division.",
     blocks: [
       { type: "table", headers: ["Élément", "À quoi il sert"], rows: [
-        ["Tableau de bord", "Page d’accueil après connexion : synthèse par étape et par période, compteurs des comités de suivi, priorités d’action et agenda « Save the date »."],
+        ["Tableau de bord", "Page d’accueil après connexion (hors directeurs et DGS) : synthèse par étape et par période, compteurs des comités de suivi, priorités d’action et agenda « Save the date »."],
         ["Toutes les conventions", "Rechercher, filtrer, trier, ouvrir une fiche, télécharger une fiche technique Word ou exporter une sélection en Excel."],
         ["Nouvelle convention", "Créer une nouvelle fiche de convention dans votre périmètre."],
         ["Cloche Notifications", "Consulter les créations, modifications importantes, corrections regroupées et rappels d’échéance."],

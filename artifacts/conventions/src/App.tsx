@@ -14,7 +14,7 @@ import AdminUsers from '@/pages/admin-users';
 import AdminJournal from '@/pages/admin-journal';
 import AdminReferentiel from '@/pages/admin-referentiel';
 import AdminOperations from '@/pages/admin-operations';
-import { AuthProvider, useAuth } from '@/hooks/use-auth';
+import { AuthProvider, homePathForRole, useAuth } from '@/hooks/use-auth';
 import { Button } from '@/components/ui/button';
 import { ConventionsAssistant } from '@/components/conventions-assistant';
 
@@ -41,7 +41,7 @@ function Router() {
   const [location, navigate] = useLocation();
   const canViewOverview = user?.role === 'admin' || user?.role === 'directeur' || user?.role === 'directeur_general_services';
   useEffect(() => {
-    if (user && location === '/sign-in') navigate('/');
+    if (user && location === '/sign-in') navigate(homePathForRole(user.role));
   }, [user, location, navigate]);
   if (!user) return <SignIn />;
   if (location === '/sign-in') return null;
