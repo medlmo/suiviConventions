@@ -85,7 +85,7 @@ type Props = {
 
 export default function OverviewMap({ geography, mode, level, communeCounts, provinceCounts, focus, onBrowse }: Props) {
   const [resetView, setResetView] = useState(0);
-  const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng } | null>(null);
+  const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng; provinceName: string } | null>(null);
   const boundaries = useMemo(() => buildRegionBoundaries(geography.features), [geography.features]);
   const byProvince = level === "province" && mode === "repartition";
   const max = useMemo(() => Math.max(0, ...(byProvince ? provinceCounts : communeCounts).values()), [byProvince, provinceCounts, communeCounts]);
@@ -116,11 +116,17 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             name.textContent = byProvince ? formatProvincePrefectureName(t.name) : t.name;
             const total = document.createElement("div");
             total.textContent = `${count.toLocaleString("fr-FR")} convention${count > 1 ? "s" : ""}`;
-            tooltip.append(name, total);
+            tooltip.append(name);
+            if (!byProvince) {
+              const province = document.createElement("div");
+              province.textContent = formatProvincePrefectureName(p.provinceName);
+              tooltip.append(province);
+            }
+            tooltip.append(total);
             layer.bindTooltip(tooltip, { sticky: true, direction: "top", className: "overview-territory-tooltip" });
             layer.on("click", (e: L.LeafletMouseEvent) => {
               layer.closeTooltip();
-              setPopup({ t, count, at: e.latlng });
+              setPopup({ t, count, at: e.latlng, provinceName: p.provinceName });
             });
           }}
         />
@@ -134,7 +140,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <GeoJSON data={boundaries.provinces} interactive={false}
             style={{ color: "#243d55", weight: 1.8, opacity: 1 }} />
         </Pane>
-        <Pane name="province-labels" style={{ zIndex: 460, pointerEvents: "none" }}>
+        {byProvince && <Pane name="province-labels" style={{ zIndex: 460, pointerEvents: "none" }}>
           {boundaries.labels.map(p => (
             <CircleMarker key={p.code} center={[p.center[1], p.center[0]]} radius={0}
               interactive={false} pathOptions={{ stroke: false, fill: false }}>
@@ -144,7 +150,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
               </Tooltip>
             </CircleMarker>
           ))}
-        </Pane>
+        </Pane>}
         {mode === "geolocalisation" && geography.features.map((f) => {
           const c = communeCounts.get(f.properties.code) ?? 0;
           if (c <= 0 || f.properties.center.length < 2) return null;
@@ -153,11 +159,13 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             <CircleMarker key={f.properties.code} center={[lat, lng]} radius={Math.min(16, 5 + Math.sqrt(c) * 2)} pathOptions={{ color: "#fff", weight: 1.5, fillColor: "hsl(30 70% 45%)", fillOpacity: 0.95 }}>
               <Tooltip direction="top">
                 <strong>{f.properties.name}</strong>
+                <div>{formatProvincePrefectureName(f.properties.provinceName)}</div>
                 <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
               </Tooltip>
               <Popup>
                 <div className="text-sm space-y-1 min-w-44">
                   <p className="font-semibold">{f.properties.name}</p>
+                  <p>{formatProvincePrefectureName(f.properties.provinceName)}</p>
                   <p className="text-xs text-muted-foreground">Point approximatif : centre de la commune</p>
                   <p>{c} convention{c > 1 ? "s" : ""}</p>
                   <Button size="sm" className="w-full mt-1" onClick={() => onBrowse({ kind: "commune", code: f.properties.code, name: f.properties.name })}>Voir les conventions</Button>
@@ -170,7 +178,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
             <div className="text-sm space-y-1 min-w-44">
               <p className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</p>
-              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</p>
+              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune · " + formatProvincePrefectureName(popup.provinceName)}</p>
               <p>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</p>
               {popup.count > 0 && <Button size="sm" className="w-full mt-1" onClick={() => onBrowse(popup.t)}>Voir les conventions</Button>}
             </div>
