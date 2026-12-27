@@ -16,10 +16,11 @@ export const SCALE = ["#f3e7d3", "#e7c48f", "#d39a4f", "#b8732a", "#7f4b17"];
 const NONE = "#e9ecef";
 const COVERED = "hsl(215 60% 35%)";
 
-const cadre: L.FitBoundsOptions = {
-  paddingTopLeft: [86, 8],
-  paddingBottomRight: [36, 8],
-};
+function cadreRegion(map: L.Map): L.FitBoundsOptions {
+  return map.getSize().x < 500
+    ? { paddingTopLeft: [74, 8], paddingBottomRight: [8, 8] }
+    : { paddingTopLeft: [86, 8], paddingBottomRight: [36, 8] };
+}
 
 const prefectures: Record<string, L.LatLngTuple> = {
   "09001": [30.640964, -9.890557],
@@ -55,12 +56,12 @@ function FitBounds({ features, allFeatures, resetView }: {
   useEffect(() => {
     if (!features.length) { map.fitBounds(SOUSS_MASSA); return; }
     const b = L.geoJSON({ type: "FeatureCollection", features } as never).getBounds();
-    if (b.isValid()) map.fitBounds(b, features.length === allFeatures.length ? cadre : { padding: [8, 8] });
+    if (b.isValid()) map.fitBounds(b, features.length === allFeatures.length ? cadreRegion(map) : { padding: [8, 8] });
   }, [features, map]);
   useEffect(() => {
     if (resetView === 0) return;
     const bounds = L.geoJSON({ type: "FeatureCollection", features: allFeatures } as never).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, cadre);
+    if (bounds.isValid()) map.fitBounds(bounds, cadreRegion(map));
   }, [resetView, allFeatures, map]);
   return null;
 }
@@ -72,7 +73,7 @@ function RegionViewport({ geography }: { geography: OverviewGeography }) {
     if (!bounds.isValid()) return;
     const constrain = () => {
       map.invalidateSize({ pan: false });
-      const zoom = map.getBoundsZoom(bounds, false, L.point(122, 16));
+      const zoom = map.getBoundsZoom(bounds, false, L.point(map.getSize().x < 500 ? 82 : 122, 16));
       const zone = bounds.pad(0.12);
       const corner = map.project(zone.getNorthWest(), zoom).subtract([50, 0]);
       map.setMinZoom(zoom);
@@ -101,7 +102,8 @@ function ProvinceNames({ labels }: {
     };
   }, [map]);
 
-  const fontSize = 12;
+  const compact = map.getSize().x < 500;
+  const fontSize = compact ? 9 : 11;
   const lineSpacing = fontSize + 2;
   const agadir = map.latLngToContainerPoint(prefectures["09001"]);
   const inezgane = map.latLngToContainerPoint(prefectures["09273"]);
@@ -122,7 +124,10 @@ function ProvinceNames({ labels }: {
       const position = map.latLngToContainerPoint(
         boundary ?? [province.center[1], province.center[0]],
       );
-      const x = position.x - (boundary ? 10 : 0);
+      const westEdge = map.latLngToContainerPoint([30, -10.010087]).x;
+      const x = compact && boundary
+        ? westEdge - 6
+        : position.x - (boundary ? 10 : 0);
       const y = position.y
         + (province.code === "09001" ? -offset : province.code === "09273" ? offset : 0);
       const name = formatProvincePrefectureName(province.name);
