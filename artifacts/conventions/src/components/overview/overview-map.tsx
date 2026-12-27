@@ -185,10 +185,6 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           Recentrer la région
         </Button>
       </div>
-      <div className="absolute left-2 bottom-2 z-[500] max-w-[70%] rounded bg-card/90 px-2 py-1 text-[10px] text-muted-foreground">
-        <div className="flex items-center gap-1.5"><span className="inline-block w-5 border-t-2 border-[#243d55]" />Préfectures / Provinces</div>
-        <div>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</div>
-      </div>
     </div>
   );
 }
