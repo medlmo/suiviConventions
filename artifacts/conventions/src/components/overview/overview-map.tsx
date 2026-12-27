@@ -163,7 +163,7 @@ type Props = {
 
 export default function OverviewMap({ geography, mode, level, communeCounts, provinceCounts, focus, onBrowse }: Props) {
   const [resetView, setResetView] = useState(0);
-  const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng; provinceName: string } | null>(null);
+  const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng } | null>(null);
   const boundaries = useMemo(() => buildRegionBoundaries(geography.features), [geography.features]);
   const byProvince = level === "province" && mode === "repartition";
   const max = useMemo(() => Math.max(0, ...(byProvince ? provinceCounts : communeCounts).values()), [byProvince, provinceCounts, communeCounts]);
@@ -198,7 +198,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             layer.bindTooltip(tooltip, { sticky: true, direction: "top", className: "overview-territory-tooltip" });
             layer.on("click", (e: L.LeafletMouseEvent) => {
               layer.closeTooltip();
-              setPopup({ t, count, at: e.latlng, provinceName: p.provinceName });
+              setPopup({ t, count, at: e.latlng });
             });
           }}
         />
@@ -228,7 +228,6 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
               <Popup>
                 <div className="text-sm space-y-1 min-w-44">
                   <p className="font-semibold">{f.properties.name}</p>
-                  <p>{formatProvincePrefectureName(f.properties.provinceName)}</p>
                   <p className="text-xs text-muted-foreground">Point approximatif : centre de la commune</p>
                   <p>{c} convention{c > 1 ? "s" : ""}</p>
                   <Button size="sm" className="w-full mt-1" onClick={() => onBrowse({ kind: "commune", code: f.properties.code, name: f.properties.name })}>Voir les conventions</Button>
@@ -241,7 +240,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
             <div className="text-sm space-y-1 min-w-44">
               <p className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</p>
-              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune · " + formatProvincePrefectureName(popup.provinceName)}</p>
+              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</p>
               <p>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</p>
               {popup.count > 0 && <Button size="sm" className="w-full mt-1" onClick={() => onBrowse(popup.t)}>Voir les conventions</Button>}
             </div>

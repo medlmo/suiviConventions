@@ -30,6 +30,13 @@
   line-height: 1.5;
 }
 
+/* Conserver l’indicateur de focus lors de la navigation au clavier. */
+.overview-regional-map:focus:not(:focus-visible),
+.overview-regional-map svg:focus:not(:focus-visible),
+.overview-regional-map svg :focus:not(:focus-visible) {
+  outline: none;
+}
+
 @media (min-width: 1024px) {
   .overview-regional-map .overview-province-label.leaflet-tooltip {
     font-size: 11px;
