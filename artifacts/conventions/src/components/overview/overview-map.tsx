@@ -125,9 +125,10 @@ function ProvinceNames({ labels }: {
         boundary ?? [province.center[1], province.center[0]],
       );
       const westEdge = map.latLngToContainerPoint([30, -10.010087]).x;
-      const x = compact && boundary
-        ? westEdge - 6
-        : position.x - (boundary ? 10 : 0);
+      const mobileRegionalView = compact && map.getZoom() <= map.getMinZoom() + 0.01;
+      const x = boundary
+        ? (mobileRegionalView ? westEdge - 6 : position.x - (compact ? 6 : 10))
+        : position.x;
       const y = position.y
         + (province.code === "09001" ? -offset : province.code === "09273" ? offset : 0);
       const name = formatProvincePrefectureName(province.name);
