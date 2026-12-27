@@ -107,13 +107,15 @@ function ProvinceNames({ labels }: {
   const inezgane = map.latLngToContainerPoint(prefectures["09273"]);
   const offset = Math.max(0, 2 * lineSpacing + 5 - (inezgane.y - agadir.y)) / 2;
 
+  const origin = map.containerPointToLayerPoint([0, 0]);
+  const dimensions = map.getSize();
   return <svg style={{
     position: "absolute",
-    inset: 0,
-    width: "100%",
-    height: "100%",
+    left: origin.x,
+    top: origin.y,
+    width: dimensions.x,
+    height: dimensions.y,
     pointerEvents: "none",
-    zIndex: 460,
   }}>
     {labels.map(province => {
       const boundary = prefectures[province.code];
@@ -210,7 +212,9 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <GeoJSON data={boundaries.provinces} interactive={false}
             style={{ color: "#243d55", weight: 1.8, opacity: 1 }} />
         </Pane>
-        <ProvinceNames labels={boundaries.labels} />
+        <Pane name="noms-territoires" style={{ zIndex: 460, pointerEvents: "none" }}>
+          <ProvinceNames labels={boundaries.labels} />
+        </Pane>
         {mode === "geolocalisation" && geography.features.map((f) => {
           const c = communeCounts.get(f.properties.code) ?? 0;
           if (c <= 0 || f.properties.center.length < 2) return null;
