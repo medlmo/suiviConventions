@@ -26,6 +26,17 @@ const prefectures: Record<string, L.LatLngTuple> = {
   "09273": [30.321, -9.619978],
 };
 
+function provinceLabelOffset(name: string) {
+  const normalized = formatProvincePrefectureName(name).toLocaleLowerCase("fr");
+  if (normalized.startsWith("agadir")) return { x: -55, y: -27 };
+  if (normalized.startsWith("inezgane")) return { x: -48, y: 30 };
+  if (normalized.startsWith("taroud")) return { x: 42, y: -22 };
+  if (normalized.startsWith("chtouka")) return { x: 38, y: 5 };
+  if (normalized.startsWith("tiznit")) return { x: -15, y: 37 };
+  if (normalized.startsWith("tata")) return { x: 44, y: 25 };
+  return { x: 0, y: 0 };
+}
+
 export function colorFor(count: number, max: number) {
   if (count <= 0) return NONE;
   if (max <= 1) return SCALE[2];
@@ -103,12 +114,38 @@ function ProvinceNames({ labels }: {
 
   const fontSize = 12;
   const lineSpacing = fontSize + 2;
-  const agadir = map.latLngToContainerPoint(prefectures["09001"]);
-  const inezgane = map.latLngToContainerPoint(prefectures["09273"]);
-  const offset = Math.max(0, 2 * lineSpacing + 5 - (inezgane.y - agadir.y)) / 2;
-
   const origin = map.containerPointToLayerPoint([0, 0]);
   const dimensions = map.getSize();
+  const positionedLabels = labels.map(province => {
+    const boundary = prefectures[province.code];
+    const anchor = map.latLngToContainerPoint(
+      boundary ?? [province.center[1], province.center[0]],
+    );
+    const name = formatProvincePrefectureName(province.name);
+    const firstSpace = name.indexOf(" ");
+    const lines = firstSpace < 0 ? [name] : [name.slice(0, firstSpace), name.slice(firstSpace + 1)];
+    const offset = provinceLabelOffset(name);
+    const x = anchor.x + (boundary ? -10 : 0) + offset.x;
+    const y = anchor.y + offset.y;
+    const halfWidth = Math.max(...lines.map(line => line.length * fontSize * 0.34));
+    const halfHeight = (lines.length * lineSpacing) / 2;
+    const dx = anchor.x - x;
+    const dy = anchor.y - y;
+    const edgeScale = 1 / Math.max(Math.abs(dx) / halfWidth, Math.abs(dy) / halfHeight, 1);
+
+    return {
+      province,
+      anchor,
+      x,
+      y,
+      lines,
+      connector: {
+        x: x + dx * edgeScale,
+        y: y + dy * edgeScale,
+      },
+    };
+  });
+
   return <svg style={{
     position: "absolute",
     left: origin.x,
@@ -117,37 +154,44 @@ function ProvinceNames({ labels }: {
     height: dimensions.y,
     pointerEvents: "none",
   }}>
-    {labels.map(province => {
-      const boundary = prefectures[province.code];
-      const position = map.latLngToContainerPoint(
-        boundary ?? [province.center[1], province.center[0]],
-      );
-      const x = position.x - (boundary ? 10 : 0);
-      const y = position.y
-        + (province.code === "09001" ? -offset : province.code === "09273" ? offset : 0);
-      const name = formatProvincePrefectureName(province.name);
-      const firstSpace = name.indexOf(" ");
-      const lines = firstSpace < 0 ? [name] : [name.slice(0, firstSpace), name.slice(firstSpace + 1)];
-
-      return <text
-        key={province.code}
-        textAnchor={boundary ? "end" : "middle"}
-        fontSize={fontSize}
-        fontWeight={700}
-        fill="#16324c"
-        style={{ textShadow: boundary ? "none" : "0 0 3px white, 0 0 2px white" }}
-      >
-        {lines.map((line, index) => (
-          <tspan
-            key={index}
-            x={x}
-            y={y + 4 + (index - (lines.length - 1) / 2) * lineSpacing}
-          >
-            {line}
-          </tspan>
-        ))}
-      </text>;
-    })}
+    {positionedLabels.map(({ province, anchor, x, y, lines, connector }) => (
+      <g key={province.code}>
+        <line
+          x1={anchor.x}
+          y1={anchor.y}
+          x2={connector.x}
+          y2={connector.y}
+          stroke="white"
+          strokeWidth={3}
+        />
+        <line
+          x1={anchor.x}
+          y1={anchor.y}
+          x2={connector.x}
+          y2={connector.y}
+          stroke="#16324c"
+          strokeWidth={0.8}
+          opacity={0.7}
+        />
+        <text
+          textAnchor="middle"
+          fontSize={fontSize}
+          fontWeight={700}
+          fill="#16324c"
+          style={{ textShadow: "0 0 3px white, 0 0 2px white" }}
+        >
+          {lines.map((line, index) => (
+            <tspan
+              key={index}
+              x={x}
+              y={y + 4 + (index - (lines.length - 1) / 2) * lineSpacing}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      </g>
+    ))}
   </svg>;
 }
 
