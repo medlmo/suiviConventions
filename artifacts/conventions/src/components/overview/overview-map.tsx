@@ -137,7 +137,7 @@ function ProvinceNames({ labels }: {
       return <g key={code}>
         <line x1={x} y1={y} x2={labelX} y2={labelY} stroke="#64788b" strokeWidth={1} />
         <circle cx={x} cy={y} r="2" fill="#243d55" />
-        <text textAnchor={east ? "start" : "end"} fontSize="10" fontWeight="700" fill="#16324c">
+        <text textAnchor={east ? "start" : "end"} fontSize="12" fontWeight="700" fill="#16324c">
           {lines.map((line, index) => (
             <tspan
               key={index}
