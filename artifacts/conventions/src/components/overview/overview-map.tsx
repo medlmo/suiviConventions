@@ -16,6 +16,20 @@ export const SCALE = ["#f3e7d3", "#e7c48f", "#d39a4f", "#b8732a", "#7f4b17"];
 const NONE = "#e9ecef";
 const COVERED = "hsl(215 60% 35%)";
 
+const cadre: L.FitBoundsOptions = {
+  paddingTopLeft: [86, 8],
+  paddingBottomRight: [36, 8],
+};
+
+const bords: Record<string, [number, number]> = {
+  "09001": [30.640964, -9.890557],
+  "09273": [30.294899, -9.619978],
+  "09163": [29.954774, -9.741812],
+  "09581": [29.618047, -10.003323],
+  "09541": [30.682084, -7.558824],
+  "09551": [29.401225, -7.33461],
+};
+
 export function colorFor(count: number, max: number) {
   if (count <= 0) return NONE;
   if (max <= 1) return SCALE[2];
@@ -45,12 +59,12 @@ function FitBounds({ features, allFeatures, resetView }: {
   useEffect(() => {
     if (!features.length) { map.fitBounds(SOUSS_MASSA); return; }
     const b = L.geoJSON({ type: "FeatureCollection", features } as never).getBounds();
-    if (b.isValid()) map.fitBounds(b, { padding: [8, 8] });
+    if (b.isValid()) map.fitBounds(b, features.length === allFeatures.length ? cadre : { padding: [8, 8] });
   }, [features, map]);
   useEffect(() => {
     if (resetView === 0) return;
     const bounds = L.geoJSON({ type: "FeatureCollection", features: allFeatures } as never).getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [8, 8] });
+    if (bounds.isValid()) map.fitBounds(bounds, cadre);
   }, [resetView, allFeatures, map]);
   return null;
 }
@@ -62,8 +76,11 @@ function RegionViewport({ geography }: { geography: OverviewGeography }) {
     if (!bounds.isValid()) return;
     const constrain = () => {
       map.invalidateSize({ pan: false });
-      map.setMinZoom(map.getBoundsZoom(bounds, false, L.point(24, 24)));
-      map.setMaxBounds(bounds.pad(0.12));
+      const zoom = map.getBoundsZoom(bounds, false, L.point(122, 16));
+      const zone = bounds.pad(0.12);
+      const corner = map.project(zone.getNorthWest(), zoom).subtract([50, 0]);
+      map.setMinZoom(zoom);
+      map.setMaxBounds(zone.extend(map.unproject(corner, zoom)));
     };
     constrain();
     const observer = new ResizeObserver(constrain);
@@ -71,6 +88,69 @@ function RegionViewport({ geography }: { geography: OverviewGeography }) {
     return () => observer.disconnect();
   }, [geography, map]);
   return null;
+}
+
+function ProvinceNames({ labels }: {
+  labels: ReturnType<typeof buildRegionBoundaries>["labels"];
+}) {
+  const map = useMap();
+  const [, redraw] = useState(0);
+
+  useEffect(() => {
+    const update = () => redraw(value => value + 1);
+    map.on("move resize viewreset", update);
+    update();
+    return () => {
+      map.off("move resize viewreset", update);
+    };
+  }, [map]);
+
+  const left = map.latLngToContainerPoint([30, -10.010087]).x - 10;
+  let bottom = -Infinity;
+
+  return <svg style={{
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none",
+    zIndex: 460,
+  }}>
+    {Object.entries(bords).map(([code, point]) => {
+      const province = labels.find(label => label.code === code);
+      if (!province) return null;
+
+      const { x, y } = map.latLngToContainerPoint(point);
+      const east = code === "09541" || code === "09551";
+      const labelX = east ? x + 10 : left;
+      const labelY = east
+        ? y + (code === "09541" ? -10 : 20)
+        : Math.max(y, bottom + 32, code === "09001" && y > 40 ? 95 : -Infinity);
+
+      if (!east) bottom = labelY;
+
+      const words = formatProvincePrefectureName(province.name).split(" ");
+      const lines = words.length > 2
+        ? [words.slice(0, 2).join(" "), words.slice(2).join(" ")]
+        : [words.join(" ")];
+
+      return <g key={code}>
+        <line x1={x} y1={y} x2={labelX} y2={labelY} stroke="#64788b" strokeWidth={1} />
+        <circle cx={x} cy={y} r="2" fill="#243d55" />
+        <text textAnchor={east ? "start" : "end"} fontSize="10" fontWeight="700" fill="#16324c">
+          {lines.map((line, index) => (
+            <tspan
+              key={index}
+              x={labelX + (east ? 4 : -4)}
+              y={labelY + 3 + index * 12 - (lines.length - 1) * 6}
+            >
+              {line}
+            </tspan>
+          ))}
+        </text>
+      </g>;
+    })}
+  </svg>;
 }
 
 type Props = {
@@ -116,13 +196,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             name.textContent = byProvince ? formatProvincePrefectureName(t.name) : t.name;
             const total = document.createElement("div");
             total.textContent = `${count.toLocaleString("fr-FR")} convention${count > 1 ? "s" : ""}`;
-            tooltip.append(name);
-            if (!byProvince) {
-              const province = document.createElement("div");
-              province.textContent = formatProvincePrefectureName(p.provinceName);
-              tooltip.append(province);
-            }
-            tooltip.append(total);
+            tooltip.append(name, total);
             layer.bindTooltip(tooltip, { sticky: true, direction: "top", className: "overview-territory-tooltip" });
             layer.on("click", (e: L.LeafletMouseEvent) => {
               layer.closeTooltip();
@@ -140,17 +214,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
           <GeoJSON data={boundaries.provinces} interactive={false}
             style={{ color: "#243d55", weight: 1.8, opacity: 1 }} />
         </Pane>
-        {byProvince && <Pane name="province-labels" style={{ zIndex: 460, pointerEvents: "none" }}>
-          {boundaries.labels.map(p => (
-            <CircleMarker key={p.code} center={[p.center[1], p.center[0]]} radius={0}
-              interactive={false} pathOptions={{ stroke: false, fill: false }}>
-              <Tooltip permanent direction="center" className="overview-province-label"
-                offset={p.code === "09001" ? [0, -15] : p.code === "09273" ? [26, 7] : [0, 0]}>
-                {formatProvincePrefectureName(p.name)}
-              </Tooltip>
-            </CircleMarker>
-          ))}
-        </Pane>}
+        <ProvinceNames labels={boundaries.labels} />
         {mode === "geolocalisation" && geography.features.map((f) => {
           const c = communeCounts.get(f.properties.code) ?? 0;
           if (c <= 0 || f.properties.center.length < 2) return null;
@@ -159,7 +223,6 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             <CircleMarker key={f.properties.code} center={[lat, lng]} radius={Math.min(16, 5 + Math.sqrt(c) * 2)} pathOptions={{ color: "#fff", weight: 1.5, fillColor: "hsl(30 70% 45%)", fillOpacity: 0.95 }}>
               <Tooltip direction="top">
                 <strong>{f.properties.name}</strong>
-                <div>{formatProvincePrefectureName(f.properties.provinceName)}</div>
                 <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
               </Tooltip>
               <Popup>
