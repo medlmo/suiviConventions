@@ -21,13 +21,9 @@ const cadre: L.FitBoundsOptions = {
   paddingBottomRight: [36, 8],
 };
 
-const bords: Record<string, [number, number]> = {
+const prefectures: Record<string, L.LatLngTuple> = {
   "09001": [30.640964, -9.890557],
-  "09273": [30.294899, -9.619978],
-  "09163": [29.954774, -9.741812],
-  "09581": [29.618047, -10.003323],
-  "09541": [30.682084, -7.558824],
-  "09551": [29.401225, -7.33461],
+  "09273": [30.321, -9.619978],
 };
 
 export function colorFor(count: number, max: number) {
@@ -105,8 +101,11 @@ function ProvinceNames({ labels }: {
     };
   }, [map]);
 
-  const left = map.latLngToContainerPoint([30, -10.010087]).x - 10;
-  let bottom = -Infinity;
+  const fontSize = 12;
+  const lineSpacing = fontSize + 2;
+  const agadir = map.latLngToContainerPoint(prefectures["09001"]);
+  const inezgane = map.latLngToContainerPoint(prefectures["09273"]);
+  const offset = Math.max(0, 2 * lineSpacing + 5 - (inezgane.y - agadir.y)) / 2;
 
   return <svg style={{
     position: "absolute",
@@ -116,39 +115,36 @@ function ProvinceNames({ labels }: {
     pointerEvents: "none",
     zIndex: 460,
   }}>
-    {Object.entries(bords).map(([code, point]) => {
-      const province = labels.find(label => label.code === code);
-      if (!province) return null;
+    {labels.map(province => {
+      const boundary = prefectures[province.code];
+      const position = map.latLngToContainerPoint(
+        boundary ?? [province.center[1], province.center[0]],
+      );
+      const x = position.x - (boundary ? 10 : 0);
+      const y = position.y
+        + (province.code === "09001" ? -offset : province.code === "09273" ? offset : 0);
+      const name = formatProvincePrefectureName(province.name);
+      const firstSpace = name.indexOf(" ");
+      const lines = firstSpace < 0 ? [name] : [name.slice(0, firstSpace), name.slice(firstSpace + 1)];
 
-      const { x, y } = map.latLngToContainerPoint(point);
-      const east = code === "09541" || code === "09551";
-      const labelX = east ? x + 10 : left;
-      const labelY = east
-        ? y + (code === "09541" ? -10 : 20)
-        : Math.max(y, bottom + 32, code === "09001" && y > 40 ? 95 : -Infinity);
-
-      if (!east) bottom = labelY;
-
-      const words = formatProvincePrefectureName(province.name).split(" ");
-      const lines = words.length > 2
-        ? [words.slice(0, 2).join(" "), words.slice(2).join(" ")]
-        : [words.join(" ")];
-
-      return <g key={code}>
-        <line x1={x} y1={y} x2={labelX} y2={labelY} stroke="#64788b" strokeWidth={1} />
-        <circle cx={x} cy={y} r="2" fill="#243d55" />
-        <text textAnchor={east ? "start" : "end"} fontSize="12" fontWeight="700" fill="#16324c">
-          {lines.map((line, index) => (
-            <tspan
-              key={index}
-              x={labelX + (east ? 4 : -4)}
-              y={labelY + 3 + index * 12 - (lines.length - 1) * 6}
-            >
-              {line}
-            </tspan>
-          ))}
-        </text>
-      </g>;
+      return <text
+        key={province.code}
+        textAnchor={boundary ? "end" : "middle"}
+        fontSize={fontSize}
+        fontWeight={700}
+        fill="#16324c"
+        style={{ textShadow: boundary ? "none" : "0 0 3px white, 0 0 2px white" }}
+      >
+        {lines.map((line, index) => (
+          <tspan
+            key={index}
+            x={x}
+            y={y + 4 + (index - (lines.length - 1) / 2) * lineSpacing}
+          >
+            {line}
+          </tspan>
+        ))}
+      </text>;
     })}
   </svg>;
 }
