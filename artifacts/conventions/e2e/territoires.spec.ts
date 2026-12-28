@@ -1,5 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { changeProvinceSelection } from "../src/lib/localisation";
+import { filtresDetail } from "../src/lib/overview-filters";
+import type { Territory } from "../src/components/overview/overview-map";
+
+const tata: Territory = { kind: "province", name: "Tata", code: "09551" };
+
+test("le détail provincial conserve les filtres compatibles", () => {
+  const params = { commune: "095510101", annee: 2024, secteur: "Test" };
+  expect(filtresDetail(params, tata)).toEqual({ ...params, province: tata.code });
+  expect(filtresDetail({}, tata)?.commune).toBeUndefined();
+  expect(filtresDetail(params, { ...tata, code: "09999" })).toBeNull();
+  expect(filtresDetail(params, { kind: "commune", code: "095510102", name: "Autre" })).toBeNull();
+});
 
 const reference = {
   organisation: [],

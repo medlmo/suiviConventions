@@ -524,3 +524,39 @@ test("les tris avec égalités paginent sans doublon et la fiche restitue la pag
   await expect(page.getByText("Affichage 26 à 50 sur 80")).toBeVisible();
   await expect(secondPage).toContainText(`${prefix} 25`);
 });
+
+test("la vue régionale suit le redimensionnement sans annuler le zoom manuel", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.goto("/overview");
+  const map = page.locator(".overview-regional-map");
+  const labels = map.locator("svg text");
+  await expect(labels).toHaveCount(6);
+  const resize = async (width: number) => {
+    await map.evaluate((element, nextWidth) => { element.style.width = nextWidth + "px"; }, width);
+    await expect.poll(() => map.locator("svg:has(text)").evaluate(element => element.getBoundingClientRect().width)).toBe(width);
+  };
+  for (const width of [320, 390, 499, 500, 760, 390]) {
+    await resize(width);
+    await expect.poll(() => labels.evaluateAll(nodes => nodes.filter(node => {
+      const box = node.getBoundingClientRect();
+      const frame = node.closest("svg")!.getBoundingClientRect();
+      return box.left < frame.left - 1 || box.right > frame.right + 1;
+    }).map(element => element.textContent)), { message: "Libellés hors cadre à " + width + " px" }).toEqual([]);
+    await expect(map.locator('text[text-anchor="end"]')).toHaveCount(2);
+  }
+  await map.evaluate(element => { element.style.width = ""; });
+  for (const [width, height] of [[390, 844], [844, 390], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => map.evaluate(element => element.querySelector("svg:has(text)")!.getBoundingClientRect().width === element.clientWidth)).toBe(true);
+    await expect(map.locator(".leaflet-control-zoom-out")).toHaveClass(/leaflet-disabled/);
+  }
+  const zoomOut = map.locator(".leaflet-control-zoom-out");
+  await expect(zoomOut).toHaveClass(/leaflet-disabled/);
+  await map.locator(".leaflet-control-zoom-in").click();
+  await expect(zoomOut).not.toHaveClass(/leaflet-disabled/);
+  await resize(320);
+  await expect(zoomOut).not.toHaveClass(/leaflet-disabled/);
+  await page.getByRole("button", { name: "Recentrer la région" }).click();
+  await expect(zoomOut).toHaveClass(/leaflet-disabled/);
+});

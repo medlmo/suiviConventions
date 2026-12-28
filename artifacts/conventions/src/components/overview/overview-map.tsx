@@ -16,10 +16,12 @@ export const SCALE = ["#f3e7d3", "#e7c48f", "#d39a4f", "#b8732a", "#7f4b17"];
 const NONE = "#e9ecef";
 const COVERED = "hsl(215 60% 35%)";
 
-function cadreRegion(map: L.Map): L.FitBoundsOptions {
-  return map.getSize().x < 500
-    ? { paddingTopLeft: [74, 8], paddingBottomRight: [8, 8] }
-    : { paddingTopLeft: [86, 8], paddingBottomRight: [36, 8] };
+function cadreRegion(map: L.Map) {
+  const compact = map.getSize().x < 500;
+  return {
+    paddingTopLeft: L.point(compact ? 74 : 86, 8),
+    paddingBottomRight: L.point(compact ? 8 : 36, 8),
+  };
 }
 
 const prefectures: Record<string, L.LatLngTuple> = {
@@ -56,7 +58,7 @@ function FitBounds({ features, allFeatures, resetView }: {
   useEffect(() => {
     if (!features.length) { map.fitBounds(SOUSS_MASSA); return; }
     const b = L.geoJSON({ type: "FeatureCollection", features } as never).getBounds();
-    if (b.isValid()) map.fitBounds(b, features.length === allFeatures.length ? cadreRegion(map) : { padding: [8, 8] });
+    if (b.isValid()) map.fitBounds(b, features.length === allFeatures.length ? { ...cadreRegion(map), animate: false } : { padding: [8, 8] });
   }, [features, map]);
   useEffect(() => {
     if (resetView === 0) return;
@@ -71,11 +73,21 @@ function RegionViewport({ geography }: { geography: OverviewGeography }) {
   useEffect(() => {
     const bounds = L.geoJSON(geography as never).getBounds();
     if (!bounds.isValid()) return;
+    let initial = true;
     const constrain = () => {
+      const regionalView = !initial &&
+        map.getZoom() <= map.getMinZoom() + 0.01 &&
+        map.getBounds().contains(bounds);
+      initial = false;
+      map.setMaxBounds(null);
       map.invalidateSize({ pan: false });
-      const zoom = map.getBoundsZoom(bounds, false, L.point(map.getSize().x < 500 ? 82 : 122, 16));
+      const frame = cadreRegion(map);
+      const { paddingTopLeft: start, paddingBottomRight: end } = frame;
+      map.setMinZoom(0);
+      const zoom = map.getBoundsZoom(bounds, false, start.add(end));
       const zone = bounds.pad(0.12);
-      const corner = map.project(zone.getNorthWest(), zoom).subtract([50, 0]);
+      const corner = map.project(zone.getNorthWest(), zoom).subtract([start.x - end.x, 0]);
+      if (regionalView) map.fitBounds(bounds, { ...frame, animate: false });
       map.setMinZoom(zoom);
       map.setMaxBounds(zone.extend(map.unproject(corner, zoom)));
     };
@@ -194,7 +206,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
 
   return (
     <div className="relative h-full w-full">
-      <MapContainer bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} zoomSnap={0.25} maxZoom={14} maxBoundsViscosity={1}>
+      <MapContainer trackResize={false} bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} zoomSnap={0.25} maxZoom={14} maxBoundsViscosity={1}>
         <GeoJSON
           key={styleKey}
           data={{ type: "FeatureCollection", features: geography.features } as never}

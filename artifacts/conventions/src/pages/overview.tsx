@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { legendBins, type MapMode, type Territory } from "@/components/overview/overview-map";
 import { formatProvincePrefectureName } from "@/lib/territory-display";
+import { filtresDetail } from "@/lib/overview-filters";
 
 const OverviewMap = lazy(() => import("@/components/overview/overview-map"));
 const ALL = "__all";
@@ -135,7 +136,7 @@ export default function OverviewPage() {
     { label: "Contribution de la Région (MAD)", value: data?.contributionRegion, displayFormat: "amount" },
     { label: "Communes bénéficiaires", value: data?.communesBeneficiaires, displayFormat: "count" },
   ];
-  const browseParams: GetOverviewParams = browse ? { ...params, ...(browse.kind === "commune" ? { commune: browse.code, province: browse.code.slice(0, 5) } : { province: browse.code, commune: undefined }) } : params;
+  const browseParams = browse ? filtresDetail(params, browse) : null;
 
   return (
     <div className="space-y-5">
@@ -254,7 +255,7 @@ export default function OverviewPage() {
         </Card>
 
         <div className="min-w-0">
-          {browse
+          {browse && browseParams
              ? <ConventionsPanel key={`${browse.kind}-${browse.code}-${JSON.stringify(params)}`} params={browseParams} title={browse.kind === "province" ? formatProvincePrefectureName(browse.name) : browse.name} onClose={() => setBrowse(null)} />
             : <ConventionsPanel key={JSON.stringify(params)} params={params} title="Conventions de la sélection" />}
         </div>
