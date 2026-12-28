@@ -9,6 +9,8 @@ export interface OverviewTerritory {
   code: string;
   /** @minimum 0 */
   nombreConventions: number;
+  /** @minimum 0 */
+  nombreTransversales?: number;
 }
 
 export interface Overview {

@@ -114,6 +114,9 @@ export default function OverviewPage() {
   const focus: OverviewGeoFeature[] = useMemo(() => features.filter((x) => f.commune ? x.properties.code === f.commune : f.province ? x.properties.provinceCode === f.province : true), [features, f.commune, f.province]);
 
   const communeCounts = useMemo(() => new Map((overview.data?.communes ?? []).map((c) => [c.code, c.nombreConventions])), [overview.data]);
+  const transversalCounts = useMemo(() => new Map((overview.data?.communes ?? [])
+    .filter((c) => c.nombreTransversales !== undefined)
+    .map((c) => [c.code, c.nombreTransversales!])), [overview.data]);
   const provinceCounts = useMemo(() => new Map((overview.data?.provinces ?? []).map((c) => [c.code, c.nombreConventions])), [overview.data]);
   const legendMax = useMemo(
     () => Math.max(0, ...(level === "province" ? provinceCounts : communeCounts).values()),
@@ -218,7 +221,7 @@ export default function OverviewPage() {
                 </div>
               ) : (
                 <Suspense fallback={<Skeleton className="h-full w-full" />}>
-                  <OverviewMap geography={geo.data} mode={mode} level={level} communeCounts={communeCounts} provinceCounts={provinceCounts} focus={focus} onBrowse={setBrowse} />
+                  <OverviewMap geography={geo.data} mode={mode} level={level} communeCounts={communeCounts} transversalCounts={transversalCounts} provinceCounts={provinceCounts} focus={focus} onBrowse={setBrowse} />
                 </Suspense>
               )}
             {geo.data && overview.isError && <div className="absolute inset-0 z-[600] grid place-items-center bg-background/85 rounded-lg text-center p-6" role="alert"><div><p className="text-sm font-medium">Données de répartition indisponibles : la carte thématique n’est pas affichée.</p><Button size="sm" variant="outline" className="mt-3" onClick={() => void overview.refetch()} data-testid="button-retry-map-data">Réessayer</Button></div></div>}

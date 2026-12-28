@@ -1103,6 +1103,7 @@ components:
       properties:
         code: { type: string }
         nombreConventions: { type: integer, minimum: 0 }
+        nombreTransversales: { type: integer, minimum: 0 }
     OverviewOptions:
       type: object
       required: [annees, secteurs, statuts, partenaires]

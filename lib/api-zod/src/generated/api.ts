@@ -1147,7 +1147,11 @@ export const getOverviewResponseConventionsSansCommuneMin = 0;
 
 export const getOverviewResponseCommunesItemNombreConventionsMin = 0;
 
+export const getOverviewResponseCommunesItemNombreTransversalesMin = 0;
+
 export const getOverviewResponseProvincesItemNombreConventionsMin = 0;
+
+export const getOverviewResponseProvincesItemNombreTransversalesMin = 0;
 
 
 
@@ -1160,11 +1164,13 @@ export const GetOverviewResponse = zod.object({
   "conventionsSansCommune": zod.int().min(getOverviewResponseConventionsSansCommuneMin),
   "communes": zod.array(zod.object({
   "code": zod.string(),
-  "nombreConventions": zod.int().min(getOverviewResponseCommunesItemNombreConventionsMin)
+  "nombreConventions": zod.int().min(getOverviewResponseCommunesItemNombreConventionsMin),
+  "nombreTransversales": zod.int().min(getOverviewResponseCommunesItemNombreTransversalesMin).optional()
 })),
   "provinces": zod.array(zod.object({
   "code": zod.string(),
-  "nombreConventions": zod.int().min(getOverviewResponseProvincesItemNombreConventionsMin)
+  "nombreConventions": zod.int().min(getOverviewResponseProvincesItemNombreConventionsMin),
+  "nombreTransversales": zod.int().min(getOverviewResponseProvincesItemNombreTransversalesMin).optional()
 }))
 })
 

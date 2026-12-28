@@ -155,6 +155,19 @@ export async function queryOverview(
       LEFT JOIN geo ON geo.alias = ${territoryKeySql(sql`cm.name`)}
       WHERE btrim(cm.name) <> ''
     ),
+    province_sizes AS (
+      SELECT province_code, count(DISTINCT code) AS commune_count
+      FROM geo
+      GROUP BY province_code
+    ),
+    transversal AS (
+      SELECT c.id, c.province_code
+      FROM all_coverage c
+      JOIN province_sizes p USING (province_code)
+      WHERE c.known
+      GROUP BY c.id, c.province_code, p.commune_count
+      HAVING count(DISTINCT c.code) = p.commune_count
+    ),
     coverage AS MATERIALIZED (
       SELECT * FROM all_coverage geo WHERE ${communeScope}
     ),
@@ -176,7 +189,10 @@ export async function queryOverview(
       'conventionsSansCommune', (SELECT count(*) FROM filtered f
         WHERE NOT EXISTS (SELECT 1 FROM unnest(f.communes) cm(name) WHERE btrim(cm.name) <> '')),
       'communes', (SELECT coalesce(json_agg(x ORDER BY x.code), '[]') FROM
-        (SELECT code, count(DISTINCT id)::integer AS "nombreConventions" FROM coverage WHERE known GROUP BY code) x),
+        (SELECT c.code, count(DISTINCT c.id)::integer AS "nombreConventions",
+          count(DISTINCT t.id)::integer AS "nombreTransversales"
+         FROM coverage c LEFT JOIN transversal t ON t.id = c.id AND t.province_code = c.province_code
+         WHERE c.known GROUP BY c.code) x),
       'provinces', (SELECT coalesce(json_agg(x ORDER BY x.code), '[]') FROM
         (SELECT code, count(DISTINCT id)::integer AS "nombreConventions" FROM province_coverage GROUP BY code) x)
     ) AS payload

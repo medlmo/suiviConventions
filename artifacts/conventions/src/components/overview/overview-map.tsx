@@ -162,19 +162,28 @@ type Props = {
   mode: MapMode;
   level: "commune" | "province";
   communeCounts: Map<string, number>;
+  transversalCounts: Map<string, number>;
   provinceCounts: Map<string, number>;
   focus: OverviewGeoFeature[];
   onBrowse: (t: Territory) => void;
 };
 
-export default function OverviewMap({ geography, mode, level, communeCounts, provinceCounts, focus, onBrowse }: Props) {
+export default function OverviewMap({ geography, mode, level, communeCounts, transversalCounts, provinceCounts, focus, onBrowse }: Props) {
   const [resetView, setResetView] = useState(0);
   const [popup, setPopup] = useState<{ t: Territory; count: number; at: L.LatLng } | null>(null);
   const boundaries = useMemo(() => buildRegionBoundaries(geography.features), [geography.features]);
   const byProvince = level === "province" && mode === "repartition";
   const max = useMemo(() => Math.max(0, ...(byProvince ? provinceCounts : communeCounts).values()), [byProvince, provinceCounts, communeCounts]);
-  const styleKey = `${mode}|${level}|${max}|${entriesKey(communeCounts)}|${entriesKey(provinceCounts)}`;
+  const styleKey = `${mode}|${level}|${max}|${entriesKey(communeCounts)}|${entriesKey(transversalCounts)}|${entriesKey(provinceCounts)}`;
   useEffect(() => { setPopup(null); }, [styleKey, focus]);
+
+  function communeBreakdown(code: string, total: number) {
+    const transversal = transversalCounts.get(code);
+    if (transversal === undefined && total > 0) return null;
+    const count = transversal ?? 0;
+    const targeted = total - count;
+    return `${targeted} ciblée${targeted > 1 ? "s" : ""} · ${count} transversale${count > 1 ? "s" : ""} à la préfecture/province`;
+  }
 
   const style = (f?: GeoJSON.Feature) => {
     const p = (f as unknown as OverviewGeoFeature).properties;
@@ -201,6 +210,12 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
             const total = document.createElement("div");
             total.textContent = `${count.toLocaleString("fr-FR")} convention${count > 1 ? "s" : ""}`;
             tooltip.append(name, total);
+            const breakdown = byProvince ? null : communeBreakdown(p.code, count);
+            if (breakdown) {
+              const detail = document.createElement("div");
+              detail.textContent = breakdown;
+              tooltip.append(detail);
+            }
             layer.bindTooltip(tooltip, { sticky: true, direction: "top", className: "overview-territory-tooltip" });
             layer.on("click", (e: L.LeafletMouseEvent) => {
               layer.closeTooltip();
@@ -230,6 +245,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, pro
               <Tooltip direction="top">
                 <strong>{f.properties.name}</strong>
                 <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
+                <div>{communeBreakdown(f.properties.code, c)}</div>
               </Tooltip>
               <Popup>
                 <div className="text-sm space-y-1 min-w-44">
