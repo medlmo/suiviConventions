@@ -560,3 +560,61 @@ test("la vue régionale suit le redimensionnement sans annuler le zoom manuel", 
   await page.getByRole("button", { name: "Recentrer la région" }).click();
   await expect(zoomOut).toHaveClass(/leaflet-disabled/);
 });
+
+test("un changement de profil dans un autre onglet masque les anciens résultats pendant le chargement", async ({ page }) => {
+  const fixtures = await createPermissionFixtures(page, "chef_service");
+  await page.goto("/conventions");
+  const suffix = fixtures.ownTitle.split(" ").at(-1)!;
+  await page.getByPlaceholder(/^Rechercher/).fill(suffix);
+  await expect(page.getByTitle(fixtures.outsideTitle)).toBeVisible();
+
+  const secondPage = await page.context().newPage();
+  expect((await postAsCurrentUser(secondPage, "/auth/logout", {})).status()).toBe(204);
+  await secondPage.goto("/");
+  await expect(secondPage.getByLabel("Nom d'utilisateur")).toBeVisible();
+  await page.route("**/api/auth/me", async route => {
+    await new Promise(resolve => setTimeout(resolve, 650));
+    await route.continue();
+  });
+  await page.route(/\/api\/conventions(\?|$)/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 850));
+    await route.continue();
+  });
+  await page.evaluate(title => {
+    window.addEventListener("storage", event => {
+      if (event.key !== "conventions.login.changed") return;
+      const checkForOldProfileData = () => {
+        if (Array.from(document.querySelectorAll("[title]")).some(element => element.getAttribute("title") === title)) {
+          document.body.dataset.ancienProfilVisible = "oui";
+        }
+      };
+      requestAnimationFrame(() => {
+        checkForOldProfileData();
+        new MutationObserver(checkForOldProfileData).observe(document.body, {
+          childList: true, attributes: true, subtree: true, attributeFilter: ["title"],
+        });
+      });
+    });
+  }, fixtures.outsideTitle);
+  await signIn(secondPage, fixtures.username, fixturePassword);
+  await expect(page.getByPlaceholder(/^Rechercher/)).toHaveValue("");
+  await page.getByPlaceholder(/^Rechercher/).fill(suffix);
+  await expect(page.getByTitle(fixtures.ownTitle)).toBeVisible();
+  await expect(page.getByTitle(fixtures.outsideTitle)).toHaveCount(0);
+  await expect(page.locator("body")).not.toHaveAttribute("data-ancien-profil-visible", "oui");
+  await secondPage.close();
+});
+
+test("un 401 de la vérification de session au retour masque la synthèse", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page);
+  await page.waitForLoadState("networkidle");
+  expect((await postAsCurrentUser(page, "/auth/logout", {})).status()).toBe(204);
+
+  const sessionCheck = page.waitForResponse(response =>
+    response.url().endsWith("/api/auth/me") && response.status() === 401);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+  await sessionCheck;
+  await expect(page.getByLabel("Nom d'utilisateur")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Synthèse des conventions" })).toHaveCount(0);
+});

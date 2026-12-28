@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { DIRECTION_GENERALE_SERVICES } from "@workspace/organisation";
 import { useLocation } from "wouter";
@@ -132,6 +133,15 @@ export function homePathForRole(role: Role): string {
 type AuthContextValue = { user: User | null; setUser: (user: User) => Promise<void>; logout: () => Promise<void> };
 const AuthContext = createContext<AuthContextValue | null>(null);
 const LOGOUT_PENDING_KEY = "conventions.logout.pending";
+const LOGIN_CHANGED_KEY = "conventions.login.changed";
+const SESSION_QUERY_KEY = ["auth", "me"] as const;
+
+function sessionScope(user?: User | null): string {
+  return user
+    ? JSON.stringify([user.id, user.role, user.direction, user.division, user.service, user.active])
+    : "anonymous";
+}
+
 type LogoutState = "idle" | "pending" | "locked";
 
 function hasPendingLogout(): boolean {
@@ -147,39 +157,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [, navigate] = useLocation();
   const [logoutState, setLogoutState] = useState<LogoutState>(() => hasPendingLogout() ? "locked" : "idle");
   const logoutInProgress = useRef(false);
-  const clearSessionState = async () => {
-    await client.cancelQueries();
+  const [checkingLogin, setCheckingLogin] = useState(false);
+  const loginChange = useRef(0);
+  const purgePrivateState = () => {
+    clearToasts();
     client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
-    client.setQueryData(["auth", "me"], null);
+    client.getMutationCache().clear();
+  };
+  const replaceSession = async (user: User | null) => {
+    await client.cancelQueries({ queryKey: SESSION_QUERY_KEY, exact: true });
+    purgePrivateState();
+    client.setQueryData(SESSION_QUERY_KEY, user);
   };
 
   useEffect(() => {
-    const expire = () => {
-      void (async () => {
-        await client.cancelQueries();
-        client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
-        client.setQueryData(["auth", "me"], null);
-      })();
-    };
+    const expire = () => { void replaceSession(null); };
     window.addEventListener("conventions-session-expired", expire);
     return () => window.removeEventListener("conventions-session-expired", expire);
   }, [client]);
   useEffect(() => {
     const syncLogout = (event: StorageEvent) => {
+      if (event.key === LOGIN_CHANGED_KEY && !hasPendingLogout() && !logoutInProgress.current) {
+        const change = ++loginChange.current;
+        // Masquer l’ancien profil avant la prochaine image, sans identité dans le signal.
+        flushSync(() => setCheckingLogin(true));
+        purgePrivateState();
+        void client.resetQueries({ queryKey: SESSION_QUERY_KEY, exact: true }).finally(() => {
+          if (change === loginChange.current) setCheckingLogin(false);
+        });
+        return;
+      }
       if (event.key !== LOGOUT_PENDING_KEY && event.key !== null) return;
       if (event.key === null) {
         setLogoutState("locked");
-        clearToasts();
-        void clearSessionState();
+        void replaceSession(null);
         return;
       }
       if (hasPendingLogout()) {
         setLogoutState("locked");
-        clearToasts();
-        void clearSessionState();
+        void replaceSession(null);
       } else if (!logoutInProgress.current) {
         void (async () => {
-          await clearSessionState();
+          await replaceSession(null);
           setLogoutState("idle");
           navigate("/sign-in");
         })();
@@ -190,18 +209,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [client, navigate]);
 
   const query = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: async () => {
-      try { return await api<User>("/auth/me"); }
-      catch (error) { if (error instanceof ApiError && error.status === 401) return null; throw error; }
+    queryKey: SESSION_QUERY_KEY,
+    queryFn: async ({ signal }) => {
+      let nextUser: User | null;
+      try { nextUser = await api<User>("/auth/me", { signal }); }
+      catch (error) {
+        if (!(error instanceof ApiError && error.status === 401)) throw error;
+        nextUser = null;
+      }
+      signal.throwIfAborted();
+      const previousUser = client.getQueryData<User | null>(SESSION_QUERY_KEY);
+      if (!nextUser || sessionScope(previousUser) !== sessionScope(nextUser)) purgePrivateState();
+      return nextUser;
     },
-    retry: false, staleTime: 30_000, refetchOnWindowFocus: true,
+    retry: false, staleTime: 30_000, refetchOnWindowFocus: "always",
     enabled: logoutState === "idle",
   });
   const setUser = async (user: User) => {
-    await client.cancelQueries();
-    client.removeQueries({ predicate: query => query.queryKey[0] !== "auth" });
-    client.setQueryData(["auth", "me"], user);
+    await replaceSession(user);
+    try {
+      window.localStorage.setItem(LOGIN_CHANGED_KEY, crypto.randomUUID());
+    } catch {
+      // Le retour au premier plan revalide aussi la session sans stockage local.
+    }
   };
   const logout = async () => {
     if (logoutInProgress.current) return;
@@ -213,8 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch {
         // The current tab remains locked even when cross-tab storage is unavailable.
       }
-      clearToasts();
-      await clearSessionState();
+      await replaceSession(null);
       const response = await fetch("/api/auth/logout", {
         method: "POST",
         credentials: "include",
@@ -257,9 +286,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (query.isPending) return <div className="min-h-[100dvh] bg-background p-8" aria-label="Chargement de la session"><div className="mx-auto max-w-5xl animate-pulse space-y-6"><div className="h-14 w-64 rounded bg-muted" /><div className="h-40 rounded bg-muted" /><div className="h-64 rounded bg-muted" /></div></div>;
+  if (checkingLogin || query.isPending) return <div className="min-h-[100dvh] bg-background p-8" aria-label="Chargement de la session"><div className="mx-auto max-w-5xl animate-pulse space-y-6"><div className="h-14 w-64 rounded bg-muted" /><div className="h-40 rounded bg-muted" /><div className="h-64 rounded bg-muted" /></div></div>;
   if (query.isError) return <div className="min-h-[100dvh] bg-background grid place-items-center p-6"><div className="bg-card border rounded-xl p-8 max-w-md space-y-4"><h1 className="text-xl font-bold">Connexion au serveur impossible</h1><p className="text-muted-foreground">{errorMessage(query.error)}</p><button className="text-primary underline" onClick={() => void query.refetch()}>Réessayer</button></div></div>;
-  return <AuthContext.Provider value={{ user: query.data ?? null, setUser, logout }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider key={sessionScope(query.data)} value={{ user: query.data ?? null, setUser, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
