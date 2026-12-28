@@ -22,6 +22,7 @@ import {
   ERREUR_CONTRIBUTION,
   normalizeConventionPayload,
   areConventionReferencesValid,
+  getTerritoryAssignmentError,
 } from "./validation";
 
 const router: IRouter = Router();
@@ -122,6 +123,14 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
     })) {
       return { status: 400 as const, error: "L'initiateur, le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
+    const territoryError = getTerritoryAssignmentError(
+      reference,
+      valeurs.provincesPrefectures ?? anciennesProvincesPrefectures,
+      valeurs.communes ?? anciennesCommunes,
+      anciennesProvincesPrefectures,
+      anciennesCommunes,
+    );
+    if (territoryError) return { status: 400 as const, error: territoryError };
 
     const pending = await lockPendingUploads(tx, user.id, parsed.data);
     const documents = await prepareDocumentHistory(

@@ -14,6 +14,7 @@ import {
   MaitriseOuvrageSelect,
 } from "@/components/maitrise-ouvrage-select";
 import { STATUT_CONVENTION_INITIAL_OPTIONS } from "@/lib/convention-options";
+import { changeProvinceSelection } from "@/lib/localisation";
 import type { EcheanceCalculee } from "@/lib/echeances";
 import type { ConventionCreateInput, ConventionCreateValues } from "@/lib/convention-create-schema";
 import type { ReferenceData } from "@/hooks/use-reference-data";
@@ -165,7 +166,13 @@ export function ConventionCreateIdentityFields({
           <FormField control={form.control} name="provincesPrefectures" render={({ field }) => (
             <FormItem>
               <FormLabel>Préfecture(s) / Province(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="préfectures et provinces" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={field.onChange} />
+              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="préfectures et provinces" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={selection => changeProvinceSelection(
+                reference,
+                selection,
+                form.getValues("communes") ?? [],
+                field.onChange,
+                communes => form.setValue("communes", communes, { shouldDirty: true, shouldValidate: true }),
+              )} />
             </FormItem>
           )} />
           <FormField control={form.control} name="communes" render={({ field }) => (

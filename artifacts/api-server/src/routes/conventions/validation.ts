@@ -1,4 +1,5 @@
 import { isCalendarDate } from "../../../../../lib/convention-domain/src/suivi.ts";
+import { communesOutsideSelectedParents } from "../../../../../lib/convention-domain/src/territoires.ts";
 import { doesContributionExceedBudget, isValidAmount } from "../../../../../lib/convention-domain/src/finances.ts";
 import { getFinancialTrackingValidationError } from "../../lib/suivi-financier";
 import { getPhysicalProgressValidationError } from "../../lib/avancement-physique";
@@ -224,4 +225,29 @@ export function areConventionReferencesValid(
     ) &&
     isProjectOwnerValueValid(values.porteurProjet, reference, history.porteurProjet)
   );
+}
+
+export function getTerritoryAssignmentError(
+  reference: ReferenceData,
+  selectedParents: string[],
+  communeNames: string[],
+  previousParents: string[] = [],
+  previousCommunes: string[] = [],
+): string | null {
+  const previousParentSet = new Set(previousParents);
+  const selectedParentSet = new Set(selectedParents);
+  const sameParentSelection = previousParentSet.size === selectedParentSet.size &&
+    selectedParents.every(name => previousParentSet.has(name));
+  const communesToCheck = sameParentSelection
+    ? communeNames.filter(name => !previousCommunes.includes(name))
+    : communeNames;
+
+  if (!communesToCheck.length) return null;
+  return communesOutsideSelectedParents(
+    reference.maitrisesOuvrage,
+    selectedParents,
+    communesToCheck,
+  ).length
+    ? "Chaque commune doit être rattachée à une préfecture ou province sélectionnée. Vérifiez la localisation."
+    : null;
 }

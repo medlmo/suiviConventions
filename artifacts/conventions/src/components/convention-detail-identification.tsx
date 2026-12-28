@@ -10,6 +10,7 @@ import { STATUT_CONVENTION_INITIAL_OPTIONS, STATUT_CONVENTION_RETIREE } from "@/
 import type { ReferenceData } from "@/hooks/use-reference-data";
 import type { ConventionDetailInput, ConventionDetailValues } from "@/lib/convention-detail-schema";
 import { Info } from "lucide-react";
+import { changeProvinceSelection } from "@/lib/localisation";
 
 type ConventionDetailForm = UseFormReturn<ConventionDetailInput, unknown, ConventionDetailValues>;
 
@@ -145,7 +146,13 @@ export function ConventionDetailIdentification({
           <FormField control={form.control} name="provincesPrefectures" render={({ field }) => (
             <FormItem>
               <FormLabel>Préfecture(s) / Province(s)</FormLabel>
-              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="préfectures et provinces" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={field.onChange} />
+              <MaitriseOuvrageSelect label="localisation-provinces-prefectures" intitule="préfectures et provinces" filtrerOptions={estProvincePrefecture} permettreToutSelectionner value={field.value} onChange={selection => changeProvinceSelection(
+                reference,
+                selection,
+                form.getValues("communes") ?? [],
+                field.onChange,
+                communes => form.setValue("communes", communes, { shouldDirty: true, shouldValidate: true }),
+              )} />
             </FormItem>
           )} />
           <FormField control={form.control} name="communes" render={({ field }) => (

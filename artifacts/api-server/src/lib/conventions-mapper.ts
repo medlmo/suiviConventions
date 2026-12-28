@@ -217,6 +217,8 @@ function toCalendarDate(value: string | Date | null | undefined): string | null 
  * être la même chose en base, sinon les filtres et le calcul d'alerte divergent.
  */
 type ConventionColumns = Record<string, unknown> & {
+  communes?: string[];
+  provincesPrefectures?: string[];
   partenaires?: string[];
   situationVersements?: PaymentSituationLine[];
 };

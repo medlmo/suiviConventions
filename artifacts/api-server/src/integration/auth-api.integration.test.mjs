@@ -768,6 +768,7 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
     await t.test("l’assistant agrège uniquement les conventions visibles selon le rôle", async () => {
       for (const nom of [
         "Province de Agadir-Ida-Ou-Tanane",
+        "Province de Tata",
         "Commune de Agadir",
         "Commune d'Aourir",
       ]) {
@@ -779,6 +780,17 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
         });
         assert.equal(reference.status, 200, `le territoire « ${nom} » doit être ajouté au référentiel de test`);
       }
+
+      const incoherente = await apiRequest(baseUrl, "/conventions", {
+        cookie, origin, method: "POST",
+        body: {
+          nomConvention: "Rattachement incohérent", objetConventionFr: "Test", session: "2026-01-01",
+          rattachement: division, responsableProjet: service,
+          provincesPrefectures: ["Province de Tata"], communes: ["Commune de Agadir"],
+        },
+      });
+      assert.equal(incoherente.status, 400);
+      assert.match((await incoherente.json()).error, /Chaque commune/);
 
       const fixtures = [
         {
@@ -816,10 +828,23 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
           enveloppeBudgetaire: fixture.enveloppeBudgetaire,
           contributionRegion: fixture.contributionRegion,
           ...(fixture.secteur === "Assistant secteur service"
-            ? { communes: ["Commune de Agadir", "Commune d'Aourir"] }
+            ? {
+              provincesPrefectures: ["Province de Agadir-Ida-Ou-Tanane"],
+              communes: ["Commune de Agadir", "Commune d'Aourir"],
+            }
             : {}),
           session: "2026-01-15",
         });
+        if (fixture.secteur === "Assistant secteur service") {
+          assert.equal(created.communes.length, 2);
+          for (const provincesPrefectures of [null, [], ["Province de Tata"]]) {
+            const result = await apiRequest(baseUrl, `/conventions/${created.id}`, {
+              cookie, origin, method: "PATCH", body: { version: created.version, provincesPrefectures },
+            });
+            assert.equal(result.status, 400);
+            assert.match((await result.json()).error, /Chaque commune/);
+          }
+        }
         fixtureIds.push(Number(created.id));
       }
 

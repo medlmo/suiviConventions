@@ -18,6 +18,7 @@ import {
   ERREUR_DOCUMENT,
   normalizeConventionPayload,
   areConventionReferencesValid,
+  getTerritoryAssignmentError,
 } from "./validation";
 import { applyAddedDocumentColumns } from "../../lib/convention-write-helpers";
 
@@ -74,6 +75,12 @@ router.post("/conventions", async (req, res): Promise<void> => {
     if (!areConventionReferencesValid(parsed.data, reference)) {
       return { status: 400 as const, error: "L'initiateur, le porteur, les maîtrises d'ouvrage, les partenaires et les territoires doivent appartenir au référentiel adapté." };
     }
+    const territoryError = getTerritoryAssignmentError(
+      reference,
+      valeurs.provincesPrefectures ?? [],
+      valeurs.communes ?? [],
+    );
+    if (territoryError) return { status: 400 as const, error: territoryError };
     if (typeof valeurs.nomConvention !== "string" || valeurs.nomConvention === "") {
       return { status: 400 as const, error: "Le nom de la convention est obligatoire." };
     }
