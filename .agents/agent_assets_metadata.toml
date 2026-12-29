@@ -56,3 +56,31 @@ mtime_ms = 1795861811185
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/77a645b4-1af5-4ea7-9434-efb232930974/2a5482fa-90c3-4d72-b225-e576eb105c70"
 storage_version_token = "1795861815790466"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "vjsxk7koArztT_NL2kGsP"
+uri = "file://generated-artifacts/pdf-fix/final/Convention-innovation-Souss-Massa-corrigee.pdf"
+type = "pdf"
+title = "Convention — Ville de l’innovation Souss-Massa (corrigée)"
+description = "10 pages, 1,86 Mo. Images réencodées; PDF contrôlé par qpdf et inférieur à la limite de 10 Mio."
+logical_id = "1ab5b65c-6326-40a0-b983-38baec743f40"
+content_hash = "sha256:ca0f2237ed02314300ed8079094125732ecd3a02dabe31a59e0586ec3fa41bf8"
+size = 1861012
+mtime_ms = 1798567350797
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/1ab5b65c-6326-40a0-b983-38baec743f40/f914ad18-1874-4153-9a6e-8f1fb60104f9"
+storage_version_token = "1798567438399387"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "mC_mMvUMuWIlNvwM93vc5"
+uri = "file://generated-artifacts/pdf-fix/final/Convention-Tecnopark-Tiznit-compressee.pdf"
+type = "pdf"
+title = "Convention — Technopark Tiznit (compressée)"
+description = "29 pages, 9,67 Mo. Taille réduite sous la limite de 10 Mio; PDF contrôlé par qpdf."
+logical_id = "f8b0b3c8-1fc6-4897-8f22-62434ea7d467"
+content_hash = "sha256:aeec4022248c52241cccef16f05ce73a02a2f057bccc70b0f9b8a8d08a0dadf3"
+size = 9671743
+mtime_ms = 1798567385197
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/f8b0b3c8-1fc6-4897-8f22-62434ea7d467/fd404283-a83d-460c-adf2-8b82df04a097"
+storage_version_token = "1798567439336447"
+content_type = "application/pdf"
