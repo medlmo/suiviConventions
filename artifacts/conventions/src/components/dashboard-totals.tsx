@@ -64,14 +64,14 @@ function PanneauStatut({
         <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-full", ton.icone)}>
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
-        <h3 id={titreId} className="text-sm font-semibold text-foreground">{titre}</h3>
+        <h3 id={titreId} className={cn("text-sm font-semibold", ton.valeur)}>{titre}</h3>
       </div>
       <p className="mt-2.5 flex flex-wrap items-baseline gap-x-2" data-testid={`text-total-${id}`}>
         <Link
           href={`/conventions?${params.toString()}`}
           aria-label={`Voir les ${fmtNombre(sel.total)} conventions : ${titre}, ${FILTRES.find(f => f.key === filtre)?.libelle}`}
           data-testid={`link-total-${id}`}
-          className="rounded-sm text-3xl font-bold tabular-nums tracking-tight hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className={cn("rounded-sm text-3xl font-bold tabular-nums tracking-tight hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", ton.valeur)}
         >{fmtNombre(sel.total)}</Link>
         <span className="text-sm text-muted-foreground">{sel.total > 1 ? "conventions" : "convention"}</span>
       </p>
