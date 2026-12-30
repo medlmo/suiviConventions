@@ -140,3 +140,17 @@ mtime_ms = 1798636385189
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/bc7f43b6-b66e-4998-ae16-c694cfc8518a/30375e5b-66f3-4766-8541-2da1ff570385"
 storage_version_token = "1798636434918456"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "JYRpsVRIga-hYfEfJQlm6"
+uri = "file://generated-artifacts/pdf-repair-1798637234189/final/Convention-Saqr-Agadir-foot-en-salle.pdf"
+type = "pdf"
+title = "Convention du club Saqr Agadir futsal"
+description = "PDF réencodé après correction des flux JPEG corrompus. 8 pages, 1,81 Mo, vérification de structure réussie."
+logical_id = "d71823d3-bbdc-43da-b47b-f7dc54e71b95"
+content_hash = "sha256:5e6fd5682f46ff4a8bc9d6be86068a4584e73f2cbf29b72cceec8a687f1598f0"
+size = 1806455
+mtime_ms = 1798637260051
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/d71823d3-bbdc-43da-b47b-f7dc54e71b95/bca0699e-c199-44f9-a836-5d2295d77a16"
+storage_version_token = "1798637272632579"
+content_type = "application/pdf"
