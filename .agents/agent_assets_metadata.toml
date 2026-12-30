@@ -154,3 +154,115 @@ mtime_ms = 1798637260051
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/d71823d3-bbdc-43da-b47b-f7dc54e71b95/bca0699e-c199-44f9-a836-5d2295d77a16"
 storage_version_token = "1798637272632579"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "ZiDlF1pmyNMkuQ-sslSyx"
+uri = "file://generated-artifacts/documents-corriges-1798645978941.zip"
+type = "unspecified"
+title = "Les 7 PDF vérifiés"
+description = "Archive prête au téléchargement : 5 PDF réparés et 2 PDF conservés, tous sous 10 Mio et sans avertissement qpdf."
+logical_id = "bdeb3c0b-bd85-43ec-8f8e-4b057117bfee"
+content_hash = "sha256:8756332b8b220f9492534877d2ecdf6f27b47422381afdca2ea5cf14257d2b0c"
+size = 17453544
+mtime_ms = 1798646397064
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/bdeb3c0b-bd85-43ec-8f8e-4b057117bfee/af2b07ea-2e19-422e-b168-30a203a12cda"
+storage_version_token = "1798646413636111"
+content_type = "application/octet-stream"
+
+[[outputs]]
+id = "RX58sIclV3k-YtPXrFlZL"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D8%A3%D9%85%D9%84_%D8%AA%D8%B2%D9%86%D9%8A%D8%AA_%D9%84%D9%83%D8%B1%D8%A9_%D8%A7%D9%84%D9%8A%D8%AF_11_23_1798645978941_corrige.pdf"
+type = "pdf"
+title = "أمل تزنيت لكرة اليد — PDF corrigé"
+description = "8 pages, reconstruit à partir du rendu MuPDF; le contrôle qpdf passe."
+logical_id = "45926967-2aef-45f6-a2df-cc3ac63b1e7c"
+content_hash = "sha256:b3f480183d5c7da4f057cde2f6fb10352cce02b5b9abf3ada4493f6840237a5b"
+size = 2984265
+mtime_ms = 1798646330004
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/45926967-2aef-45f6-a2df-cc3ac63b1e7c/17c79b8d-f485-4da7-9376-8986da694edc"
+storage_version_token = "1798646414388299"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "B8lXTE2btW2hvuvWqBHNE"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D8%A8%D9%86%D8%A7%D8%A1_%D9%85%D8%B1%D9%83%D8%A8_%D8%B3%D9%88%D8%B3%D9%8A%D9%88_%D8%B1%D9%8A%D8%A7%D8%B6%D9%8A_%D8%A8%D8%AC%D9%85%D8%A7%D8%B9%D8%A9_%D8%A7%D9%84%D9%83%D8%B1%D8%AF%D8%A7%D9%86_1798645978942_corrige.pdf"
+type = "pdf"
+title = "بناء مركب سوسيو رياضي — PDF corrigé"
+description = "9 pages, reconstruit à partir du rendu MuPDF; le contrôle qpdf passe."
+logical_id = "7684cd91-dee8-4b5f-b31f-77fe2ca31c2d"
+content_hash = "sha256:0c0c339272c37bc989569111862276aa04741a52f10808d1ffba1ddac2f3773d"
+size = 3507738
+mtime_ms = 1798646341429
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/7684cd91-dee8-4b5f-b31f-77fe2ca31c2d/3b569c6e-afe3-429e-9b1b-a2be6362f3d9"
+storage_version_token = "1798646415211053"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "PhvTwblUZz5DAjJE47UwB"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D8%B1%D8%AC%D8%A7%D8%A1_%D8%A3%D9%83%D8%A7%D8%AF%D9%8A%D8%B1_%D9%84%D9%83%D8%B1%D8%A9%D8%A7%D9%84%D9%8A%D8%AF_11_23_1798645978942_corrige.pdf"
+type = "pdf"
+title = "رجاء أكادير لكرة اليد — PDF corrigé"
+description = "8 pages, reconstruit à partir du rendu MuPDF; le contrôle qpdf passe."
+logical_id = "ba2ec4f3-0633-4757-823f-c16cb6377c8b"
+content_hash = "sha256:921715dd3eb5b9ecff95e15d4a7a9f656a767ed78a35b1df42ef5a1e37229d01"
+size = 3069766
+mtime_ms = 1798646349955
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/ba2ec4f3-0633-4757-823f-c16cb6377c8b/118baa43-69d3-4f12-93a4-b89d2b7b83cd"
+storage_version_token = "1798646415901686"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "PHknNG6fhGOJ1Hg7_UBZJ"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D9%86%D8%A7%D8%AF%D9%8A_%D9%85%D9%88%D9%84%D9%88%D8%AF%D9%8A%D8%A9_%D8%AA%D9%8A%D8%B2%D9%86%D9%8A%D8%AA_%D9%84%D9%83%D8%B1%D8%A9_%D8%A7%D9%84%D8%B7%D8%A7%D8%A6%D8%B1%D8%A9_1798645978942_corrige.pdf"
+type = "pdf"
+title = "نادي مولودية تيزنيت للكرة الطائرة — PDF corrigé"
+description = "8 pages, reconstruit à partir du rendu MuPDF; le contrôle qpdf passe."
+logical_id = "e00300c2-fd1f-48fe-9de2-bfc7690998e9"
+content_hash = "sha256:1ddcf07c842d4b971ebac23281964b837e2c2e3f71434a8c0741facb02be9eb5"
+size = 3032669
+mtime_ms = 1798646357651
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/e00300c2-fd1f-48fe-9de2-bfc7690998e9/86e0fcc4-44bd-43ef-b6e9-081ede38183a"
+storage_version_token = "1798646416512145"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "hV-gaKi75xJlQhzoqfhgb"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D9%86%D8%AC%D8%A7%D8%AD_%D8%B3%D9%88%D8%B3_%D9%84%D9%83%D8%B1%D8%A9_%D8%A7%D9%84%D8%B7%D8%A7%D8%A6%D8%B1%D8%A9_11_23_1798645978942_corrige.pdf"
+type = "pdf"
+title = "نجاح سوس للكرة الطائرة — PDF corrigé"
+description = "8 pages, reconstruit à partir du rendu MuPDF; le contrôle qpdf passe."
+logical_id = "90683172-c718-47e6-9c0f-a259b06b2456"
+content_hash = "sha256:749a8527d28273953631ec0f463fd08ca438d4687e8b288d8c78e635c494a715"
+size = 3167884
+mtime_ms = 1798646365305
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/90683172-c718-47e6-9c0f-a259b06b2456/8060862d-1d64-4ba3-913f-30ea97b80ff7"
+storage_version_token = "1798646417140539"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "R5IH-TiBx1etGfCTa-ATQ"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D8%A7%D8%AA%D9%81%D8%A7%D9%82%D9%8A%D8%A9_%D8%A5%D8%B7%D8%A7%D8%B1_%D9%84%D8%A5%D9%86%D8%B9%D8%A7%D8%B4_%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9_%D8%A7%D9%84%D8%A3%D8%B4%D8%AE%D8%A7%D8%B5_%D9%81%D9%8A_%D9%88%D8%B6%D8%B9%D9%8A%D8%A9_%D8%A5%D8%B9%D8%A7%D9%82%D8%A9_%D8%A8%D8%A7%D9%84%D8%AC%D9%87%D8%A9_1798645978942_verifie.pdf"
+type = "pdf"
+title = "اتفاقية إطار — PDF vérifié"
+description = "7 pages; déjà valide, conservé sans modification."
+logical_id = "93c611ef-b6cb-437a-85a8-a5b9ab1fcdf5"
+content_hash = "sha256:6cd9c3524f849969a91f35aba3bb5baf46c8db6125951efda9cc1b2403eb7707"
+size = 292395
+mtime_ms = 1798646129023
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/93c611ef-b6cb-437a-85a8-a5b9ab1fcdf5/e3a2b4db-296a-48ae-842b-9d000de09c97"
+storage_version_token = "1798646417860915"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "gRVdNGINOzXYCt_ZA-yn_"
+uri = "file://generated-artifacts/pdf-repair-1798645978941/%D8%A7%D8%AA%D9%81%D8%A7%D9%82%D9%8A%D8%A9_%D8%A8%D9%86%D8%A7%D8%A1_%D8%A7%D9%84%D9%85%D9%84%D8%B9%D8%A8_%D8%A7%D9%84%D8%A8%D9%84%D8%AF%D9%8A_%D9%84%D9%83%D8%B1%D8%A9_%D8%A7%D9%84%D9%82%D8%AF%D9%85_%D9%88%D9%85%D9%84%D8%A7%D8%B9%D8%A8_%D8%A7%D9%84%D9%82%D8%B1%D8%A8_%D8%A8%D8%AC%D9%85%D8%A7%D8%B9%D8%A9_%D9%81%D9%85_%D8%B2_1798645978941_verifie.pdf"
+type = "pdf"
+title = "اتفاقية بناء الملعب — PDF vérifié"
+description = "7 pages; déjà valide, conservé sans modification."
+logical_id = "1c28154e-c8b9-4d94-8002-982aa56ac007"
+content_hash = "sha256:eb7d4ffdd8a07700af2ef15865ebed08690474b147e351b109b8c4e20aad93e7"
+size = 3504561
+mtime_ms = 1798646131329
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/1c28154e-c8b9-4d94-8002-982aa56ac007/ebf5bda0-9bd3-46fa-9d5d-d01e32c07f4c"
+storage_version_token = "1798646418417688"
+content_type = "application/pdf"
