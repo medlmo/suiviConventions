@@ -84,3 +84,59 @@ mtime_ms = 1798567385197
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/f8b0b3c8-1fc6-4897-8f22-62434ea7d467/fd404283-a83d-460c-adf2-8b82df04a097"
 storage_version_token = "1798567439336447"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "YoUoRmS8ANVjpYlq5WElP"
+uri = "file://generated-artifacts/pdf-repair-1798636288753/final/Convention-Olympique-Dcheira.pdf"
+type = "pdf"
+title = "Convention Olympique de Dcheira"
+description = "PDF réencodé après correction des flux JPEG. 7 pages, 1,67 Mo, vérification de structure réussie."
+logical_id = "de2460f4-341a-4e1e-8d25-5c7374175408"
+content_hash = "sha256:754ed4fed267ead02cb515bc1e46c8a7b8f375a0af84c797851e2dae179d64c9"
+size = 1668207
+mtime_ms = 1798636379940
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/de2460f4-341a-4e1e-8d25-5c7374175408/778923d6-4cb8-4943-8b7a-04fd52fbce0a"
+storage_version_token = "1798636433181976"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "I6red7i2QUhu4ijdzFypR"
+uri = "file://generated-artifacts/pdf-repair-1798636288753/final/Convention-Hassania-Agadir.pdf"
+type = "pdf"
+title = "Convention Hassania d’Agadir"
+description = "PDF réencodé après correction des flux JPEG. 7 pages, 1,71 Mo, vérification de structure réussie."
+logical_id = "98299fed-e62f-4398-a8a8-3c87042efbf8"
+content_hash = "sha256:300f9a994e31caaf78ec5852aedcff4bd64b5c2e16215626aeaa97fcf93dbb1d"
+size = 1713243
+mtime_ms = 1798636381424
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/98299fed-e62f-4398-a8a8-3c87042efbf8/0ffc5ee4-dddd-434e-a1eb-96e16ce60f5a"
+storage_version_token = "1798636433763837"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "De8fhwZmAmkYkG3PQSY7i"
+uri = "file://generated-artifacts/pdf-repair-1798636288753/final/Accord-soutien-clubs-Souss-Massa.pdf"
+type = "pdf"
+title = "Accord de soutien aux clubs de Souss-Massa"
+description = "PDF réencodé après correction des flux JPEG. 9 pages, 1,98 Mo, vérification de structure réussie."
+logical_id = "62447e7d-e62d-4ce4-9c60-acdbe4332727"
+content_hash = "sha256:8fc28769f898997a0b807ac7127be91fa8ebe23100eb87da58c25e768ce8b28a"
+size = 1981181
+mtime_ms = 1798636383271
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/62447e7d-e62d-4ce4-9c60-acdbe4332727/2d30416f-97f1-4b61-853a-d1917cbe6070"
+storage_version_token = "1798636434363552"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "5cbJ1Cc48jIaqp4P6TJob"
+uri = "file://generated-artifacts/pdf-repair-1798636288753/final/Convention-Raja-Ait-Iaaza-feminin.pdf"
+type = "pdf"
+title = "Convention Raja Aït Iâaza féminin"
+description = "PDF réencodé après correction des flux JPEG. 8 pages, 1,78 Mo, vérification de structure réussie."
+logical_id = "bc7f43b6-b66e-4998-ae16-c694cfc8518a"
+content_hash = "sha256:518c0ac608b52e58321fe62a7c4fc35d95bbddbf1a6d6d829d1d8336b9e03d08"
+size = 1780746
+mtime_ms = 1798636385189
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/bc7f43b6-b66e-4998-ae16-c694cfc8518a/30375e5b-66f3-4766-8541-2da1ff570385"
+storage_version_token = "1798636434918456"
+content_type = "application/pdf"
