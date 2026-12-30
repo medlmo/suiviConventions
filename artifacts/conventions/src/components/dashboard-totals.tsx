@@ -77,7 +77,7 @@ function PanneauStatut({
       </p>
       <dl className="mt-2.5 space-y-1.5 text-sm">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Montant alloué</dt>
+          <dt className="text-xs text-muted-foreground">Coût global</dt>
           <dd className="font-bold"><Montant valeur={sel.montantGlobal} testId={`text-budget-${id}`} /></dd>
         </div>
         <div className="min-w-0">
@@ -88,17 +88,17 @@ function PanneauStatut({
       <div className="mt-auto pt-3">
         <div
           role="progressbar"
-          aria-label={`Part du montant alloué financée par la Région, ${titre}`}
+          aria-label={`Part du coût global financée par la Région, ${titre}`}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={ratio === null ? undefined : Math.round(largeur * 10) / 10}
-          aria-valuetext={ratio === null ? "Montant alloué non renseigné" : `${fmtPct(ratio)} du montant alloué`}
+          aria-valuetext={ratio === null ? "Coût global non renseigné" : `${fmtPct(ratio)} du coût global`}
           className="h-1.5 overflow-hidden rounded-full bg-muted"
         >
           <div className={cn("h-full origin-left rounded-full transition-transform duration-500", ton.barre)} style={{ transform: `scaleX(${largeur / 100})` }} />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground tabular-nums" data-testid={`text-ratio-${id}`}>
-          {ratio === null ? "Aucune donnée financière" : `${fmtPct(ratio)} du montant alloué financé par la Région`}
+          {ratio === null ? "Aucune donnée financière" : `${fmtPct(ratio)} du coût global financé par la Région`}
         </p>
       </div>
     </article>
