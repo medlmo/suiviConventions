@@ -132,7 +132,7 @@ export default function OverviewPage() {
 
   const kpis = [
     { label: "Nombre de conventions", value: data?.nombreConventions, displayFormat: "count" },
-    { label: "Investissement global (MAD)", value: data?.investissementGlobal, displayFormat: "amount" },
+    { label: "Coût global (MAD)", value: data?.investissementGlobal, displayFormat: "amount" },
     { label: "Contribution de la Région (MAD)", value: data?.contributionRegion, displayFormat: "amount" },
     { label: "Communes bénéficiaires", value: data?.communesBeneficiaires, displayFormat: "count" },
   ];
@@ -198,7 +198,7 @@ export default function OverviewPage() {
             {mode === "repartition" && (
               <div className="flex justify-center">
                 <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Niveau territorial">
-                  {(["commune", "province"] as const).map((l) => (
+                  {(["province", "commune"] as const).map((l) => (
                     <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} data-testid={`button-level-${l}`}
                       className={`whitespace-nowrap px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Préfectures / Provinces"}</button>
                   ))}
