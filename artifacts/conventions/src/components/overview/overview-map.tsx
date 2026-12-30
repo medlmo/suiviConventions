@@ -189,12 +189,34 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
   const styleKey = `${mode}|${level}|${max}|${entriesKey(communeCounts)}|${entriesKey(transversalCounts)}|${entriesKey(provinceCounts)}`;
   useEffect(() => { setPopup(null); }, [styleKey, focus]);
 
-  function communeBreakdown(code: string, total: number) {
+  function communeCountsByScope(code: string, total: number) {
     const transversal = transversalCounts.get(code);
     if (transversal === undefined && total > 0) return null;
     const count = transversal ?? 0;
-    const targeted = total - count;
+    return { targeted: total - count, count };
+  }
+
+  function communeBreakdown(code: string, total: number) {
+    const scope = communeCountsByScope(code, total);
+    if (!scope) return null;
+    const { targeted, count } = scope;
     return `${targeted} ciblée${targeted > 1 ? "s" : ""} · ${count} transversale${count > 1 ? "s" : ""} à la préfecture/province`;
+  }
+
+  function popupBreakdown(code: string, total: number) {
+    const scope = communeCountsByScope(code, total);
+    if (!scope) return null;
+    const { targeted, count } = scope;
+    return (
+      <dl className="space-y-1 border-t pt-2 pb-2 text-sm tabular-nums">
+        <div className="flex justify-between gap-4">
+          <dt>Ciblées</dt><dd className="font-semibold">{targeted.toLocaleString("fr-FR")}</dd>
+        </div>
+        <div className="flex justify-between gap-4">
+          <dt>Transversales</dt><dd className="font-semibold">{count.toLocaleString("fr-FR")}</dd>
+        </div>
+      </dl>
+    );
   }
 
   const style = (f?: GeoJSON.Feature) => {
@@ -260,10 +282,11 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
                 <div>{communeBreakdown(f.properties.code, c)}</div>
               </Tooltip>
               <Popup>
-                <div className="text-sm space-y-1 min-w-44">
-                  <p className="font-semibold">{f.properties.name}</p>
-                  <p className="text-xs text-muted-foreground">Point approximatif : centre de la commune</p>
-                  <p>{c} convention{c > 1 ? "s" : ""}</p>
+                <div className="text-sm space-y-2 min-w-44">
+                  <div className="font-semibold">{f.properties.name}</div>
+                  <div className="text-xs text-muted-foreground">Point approximatif : centre de la commune</div>
+                  <div>{c} convention{c > 1 ? "s" : ""}</div>
+                  {popupBreakdown(f.properties.code, c)}
                   <Button size="sm" className="w-full mt-1" onClick={() => onBrowse({ kind: "commune", code: f.properties.code, name: f.properties.name })}>Voir les conventions</Button>
                 </div>
               </Popup>
@@ -272,10 +295,11 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
         })}
         {popup && (
           <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
-            <div className="text-sm space-y-1 min-w-44">
-              <p className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</p>
-              <p className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</p>
-              <p>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</p>
+            <div className="text-sm space-y-2 min-w-44">
+              <div className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</div>
+              <div className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</div>
+              <div>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</div>
+              {popup.t.kind === "commune" && popupBreakdown(popup.t.code, popup.count)}
               {popup.count > 0 && <Button size="sm" className="w-full mt-1" onClick={() => onBrowse(popup.t)}>Voir les conventions</Button>}
             </div>
           </Popup>
@@ -283,7 +307,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
         <FitBounds features={focus} allFeatures={geography.features} resetView={resetView} />
         <RegionViewport geography={geography} />
       </MapContainer>
-      <div className="absolute right-2 top-2 z-[500]">
+      <div className="absolute right-2 top-2 z-[500] [.overview-regional-map:has(.leaflet-popup)+&]:invisible">
         <Button size="sm" variant="outline" className="h-8 bg-card text-xs shadow-sm"
           onClick={() => setResetView(value => value + 1)}>
           Recentrer la région
