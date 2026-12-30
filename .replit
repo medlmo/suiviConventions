@@ -36,7 +36,7 @@ timeoutMs = 20000
 
 [nix]
 channel = "stable-25_05"
-packages = ["qpdf", "_7zz", "util-linux"]
+packages = ["qpdf", "_7zz", "util-linux", "mupdf"]
 
 [objectStorage]
 defaultBucketID = "replit-objstore-5e7456db-566c-4a3b-b6fd-2f825410a3ee"
