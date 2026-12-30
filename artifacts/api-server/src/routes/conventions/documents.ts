@@ -30,7 +30,7 @@ technicalSheetRouter.get("/conventions/:id/fiche-technique", async (req, res): P
     return;
   }
   try {
-    const fichier = await generateTechnicalSheet(toApiConvention(ligne));
+    const fichier = await generateTechnicalSheet(toApiConvention(ligne), reference);
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
     res.setHeader("Content-Disposition", `attachment; filename="fiche-technique-convention-${ligne.id}.docx"`);
     res.setHeader("Cache-Control", "private, no-store");

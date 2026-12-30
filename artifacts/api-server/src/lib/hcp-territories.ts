@@ -35,6 +35,20 @@ function estProvinceOuPrefecture(nom: string): boolean {
   return /^(?:province|prefecture)\b/.test(normaliserNom(nom));
 }
 
+export function hasCompleteHcpCommuneCoverage(
+  territoryName: string,
+  selectedCommuneNames: readonly string[],
+): boolean {
+  const territoryKey = cleTerritoriale(territoryName);
+  const officialCommunes = Object.entries(HCP_COMMUNES_PAR_TERRITOIRE)
+    .find(([name]) => cleTerritoriale(name) === territoryKey)?.[1]
+    ?.split("|");
+  if (!officialCommunes?.length) return false;
+
+  const selectedKeys = new Set(selectedCommuneNames.map(cleTerritoriale));
+  return officialCommunes.every((name) => selectedKeys.has(cleTerritoriale(name)));
+}
+
 /**
  * Complète les rattachements absents avec la nomenclature officielle HCP.
  * Une association explicitement définie dans le référentiel reste prioritaire.

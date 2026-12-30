@@ -8,6 +8,8 @@ import papierEntete from "./papier-entete-crsm.jpg";
 import type { ConventionApi } from "./conventions-mapper";
 import { supportsPhysicalProgress } from "./avancement-physique";
 import { isRegionalPartner } from "./situation-versements";
+import { hasCompleteHcpCommuneCoverage } from "./hcp-territories";
+import type { ReferenceData } from "./reference-data-domain";
 
 const NAVY = "17365D";
 const LIGHT = "F3F6FA";
@@ -458,8 +460,40 @@ function rubrique(label: string): TableRow {
   });
 }
 
+function summarizeTerritoryCoverage(
+  convention: ConventionApi,
+  reference: ReferenceData,
+): { provinces: string[]; communes: string[] } {
+  const communes = convention.communes.filter(Boolean);
+  const parents = reference.maitrisesOuvrage.filter((entry) => entry.provincePrefectureId === null);
+  const collapsedParentIds = new Set<number>();
+  const provinces = [...convention.provincesPrefectures];
+
+  for (const parent of parents) {
+    const children = reference.maitrisesOuvrage.filter(
+      (entry) => entry.provincePrefectureId === parent.id,
+    );
+    if (!children.length || !hasCompleteHcpCommuneCoverage(parent.nom, communes)) continue;
+
+    collapsedParentIds.add(parent.id);
+    if (!provinces.includes(parent.nom)) provinces.push(parent.nom);
+  }
+
+  const visibleCommunes = communes.filter((name) => {
+    const matches = reference.maitrisesOuvrage.filter((entry) => entry.nom === name);
+    return !matches.length || !matches.every(
+      (entry) => entry.provincePrefectureId !== null && collapsedParentIds.has(entry.provincePrefectureId),
+    );
+  });
+
+  return { provinces, communes: visibleCommunes };
+}
+
 /** Génération à la demande : ni données inventées, ni fichier sauvegardé dans la fiche. */
-export async function generateTechnicalSheet(convention: ConventionApi): Promise<Buffer> {
+export async function generateTechnicalSheet(
+  convention: ConventionApi,
+  reference: ReferenceData,
+): Promise<Buffer> {
   const dateGeneration = new Date();
   // Le modèle Word réunit en-tête, filigrane, cadre et pied de page sur une seule image.
   // Les dimensions du dessin sont en EMU dans le modèle, en pixels dans docx.
@@ -485,6 +519,8 @@ export async function generateTechnicalSheet(convention: ConventionApi): Promise
       })],
     })],
   });
+  const localization = summarizeTerritoryCoverage(convention, reference);
+  const hasSelectedCommunes = convention.communes.some(Boolean);
   const rows = [
     rubrique("I. OBJET DE LA CONVENTION"),
     ligne("Intitulé de la convention (arabe)", convention.nomConvention),
@@ -500,8 +536,10 @@ export async function generateTechnicalSheet(convention: ConventionApi): Promise
     ligne("Compétence", convention.competence),
     ligne("Date de Visa", dateFr(convention.dateVisa)),
     rubrique("III. LOCALISATION"),
-    ligne("Préfecture(s) / province(s)", convention.provincesPrefectures),
-    ligne("Commune(s)", convention.communes),
+    ligne("Préfecture(s) / province(s)", localization.provinces),
+    ...(!hasSelectedCommunes || localization.communes.length
+      ? [ligne("Commune(s)", localization.communes)]
+      : []),
     rubrique("IV. PARTIES PRENANTES"),
     ligne("Partenaires", convention.partenaires),
     ligne("Porteur du projet", convention.porteurProjet),
