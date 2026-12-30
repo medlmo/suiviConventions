@@ -468,6 +468,7 @@ function summarizeTerritoryCoverage(
   const parents = reference.maitrisesOuvrage.filter((entry) => entry.provincePrefectureId === null);
   const collapsedParentIds = new Set<number>();
   const provinces = [...convention.provincesPrefectures];
+  const communeSummaries: string[] = [];
 
   for (const parent of parents) {
     const children = reference.maitrisesOuvrage.filter(
@@ -477,6 +478,7 @@ function summarizeTerritoryCoverage(
 
     collapsedParentIds.add(parent.id);
     if (!provinces.includes(parent.nom)) provinces.push(parent.nom);
+    communeSummaries.push(`Toutes les communes — ${parent.nom}`);
   }
 
   const visibleCommunes = communes.filter((name) => {
@@ -486,7 +488,7 @@ function summarizeTerritoryCoverage(
     );
   });
 
-  return { provinces, communes: visibleCommunes };
+  return { provinces, communes: [...communeSummaries, ...visibleCommunes] };
 }
 
 /** Génération à la demande : ni données inventées, ni fichier sauvegardé dans la fiche. */
@@ -520,7 +522,6 @@ export async function generateTechnicalSheet(
     })],
   });
   const localization = summarizeTerritoryCoverage(convention, reference);
-  const hasSelectedCommunes = convention.communes.some(Boolean);
   const rows = [
     rubrique("I. OBJET DE LA CONVENTION"),
     ligne("Intitulé de la convention (arabe)", convention.nomConvention),
@@ -537,9 +538,7 @@ export async function generateTechnicalSheet(
     ligne("Date de Visa", dateFr(convention.dateVisa)),
     rubrique("III. LOCALISATION"),
     ligne("Préfecture(s) / province(s)", localization.provinces),
-    ...(!hasSelectedCommunes || localization.communes.length
-      ? [ligne("Commune(s)", localization.communes)]
-      : []),
+    ligne("Commune(s)", localization.communes),
     rubrique("IV. PARTIES PRENANTES"),
     ligne("Partenaires", convention.partenaires),
     ligne("Porteur du projet", convention.porteurProjet),
