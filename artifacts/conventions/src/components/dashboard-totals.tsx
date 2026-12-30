@@ -77,7 +77,7 @@ function PanneauStatut({
       </p>
       <dl className="mt-2.5 space-y-1.5 text-sm">
         <div className="min-w-0">
-          <dt className="text-xs text-muted-foreground">Budget alloué</dt>
+          <dt className="text-xs text-muted-foreground">Montant alloué</dt>
           <dd className="font-bold"><Montant valeur={sel.montantGlobal} testId={`text-budget-${id}`} /></dd>
         </div>
         <div className="min-w-0">
@@ -88,17 +88,17 @@ function PanneauStatut({
       <div className="mt-auto pt-3">
         <div
           role="progressbar"
-          aria-label={`Part du budget financée par la Région, ${titre}`}
+          aria-label={`Part du montant alloué financée par la Région, ${titre}`}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={ratio === null ? undefined : Math.round(largeur * 10) / 10}
-          aria-valuetext={ratio === null ? "Budget non renseigné" : `${fmtPct(ratio)} du budget`}
+          aria-valuetext={ratio === null ? "Montant alloué non renseigné" : `${fmtPct(ratio)} du montant alloué`}
           className="h-1.5 overflow-hidden rounded-full bg-muted"
         >
           <div className={cn("h-full origin-left rounded-full transition-transform duration-500", ton.barre)} style={{ transform: `scaleX(${largeur / 100})` }} />
         </div>
         <p className="mt-1.5 text-xs text-muted-foreground tabular-nums" data-testid={`text-ratio-${id}`}>
-          {ratio === null ? "Aucune donnée financière" : `${fmtPct(ratio)} du budget financé par la Région`}
+          {ratio === null ? "Aucune donnée financière" : `${fmtPct(ratio)} du montant alloué financé par la Région`}
         </p>
       </div>
     </article>
@@ -173,7 +173,7 @@ export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes |
             </dd>
           </div>
           <div className={kpi}>
-            <dt className="text-xs text-muted-foreground">Budget global</dt>
+            <dt className="text-xs text-muted-foreground">Coût global</dt>
             <dd className={valeurKpi}><Montant valeur={global.montantGlobal} testId="text-budget-global" /></dd>
           </div>
           <div className={cn(kpi, "sm:col-span-2 lg:col-span-1")}>
@@ -182,17 +182,17 @@ export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes |
             <dd className="mt-2">
               <div
                 role="progressbar"
-                aria-label="Part du budget global financée par la Région"
+                aria-label="Part du coût global financée par la Région"
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={ratioGlobal === null ? undefined : Math.round(Math.min(100, ratioGlobal * 100) * 10) / 10}
-                aria-valuetext={ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du budget global`}
+                aria-valuetext={ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du coût global`}
                 className="h-1.5 overflow-hidden rounded-full bg-slate-200"
               >
                 <div className="h-full rounded-full bg-emerald-700 transition-[width] duration-300" style={{ width: `${ratioGlobal === null ? 0 : Math.min(100, Math.max(0, ratioGlobal * 100))}%` }} />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground tabular-nums" data-testid="text-global-ratio">
-                {ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du budget financé par la Région`}
+                {ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du coût global financé par la Région`}
               </p>
             </dd>
           </div>
