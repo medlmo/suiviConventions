@@ -43,3 +43,28 @@
     width: 95px;
   }
 }
+
+.overview-regional-map .overview-territory-tooltip {
+  white-space: normal;
+  width: max-content;
+  max-width: min(260px, calc(var(--map-width, 100vw) - 16px));
+  overflow-wrap: anywhere;
+}
+
+.overview-regional-map:has(.leaflet-popup) .leaflet-tooltip-pane {
+  visibility: hidden;
+}
+
+.overview-regional-map .leaflet-popup-content {
+  max-width: calc(var(--map-width, 100vw) - 60px);
+  overflow-wrap: anywhere;
+}
+
+.overview-regional-map .leaflet-popup-content > div > :first-child {
+  padding-right: 12px;
+}
+
+.overview-regional-map .overview-shifted .leaflet-popup-tip-container,
+.overview-regional-map .overview-shifted.leaflet-tooltip::before {
+  visibility: hidden;
+}

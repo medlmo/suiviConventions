@@ -1,3 +1,5 @@
+import { canonicalTerritoryKey, territoryKey } from "./territory-names.ts";
+
 // Rattachements issus des fiches communales du RGPH 2024 publiées par le HCP
 // Souss Massa (pages 199 à 204, communes regroupées par préfecture/province).
 // https://www.hcp.ma/region-agadir/Population-legale-region-Souss-Massa-selon-les-resultats-du-Recensement-General-de-la-Population-et-de-l-Habitat-de-2024_a191.html
@@ -20,11 +22,7 @@ function normaliserNom(nom: string): string {
 }
 
 function cleTerritoriale(nom: string): string {
-  return normaliserNom(nom)
-    .replace(/^(?:commune|province|prefecture)(?:\s+(?:de|d'))?\s*/, "")
-    .replace(/[^a-z0-9]/g, "")
-    // Le HCP écrit « Inzegane », tandis que le référentiel emploie « Inezgane ».
-    .replace(/inezgane/g, "inzegane");
+  return canonicalTerritoryKey(normaliserNom(nom));
 }
 
 function estCommune(nom: string): boolean {
@@ -75,8 +73,11 @@ export function ajouterRattachementsHcp<T extends {
     if (parentId === undefined) continue;
     for (const nomCommune of nomsCommunes.split("|")) {
       const correspondances = communesParCle.get(cleTerritoriale(nomCommune)) ?? [];
-      // En cas de doublon de nom, ne pas attribuer silencieusement le mauvais parent.
-      if (correspondances.length === 1) rattachements.set(correspondances[0].id, parentId);
+      // Si deux graphies coexistent, conserver le rattachement HCP exact sans
+      // attribuer arbitrairement les entrées ambiguës.
+      const candidates = correspondances.length <= 1 ? correspondances :
+        correspondances.filter(entry => territoryKey(entry.nom) === territoryKey(nomCommune));
+      if (candidates.length === 1) rattachements.set(candidates[0].id, parentId);
     }
   }
 

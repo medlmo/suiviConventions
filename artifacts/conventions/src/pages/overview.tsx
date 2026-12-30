@@ -188,7 +188,7 @@ export default function OverviewPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-4">
         <Card className="p-3 sm:p-4 space-y-3 min-w-0">
           <div className="space-y-2">
-            <Tabs value={mode} onValueChange={(v) => setMode(v as MapMode)} className="w-full">
+            <Tabs value={mode} onValueChange={(v) => { setBrowse(null); setMode(v as MapMode); }} className="w-full">
               <TabsList className="grid h-auto w-full grid-cols-3">
                 <TabsTrigger value="repartition" className="min-w-0 whitespace-nowrap px-1.5 text-[11px] sm:px-3 sm:text-sm" data-testid="tab-repartition">Répartition</TabsTrigger>
                 <TabsTrigger value="couverture" className="min-w-0 whitespace-nowrap px-1.5 text-[11px] sm:px-3 sm:text-sm" data-testid="tab-couverture">Couverture</TabsTrigger>
@@ -199,7 +199,7 @@ export default function OverviewPage() {
               <div className="flex justify-center">
                 <div className="flex rounded-md border p-0.5 text-xs" role="group" aria-label="Niveau territorial">
                   {(["province", "commune"] as const).map((l) => (
-                    <button key={l} type="button" aria-pressed={level === l} onClick={() => setLevel(l)} data-testid={`button-level-${l}`}
+                    <button key={l} type="button" aria-pressed={level === l} onClick={() => { if (level !== l) setBrowse(null); setLevel(l); }} data-testid={`button-level-${l}`}
                       className={`whitespace-nowrap px-2.5 py-1 rounded ${level === l ? "bg-primary text-primary-foreground" : "text-muted-foreground"}`}>{l === "commune" ? "Communes" : "Préfectures / Provinces"}</button>
                   ))}
                 </div>

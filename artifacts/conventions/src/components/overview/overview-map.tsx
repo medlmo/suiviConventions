@@ -6,6 +6,7 @@ import type { OverviewGeography, OverviewGeoFeature } from "@workspace/api-clien
 import { Button } from "@/components/ui/button";
 import { buildRegionBoundaries } from "./region-boundaries";
 import { formatProvincePrefectureName } from "@/lib/territory-display";
+import { MapOverlays } from "./map-overlays";
 import "./overview-map.css";
 
 export type MapMode = "repartition" | "couverture" | "geolocalisation";
@@ -191,21 +192,22 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
 
   function communeCountsByScope(code: string, total: number) {
     const transversal = transversalCounts.get(code);
-    if (transversal === undefined && total > 0) return null;
-    const count = transversal ?? 0;
+    const count = transversal === undefined && total === 0 ? 0 : transversal;
+    if (count === undefined || !Number.isSafeInteger(count) || !Number.isSafeInteger(total) ||
+        count < 0 || count > total) return null;
     return { targeted: total - count, count };
   }
 
   function communeBreakdown(code: string, total: number) {
     const scope = communeCountsByScope(code, total);
-    if (!scope) return null;
+    if (!scope) return "Répartition indisponible";
     const { targeted, count } = scope;
-    return `${targeted} ciblée${targeted > 1 ? "s" : ""} · ${count} transversale${count > 1 ? "s" : ""} à la préfecture/province`;
+    return `${targeted} ciblée${targeted > 1 ? "s" : ""} · ${count} transversale${count > 1 ? "s" : ""}`;
   }
 
   function popupBreakdown(code: string, total: number) {
     const scope = communeCountsByScope(code, total);
-    if (!scope) return null;
+    if (!scope) return <div className="text-xs text-muted-foreground">Répartition indisponible</div>;
     const { targeted, count } = scope;
     return (
       <dl className="space-y-1 border-t pt-2 pb-2 text-sm tabular-nums">
@@ -229,6 +231,7 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
   return (
     <div className="relative h-full w-full">
       <MapContainer trackResize={false} bounds={SOUSS_MASSA} className="overview-regional-map h-full w-full rounded-lg z-0" scrollWheelZoom={false} zoomSnap={0.25} maxZoom={14} maxBoundsViscosity={1}>
+        <MapOverlays />
         <GeoJSON
           key={styleKey}
           data={{ type: "FeatureCollection", features: geography.features } as never}
@@ -276,13 +279,13 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
           const [lng, lat] = f.properties.center;
           return (
             <CircleMarker key={f.properties.code} center={[lat, lng]} radius={Math.min(16, 5 + Math.sqrt(c) * 2)} pathOptions={{ color: "#fff", weight: 1.5, fillColor: "hsl(30 70% 45%)", fillOpacity: 0.95 }}>
-              <Tooltip direction="top">
+              <Tooltip direction="top" className="overview-territory-tooltip">
                 <strong>{f.properties.name}</strong>
                 <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
                 <div>{communeBreakdown(f.properties.code, c)}</div>
               </Tooltip>
-              <Popup>
-                <div className="text-sm space-y-2 min-w-44">
+              <Popup autoPan={false}>
+                <div className="text-sm space-y-2 w-44 max-w-full">
                   <div className="font-semibold">{f.properties.name}</div>
                   <div className="text-xs text-muted-foreground">Point approximatif : centre de la commune</div>
                   <div>{c} convention{c > 1 ? "s" : ""}</div>
@@ -294,8 +297,8 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
           );
         })}
         {popup && (
-          <Popup position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
-            <div className="text-sm space-y-2 min-w-44">
+          <Popup autoPan={false} position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
+            <div className="text-sm space-y-2 w-44 max-w-full">
               <div className="font-semibold">{popup.t.kind === "province" ? formatProvincePrefectureName(popup.t.name) : popup.t.name}</div>
               <div className="text-xs text-muted-foreground">{popup.t.kind === "province" ? "Préfecture / Province" : "Commune"}</div>
               <div>{popup.count > 0 ? `${popup.count} convention${popup.count > 1 ? "s" : ""}` : "Aucune convention dans la sélection"}</div>
