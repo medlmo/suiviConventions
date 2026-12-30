@@ -178,7 +178,7 @@ export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes |
           </div>
           <div className={cn(kpi, "sm:col-span-2 lg:col-span-1")}>
             <dt className="text-xs text-muted-foreground">Contribution Région</dt>
-            <dd className={cn(valeurKpi, "text-emerald-700")}><Montant valeur={global.contributionRegionTotale} testId="text-contribution-global" /></dd>
+            <dd className={cn(valeurKpi, "text-[#006E78] dark:text-[#74DFE4]")}><Montant valeur={global.contributionRegionTotale} testId="text-contribution-global" /></dd>
             <dd className="mt-2">
               <div
                 role="progressbar"
@@ -189,7 +189,7 @@ export function DashboardTotals({ resume, isLoading }: { resume: ResumeAlertes |
                 aria-valuetext={ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du coût global`}
                 className="h-1.5 overflow-hidden rounded-full bg-slate-200"
               >
-                <div className="h-full rounded-full bg-emerald-700 transition-[width] duration-300" style={{ width: `${ratioGlobal === null ? 0 : Math.min(100, Math.max(0, ratioGlobal * 100))}%` }} />
+                <div className="h-full rounded-full bg-[#006E78] dark:bg-[#74DFE4] transition-[width] duration-300" style={{ width: `${ratioGlobal === null ? 0 : Math.min(100, Math.max(0, ratioGlobal * 100))}%` }} />
               </div>
               <p className="mt-1.5 text-xs text-muted-foreground tabular-nums" data-testid="text-global-ratio">
                 {ratioGlobal === null ? "Aucune donnée financière" : `${fmtPct(ratioGlobal)} du coût global financé par la Région`}
