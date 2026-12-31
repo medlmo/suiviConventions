@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AlertTriangle, Info, MapPin, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, Info, RotateCcw, X } from "lucide-react";
 import {
   useGetOverview, getGetOverviewQueryKey,
   useGetOverviewGeography, getGetOverviewGeographyQueryKey,
@@ -189,10 +189,9 @@ export default function OverviewPage() {
         <Card className="p-3 sm:p-4 space-y-3 min-w-0">
           <div className="space-y-2">
             <Tabs value={mode} onValueChange={(v) => { setBrowse(null); setMode(v as MapMode); }} className="w-full">
-              <TabsList className="grid h-auto w-full grid-cols-3">
+              <TabsList className="grid h-auto w-full grid-cols-2">
                 <TabsTrigger value="repartition" className="min-w-0 whitespace-nowrap px-1.5 text-[11px] sm:px-3 sm:text-sm" data-testid="tab-repartition">Répartition</TabsTrigger>
                 <TabsTrigger value="couverture" className="min-w-0 whitespace-nowrap px-1.5 text-[11px] sm:px-3 sm:text-sm" data-testid="tab-couverture">Couverture</TabsTrigger>
-                <TabsTrigger value="geolocalisation" className="min-w-0 whitespace-nowrap px-1.5 text-[11px] sm:px-3 sm:text-sm" data-testid="tab-geolocalisation">Géolocalisation</TabsTrigger>
               </TabsList>
             </Tabs>
             {mode === "repartition" && (
@@ -206,13 +205,6 @@ export default function OverviewPage() {
               </div>
             )}
           </div>
-
-          {mode === "geolocalisation" && (
-            <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm flex gap-2" role="note">
-              <MapPin className="w-4 h-4 mt-0.5 text-primary shrink-0" />
-              <p><strong>Positions approximatives.</strong> Chaque point est le centre de la commune bénéficiaire, et non l’emplacement réel d’un projet.</p>
-            </div>
-          )}
 
           <div className="relative h-[420px] sm:h-[520px]">
             {geo.isLoading ? <Skeleton className="h-full w-full" />
@@ -248,7 +240,6 @@ export default function OverviewPage() {
               </div>
             )}
             {mode === "couverture" && <><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block" style={{ background: "hsl(215 60% 35%)" }} />Bénéficiaire</span><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block border" style={{ background: "#e9ecef" }} />Non couverte</span></>}
-            {mode === "geolocalisation" && <span className="flex items-center gap-1"><i className="w-3 h-3 rounded-full inline-block" style={{ background: "hsl(30 70% 45%)" }} />Centre approximatif de commune (taille selon nombre)</span>}
           </div>
           <p className="text-xs text-muted-foreground flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" />Non couverte signifie aucune convention dans la sélection filtrée qui vous est accessible, pas nécessairement une absence d’action régionale.</p>
           <p className="text-[10px] text-muted-foreground">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</p>

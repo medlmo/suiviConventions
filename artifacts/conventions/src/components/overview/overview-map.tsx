@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CircleMarker, GeoJSON, MapContainer, Pane, Popup, Tooltip, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, Pane, Popup, Tooltip, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { OverviewGeography, OverviewGeoFeature } from "@workspace/api-client-react";
@@ -9,7 +9,7 @@ import { formatProvincePrefectureName } from "@/lib/territory-display";
 import { MapOverlays } from "./map-overlays";
 import "./overview-map.css";
 
-export type MapMode = "repartition" | "couverture" | "geolocalisation";
+export type MapMode = "repartition" | "couverture";
 export type Territory = { kind: "commune" | "province"; code: string; name: string };
 
 const SOUSS_MASSA: L.LatLngBoundsExpression = [[28.31106, -10.010087], [31.166586, -6.353651]];
@@ -224,8 +224,8 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
   const style = (f?: GeoJSON.Feature) => {
     const p = (f as unknown as OverviewGeoFeature).properties;
     const c = byProvince ? provinceCounts.get(p.provinceCode) ?? 0 : communeCounts.get(p.code) ?? 0;
-    const fill = mode === "couverture" ? (c > 0 ? COVERED : NONE) : mode === "geolocalisation" ? "#f4f1ea" : colorFor(c, max);
-    return { color: byProvince ? fill : "#ffffff", weight: byProvince ? 0.3 : 0.6, fillColor: fill, fillOpacity: mode === "geolocalisation" ? 0.65 : 0.95 };
+    const fill = mode === "couverture" ? (c > 0 ? COVERED : NONE) : colorFor(c, max);
+    return { color: byProvince ? fill : "#ffffff", weight: byProvince ? 0.3 : 0.6, fillColor: fill, fillOpacity: 0.95 };
   };
 
   return (
@@ -273,29 +273,6 @@ export default function OverviewMap({ geography, mode, level, communeCounts, tra
         <Pane name="noms-territoires" style={{ zIndex: 460, pointerEvents: "none" }}>
           <ProvinceNames labels={boundaries.labels} />
         </Pane>
-        {mode === "geolocalisation" && geography.features.map((f) => {
-          const c = communeCounts.get(f.properties.code) ?? 0;
-          if (c <= 0 || f.properties.center.length < 2) return null;
-          const [lng, lat] = f.properties.center;
-          return (
-            <CircleMarker key={f.properties.code} center={[lat, lng]} radius={Math.min(16, 5 + Math.sqrt(c) * 2)} pathOptions={{ color: "#fff", weight: 1.5, fillColor: "hsl(30 70% 45%)", fillOpacity: 0.95 }}>
-              <Tooltip direction="top" className="overview-territory-tooltip">
-                <strong>{f.properties.name}</strong>
-                <div>{c.toLocaleString("fr-FR")} convention{c > 1 ? "s" : ""}</div>
-                <div>{communeBreakdown(f.properties.code, c)}</div>
-              </Tooltip>
-              <Popup autoPan={false}>
-                <div className="text-sm space-y-2 w-44 max-w-full">
-                  <div className="font-semibold">{f.properties.name}</div>
-                  <div className="text-xs text-muted-foreground">Point approximatif : centre de la commune</div>
-                  <div>{c} convention{c > 1 ? "s" : ""}</div>
-                  {popupBreakdown(f.properties.code, c)}
-                  <Button size="sm" className="w-full mt-1" onClick={() => onBrowse({ kind: "commune", code: f.properties.code, name: f.properties.name })}>Voir les conventions</Button>
-                </div>
-              </Popup>
-            </CircleMarker>
-          );
-        })}
         {popup && (
           <Popup autoPan={false} position={popup.at} eventHandlers={{ remove: () => setPopup(null) }}>
             <div className="text-sm space-y-2 w-44 max-w-full">

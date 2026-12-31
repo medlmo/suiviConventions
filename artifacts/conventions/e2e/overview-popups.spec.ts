@@ -62,7 +62,8 @@ test("Allougoum conserve un détail lisible sur mobile et réinitialise le panne
     await expect(popup.locator("dd")).toHaveText(["2", "10"]);
     await popup.locator(".leaflet-popup-close-button").click();
   }
-  await page.getByTestId("tab-geolocalisation").click();
+  await expect(page.getByTestId("tab-geolocalisation")).toHaveCount(0);
+  await page.getByTestId("tab-couverture").click();
   await map.locator('path.leaflet-interactive[stroke="#fff"]').click();
   await expectInsideMap(popup);
   await expect(popup.locator("dd")).toHaveText(["2", "10"]);
