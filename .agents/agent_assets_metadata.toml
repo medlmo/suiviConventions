@@ -266,3 +266,31 @@ mtime_ms = 1798646131329
 storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/1c28154e-c8b9-4d94-8002-982aa56ac007/ebf5bda0-9bd3-46fa-9d5d-d01e32c07f4c"
 storage_version_token = "1798646418417688"
 content_type = "application/pdf"
+
+[[outputs]]
+id = "Oem1Jjw4gko_Y9prqUBi-"
+uri = "file://generated-artifacts/pdf-upload-1798709440958/dar-sanaa-inzi.pdf"
+type = "pdf"
+title = "PDF — Dar Sanaa d’Inzi"
+description = "Copie du PDF original, déjà conforme au contrôle qpdf local. Renommée pour faciliter un nouvel essai."
+logical_id = "ee175eb4-1fec-4631-898d-50439277e5e1"
+content_hash = "sha256:8cd3e4150ccfe9db0c97d86696d1f7d640f42fbb0dcb543b9bf8013862307634"
+size = 278852
+mtime_ms = 1798709509894
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/ee175eb4-1fec-4631-898d-50439277e5e1/89b058bc-9002-403a-895e-a86e49d703ee"
+storage_version_token = "1798709537890762"
+content_type = "application/pdf"
+
+[[outputs]]
+id = "jVvNB-jhWmRzLCpOlGUQU"
+uri = "file://generated-artifacts/pdf-upload-1798709440958/organisation-exposition-produits-locaux.pdf"
+type = "pdf"
+title = "PDF — Organisation de l’exposition"
+description = "Copie réécrite pour supprimer les avertissements qpdf; les 6 pages restent visuellement identiques à l’original."
+logical_id = "99e42151-7f9e-4d5d-a364-600d7bb8f01f"
+content_hash = "sha256:a26b7e61fc40007ce3614df33f9f7850ae92ed249cadd04ce9599acf559c9e72"
+size = 302207
+mtime_ms = 1798709509902
+storage_uri = "gcs://replit-rams-assets-riker/rams/assets/repl:0812b685-7833-4a90-96ff-67728fa70575/99e42151-7f9e-4d5d-a364-600d7bb8f01f/93b38690-2dba-4389-9723-e50e1d2e2d48"
+storage_version_token = "1798709538427604"
+content_type = "application/pdf"
