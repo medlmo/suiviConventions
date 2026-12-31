@@ -14,7 +14,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { legendBins, type MapMode, type Territory } from "@/components/overview/overview-map";
+import { legendBins, type MapMode, type Territory } from "@/components/overview/map-legend";
 import { formatProvincePrefectureName } from "@/lib/territory-display";
 import { filtresDetail } from "@/lib/overview-filters";
 

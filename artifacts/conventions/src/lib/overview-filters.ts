@@ -1,5 +1,5 @@
 import type { GetOverviewParams } from "@workspace/api-client-react";
-import type { Territory } from "@/components/overview/overview-map";
+import type { Territory } from "@/components/overview/map-legend";
 
 export function filtresDetail(params: GetOverviewParams, territoire: Territory) {
   const commune = territoire.kind === "commune" ? territoire.code : params.commune;

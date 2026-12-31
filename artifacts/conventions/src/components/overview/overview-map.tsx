@@ -7,15 +7,10 @@ import { Button } from "@/components/ui/button";
 import { buildRegionBoundaries } from "./region-boundaries";
 import { formatProvincePrefectureName } from "@/lib/territory-display";
 import { MapOverlays } from "./map-overlays";
+import { colorFor, COVERED, NONE, type MapMode, type Territory } from "./map-legend";
 import "./overview-map.css";
 
-export type MapMode = "repartition" | "couverture";
-export type Territory = { kind: "commune" | "province"; code: string; name: string };
-
 const SOUSS_MASSA: L.LatLngBoundsExpression = [[28.31106, -10.010087], [31.166586, -6.353651]];
-export const SCALE = ["#f3e7d3", "#e7c48f", "#d39a4f", "#b8732a", "#7f4b17"];
-const NONE = "#e9ecef";
-const COVERED = "hsl(215 60% 35%)";
 
 function cadreRegion(map: L.Map) {
   const compact = map.getSize().x < 500;
@@ -29,26 +24,6 @@ const prefectures: Record<string, L.LatLngTuple> = {
   "09001": [30.640964, -9.890557],
   "09273": [30.321, -9.619978],
 };
-
-export function colorFor(count: number, max: number) {
-  if (count <= 0) return NONE;
-  if (max <= 1) return SCALE[2];
-  const idx = Math.min(SCALE.length - 1, Math.floor((count / max) * SCALE.length - 1e-9));
-  return SCALE[Math.max(0, idx)];
-}
-
-export function legendBins(max: number): { color: string; label: string }[] {
-  if (max <= 0) return [];
-  if (max <= 1) return [{ color: SCALE[2], label: "1" }];
-  const out: { color: string; label: string }[] = [];
-  for (let i = 0; i < SCALE.length; i++) {
-    const lo = Math.floor((i * max) / SCALE.length) + 1;
-    const hi = Math.floor(((i + 1) * max) / SCALE.length);
-    if (lo > hi) continue;
-    out.push({ color: SCALE[i], label: lo === hi ? `${lo}` : `${lo}–${hi}` });
-  }
-  return out;
-}
 
 const entriesKey = (m: Map<string, number>) => [...m].sort((a, b) => a[0].localeCompare(b[0])).map(([k, v]) => `${k}:${v}`).join(",");
 
