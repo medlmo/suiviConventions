@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
-import { AlertTriangle, Info, RotateCcw, X } from "lucide-react";
+import { AlertTriangle, RotateCcw, X } from "lucide-react";
 import {
   useGetOverview, getGetOverviewQueryKey,
   useGetOverviewGeography, getGetOverviewGeographyQueryKey,
@@ -241,7 +241,6 @@ export default function OverviewPage() {
             )}
             {mode === "couverture" && <><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block" style={{ background: "hsl(215 60% 35%)" }} />Bénéficiaire</span><span className="flex items-center gap-1"><i className="w-3 h-3 rounded-sm inline-block border" style={{ background: "#e9ecef" }} />Non couverte</span></>}
           </div>
-          <p className="text-xs text-muted-foreground flex gap-1.5"><Info className="w-3.5 h-3.5 shrink-0 mt-px" />Non couverte signifie aucune convention dans la sélection filtrée qui vous est accessible, pas nécessairement une absence d’action régionale.</p>
           <p className="text-[10px] text-muted-foreground">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> · ODbL</p>
         </Card>
 
