@@ -230,7 +230,7 @@ export function toConventionColumns(payload: ChampsEcrivables): ConventionColumn
     columns.situationVersements = payload.situationVersements.map(line => ({
       annee: line.annee,
       partenaire: getDisplayPartnerName(line.partenaire),
-      montantVerse: totalPaid(line.tranches, tranche => tranche.montant),
+      montantVerse: line.tranches.length ? totalPaid(line.tranches, tranche => tranche.montant) : line.montantVerse,
       tranches: line.tranches.map((tranche) => {
         const dateVersement = toCalendarDate(tranche.dateVersement);
         return { montant: tranche.montant, ...(dateVersement ? { dateVersement } : {}) };

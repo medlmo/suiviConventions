@@ -55,6 +55,7 @@ export const conventionDetailSchema = z.object({
     lignes: z.array(z.object({ partenaire: z.string(), montants: z.record(z.string(), z.string()) })).max(500),
   }).default({ annees: [], lignes: [] }),
   situationVersements: z.array(z.object({
+    montantHistorique: z.number().positive().optional(),
     annee: z.number(),
     partenaire: z.string(),
     tranches: z.array(z.object({
@@ -91,7 +92,7 @@ export const conventionDetailSchema = z.object({
     if (line.partenaire && seen.has(line.partenaire)) addError(`« ${line.partenaire} » apparaît sur plusieurs lignes.`);
     seen.add(line.partenaire);
     for (const year of suivi.annees) {
-      const raw = (line.montants[String(year)] ?? "").trim();
+      const raw = line.montants[String(year)] ?? "";
       if (raw && parseMontant(raw) === null) addError(`Montant invalide pour « ${line.partenaire || "ligne sans partenaire"} » en ${year} (positif ou nul, 2 décimales, 9 999 999 999 999,99 maximum).`);
     }
   });

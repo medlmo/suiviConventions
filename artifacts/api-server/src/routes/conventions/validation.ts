@@ -58,6 +58,7 @@ const JOUR_ISO = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function normalizeConventionPayload(
   payload: unknown,
+  mode: "creation" | "modification" = "creation",
 ): { ok: true; value: Record<string, unknown> } | { ok: false; error: string } {
   if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
     return { ok: false, error: "Le corps de la requête doit être un objet." };
@@ -65,7 +66,7 @@ export function normalizeConventionPayload(
 
   const value: Record<string, unknown> = { ...(payload as Record<string, unknown>) };
   if ("situationVersements" in value) {
-    const error = getPaymentSituationValidationError(value.situationVersements);
+    const error = getPaymentSituationValidationError(value.situationVersements, mode === "modification");
     if (error) return { ok: false, error };
   }
   if ("avancementPhysiqueHistorique" in value) {

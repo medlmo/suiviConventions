@@ -262,10 +262,9 @@ function tableauSituationVersements(convention: ConventionApi): Table {
     }));
 
     for (const ligne of lignes) {
-      const totalCentimes = ligne.tranches.reduce(
-        (total, tranche) => total + montantCentimes(tranche.montant),
-        0n,
-      );
+      const totalCentimes = ligne.tranches.length
+        ? ligne.tranches.reduce((total, tranche) => total + montantCentimes(tranche.montant), 0n)
+        : montantCentimes(ligne.montantVerse);
       const contribution = isRegionalPartner(ligne.partenaire)
         ? convention.contributionRegion
         : convention.suiviFinancier?.lignes
@@ -282,7 +281,7 @@ function tableauSituationVersements(convention: ConventionApi): Table {
         : [texteTranche("—")];
       const montantsTranches = ligne.tranches.length > 0
         ? ligne.tranches.map(tranche => texteTranche(montant(tranche.montant)))
-        : [texteTranche("—")];
+        : [texteTranche(totalCentimes > 0n ? "Historique sans détail" : "—")];
 
       rows.push(new TableRow({
         cantSplit: false,

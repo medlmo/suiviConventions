@@ -6,6 +6,7 @@ import { dateCalendaireValide } from "./avancement-physique";
 export type VersementBrouillon = {
   annee: number;
   partenaire: string;
+  montantHistorique?: number;
   tranches: { montant: string; dateVersement: string }[];
 };
 
@@ -41,6 +42,7 @@ export function versBrouillonVersements(values?: VersementApi[] | null): Verseme
           : [];
       return {
         annee: v.annee,
+        ...(tranches.length === 0 && v.montantVerse > 0 ? { montantHistorique: v.montantVerse } : {}),
         partenaire: getDisplayPartnerName(v.partenaire || PARTENAIRE_REGION),
         tranches,
       };
@@ -87,6 +89,7 @@ export function erreursVersements(draft: VersementBrouillon[]): string[] {
 
 type Taux = { valeur: number } | { indisponible: string };
 export function totalVerse(v: VersementBrouillon): number {
+  if (!v.tranches.length && v.montantHistorique !== undefined) return v.montantHistorique;
   return totalPaid(v.tranches, tranche => parseMontant(tranche.montant) ?? 0);
 }
 

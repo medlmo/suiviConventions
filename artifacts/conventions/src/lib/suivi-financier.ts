@@ -10,8 +10,14 @@ export type SuiviFinancierBrouillon = {
 export const MONTANT_REGEX = /^\d{1,13}([.,]\d{1,2})?$/;
 export { MONTANT_MAX };
 
+// Une seule valeur. Les séparateurs de milliers ne sont admis que par groupes de trois.
+export function normaliserSaisieMontant(valeur: string): string {
+  if (!/^(?:\d+|\d{1,3}(?:[ \u00a0\u202f]\d{3})+)(?:[.,]\d*)?$/.test(valeur)) return valeur;
+  return valeur.replace(/[ \u00a0\u202f]/g, "").replace(",", ".");
+}
+
 export function parseMontant(valeur: string): number | null {
-  const v = valeur.trim().replace(/\s/g, "");
+  const v = normaliserSaisieMontant(valeur);
   if (!v || !MONTANT_REGEX.test(v)) return null;
   const n = Number(v.replace(",", "."));
   return isValidAmount(n) ? n : null;

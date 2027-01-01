@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { calculTaux, totalVerse, versApiVersements } from "../src/lib/situation-versements";
+import { calculTaux, totalVerse, versApiVersements, versBrouillonVersements } from "../src/lib/situation-versements";
 import { parseMontant, somme } from "../src/lib/suivi-financier";
 import { parseTaux } from "../src/lib/avancement-physique";
 
@@ -36,4 +36,22 @@ test("le taux de versement peut dépasser 100 %, le taux physique reste borné",
   expect(calculTaux(150, 0)).not.toEqual(calculTaux(150, null));
   expect(parseTaux("100,00")).toBe(100);
   expect(parseTaux("100,01")).toBeNull();
+});
+
+test("un historique sans tranches reste intact lors de l’ajout d’une année", () => {
+  const historique = { annee: 2023, partenaire: "Région Souss Massa", montantVerse: 1250, tranches: [] };
+  const brouillon = versBrouillonVersements([historique]);
+  brouillon.push({ annee: 2024, partenaire: historique.partenaire, tranches: [{ montant: "25", dateVersement: "" }] });
+  expect(versApiVersements(brouillon)[0]).toEqual(historique);
+  expect(totalVerse(brouillon[0]!)).toBe(1250);
+  expect(versApiVersements(brouillon)[1]?.montantVerse).toBe(25);
+});
+
+test("les saisies ambiguës ne sont ni fusionnées ni arrondies", () => {
+  for (const texte of ["12,34,56", "12-34", "1e3", "١٢٣٤", "1 000\n2 000", "1\t234", "12 34", "12,345"]) {
+    expect(parseMontant(texte)).toBeNull();
+  }
+  for (const texte of ["1 234,56", "1\u00a0234,56", "1\u202f234,56", "1234.56"]) {
+    expect(parseMontant(texte)).toBe(1234.56);
+  }
 });

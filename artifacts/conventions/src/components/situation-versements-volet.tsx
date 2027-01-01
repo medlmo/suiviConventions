@@ -144,6 +144,7 @@ export function SituationVersementsVolet({
               </thead>
               <tbody>
                 {lignes.map((v) => {
+                  const historique = v.montantHistorique !== undefined;
                   const verse = totalVerse(v);
                   const contribution = contributionPartenaire(v, contributionsPartenaires, contributionRegion);
                   const taux = calculTaux(verse, contribution);
@@ -152,7 +153,7 @@ export function SituationVersementsVolet({
                     <tr key={`${v.annee}-${v.partenaire}-${value.indexOf(v)}`} className="hover:bg-muted/20" data-testid={`row-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`}>
                       <td className="px-3 py-2 border-b border-border font-semibold tabular-nums align-top">{v.annee}</td>
                       <td className="px-3 py-2 border-b border-s border-border align-top">
-                        {readOnly ? <span dir="auto">{v.partenaire}</span> : (
+                        {readOnly || historique ? <span dir="auto">{v.partenaire}</span> : (
                           <Select value={v.partenaire} onValueChange={(p) => updatePaymentLine(v, { partenaire: p })}>
                             <SelectTrigger className="h-10 w-full min-w-[180px]" aria-label={`Partenaire des versements en ${v.annee}`}
                               data-testid={`select-partenaire-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`}>
@@ -175,7 +176,8 @@ export function SituationVersementsVolet({
                       </td>
                       <td className="px-3 py-2 border-b border-s border-border align-top">
                         <div className="space-y-2">
-                          {v.tranches.length === 0 && readOnly && <span className="text-muted-foreground">—</span>}
+                          {historique && <p className="text-sm text-muted-foreground">Montant historique sans détail des tranches. Ligne protégée en lecture seule.</p>}
+                          {!historique && v.tranches.length === 0 && readOnly && <span className="text-muted-foreground">—</span>}
                           {v.tranches.map((tranche, index) => {
                             const trancheMontant = tranche.montant.trim() === "" ? null : parseMontant(tranche.montant);
                             const date = tranche.dateVersement.trim();
@@ -211,7 +213,7 @@ export function SituationVersementsVolet({
                               </div>
                             );
                           })}
-                          {!readOnly && (
+                          {!readOnly && !historique && (
                             <Button type="button" variant="outline" size="sm" data-testid={`button-ajouter-tranche-${v.annee}-${encodeURIComponent(v.partenaire)}`}
                               disabled={v.tranches.length >= 100} onClick={() => addInstallment(v)}>
                               <Plus className="w-4 h-4 me-1" />Ajouter une tranche
@@ -242,9 +244,9 @@ export function SituationVersementsVolet({
                       </td>
                       {!readOnly && (
                         <td className="px-1 py-2 border-b border-border align-top">
-                          <Button type="button" variant="ghost" size="icon" aria-label={`Retirer les versements de ${v.partenaire} en ${v.annee}`}
+                          {!historique && <Button type="button" variant="ghost" size="icon" aria-label={`Retirer les versements de ${v.partenaire} en ${v.annee}`}
                             data-testid={`button-retirer-versement-${v.annee}-${encodeURIComponent(v.partenaire)}`} className="text-muted-foreground hover:text-destructive"
-                            onClick={() => retirer(v)}><Trash2 className="w-4 h-4" /></Button>
+                            onClick={() => retirer(v)}><Trash2 className="w-4 h-4" /></Button>}
                         </td>
                       )}
                     </tr>

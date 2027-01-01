@@ -38,7 +38,7 @@ router.patch("/conventions/:id", async (req, res): Promise<void> => {
     return;
   }
 
-  const normalizedPayload = normalizeConventionPayload(req.body);
+  const normalizedPayload = normalizeConventionPayload(req.body, "modification");
   if (!normalizedPayload.ok) {
     res.status(400).json({ error: normalizedPayload.error });
     return;

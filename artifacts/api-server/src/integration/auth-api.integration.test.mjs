@@ -1255,6 +1255,35 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       assert.equal(deleteRenameAccount.status, 204, "le compte de test est nettoyé");
     });
 
+    await t.test("un montant historique sans détail survit aux modifications des autres années", async () => {
+      const c = await createConvention(baseUrl, cookie, origin, {
+        nomConvention: "Historique sans détail",
+        rattachement: "Direction Générale des Services",
+        responsableProjet: "Service Coopération",
+      });
+      const path = `/conventions/${c.id}`;
+      const patch = (version, situationVersements) => apiRequest(baseUrl, path, {
+        cookie, origin, method: "PATCH", body: { version, situationVersements },
+      });
+      const old = { annee: 2023, partenaire: "Région Souss Massa", montantVerse: 1250, tranches: [] };
+      assert.equal((await patch(c.version, [old])).status, 400);
+      assert.ok(Number.isSafeInteger(c.id));
+      run("psql", ["--no-psqlrc", "-qAt", databaseUrl, "-v", "ON_ERROR_STOP=1", "-c",
+        `UPDATE conventions SET situation_versements = '${JSON.stringify([old])}'::jsonb WHERE id = ${c.id}`]);
+      const next = { ...old, annee: 2024, montantVerse: 25, tranches: [{ montant: 10 }, { montant: 15 }] };
+      for (const altered of [[], [{ ...old, montantVerse: 0 }], [{ ...old, montantVerse: 5 }],
+        [old, old], [{ ...old, annee: 2022 }], [{ ...old, tranches: [{ montant: 1250 }] }]]) {
+        assert.equal((await patch(c.version, altered)).status, 400);
+      }
+      const result = await patch(c.version, [next, { ...old, partenaire: "Région Souss-Massa" }]);
+      const saved = await result.json();
+      assert.equal(result.status, 200, JSON.stringify(saved));
+      const read = await apiRequest(baseUrl, path, { cookie, origin });
+      assert.deepEqual((await read.json()).situationVersements, [old, next]);
+      const cleanup = await apiRequest(baseUrl, `${path}?version=${saved.version}`, { cookie, origin, method: "DELETE" });
+      assert.ok(cleanup.ok);
+    });
+
     await t.test("la situation des versements respecte les partenaires et préserve les lignes historiques", async () => {
       const partner = `Partenaire de versements — intégration ${Date.now()}`;
       const referenceResponse = await apiRequest(baseUrl, "/admin/reference-data/maitrises-ouvrage", {
@@ -1485,16 +1514,18 @@ test("les sessions et les périmètres de conventions sont vérifiés en base", 
       }
       assert.equal((await apiRequest(baseUrl, path + "?category=session", { cookie: cookies.chef_service })).status, 403);
       assert.equal((await apiRequest(baseUrl, path + "?category=unknown", { cookie })).status, 400);
+      // Attendre les deux écritures asynchrones avant de comparer les pages.
+      const sessionsAvant = (await readPage("category=session&limit=1")).total;
       for (let index = 0; index < 2; index++) {
         assert.equal((await apiRequest(baseUrl, "/auth/me")).status, 401);
       }
       let sessions;
       for (let attempt = 0; attempt < 50; attempt++) {
         sessions = await readPage("category=session&limit=1");
-        if (sessions.total >= 2) break;
+        if (sessions.total >= sessionsAvant + 2) break;
         await new Promise(resolve => setTimeout(resolve, 50));
       }
-      assert.ok(sessions.total >= 2);
+      assert.ok(sessions.total >= sessionsAvant + 2);
       assert.equal(sessions.items.length, 1);
       assert.equal(sessions.items[0].route, "/auth/me");
       assert.equal(sessions.items[0].status, 401);

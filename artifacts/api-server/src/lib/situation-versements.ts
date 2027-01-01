@@ -7,7 +7,7 @@ export type PaymentSituationLine = Extract<SituationVersementAnnuelle, { partena
 
 export { PARTENAIRE_REGION, getDisplayPartnerName, isRegionalPartner };
 
-export function getPaymentSituationValidationError(value: unknown): string | null {
+export function getPaymentSituationValidationError(value: unknown, checkHistoryInTransaction = false): string | null {
   if (!Array.isArray(value) || value.length > 301) {
     return "La situation des versements doit contenir au maximum 301 lignes.";
   }
@@ -47,6 +47,8 @@ export function getPaymentSituationValidationError(value: unknown): string | nul
       }
       totalCentimes += toCents(montant);
     }
+    // Une création reste stricte. En modification, le verrou SQL protège la comparaison à l'historique.
+    if (checkHistoryInTransaction && tranches.length === 0 && montantVerse > 0) continue;
     if (totalCentimes > 999999999999999 || Number((totalCentimes / 100).toFixed(2)) !== montantVerse) {
       return "Le total versé doit être égal à la somme des tranches de versement.";
     }
@@ -60,6 +62,14 @@ export function getPaymentSituationChangeError(
   partners: readonly string[],
   history: readonly PaymentSituationLine[],
 ): string | null {
+  // Comparer aussi les multiplicités pour protéger les anciens doublons.
+  const undetailed = (rows: readonly PaymentSituationLine[]) => rows
+    .filter(row => row.montantVerse > 0 && row.tranches.length === 0)
+    .map(row => JSON.stringify([row.annee, getDisplayPartnerName(row.partenaire), row.montantVerse]))
+    .sort();
+  if (!isDeepStrictEqual(undetailed(history), undetailed(payments))) {
+    return "Un versement historique sans détail doit être conservé à l’identique. Rechargez la fiche et vérifiez les montants.";
+  }
   const allowedPartners = new Set([PARTENAIRE_REGION, ...partners.map(getDisplayPartnerName)]);
   const counts = new Map<string, number>();
   const keys = payments.map(({ annee, partenaire }) => {
